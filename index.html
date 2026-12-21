@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-21.4">
+<meta name="mr-version" content="2026-12-21.5">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -300,6 +300,22 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <button type="button" id="resetwl" style="margin-top:8px">Watchlist zurücksetzen</button>
 </div>
 <div>
+<label for="srvUrl">Server (Cloudflare)</label>
+<input id="srvUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://market-radar.DEIN-NAME.workers.dev" style="width:100%">
+<input id="srvKey" type="password" autocomplete="off" placeholder="Dein Server-Schlüssel (SYNC_KEY)" style="width:100%;margin-top:8px">
+<div class="row2"><button type="button" id="srvConnect">Verbinden</button><button type="button" id="srvRun">Jetzt prüfen</button><button type="button" id="tgTest">Telegram testen</button></div>
+<p class="small mute" id="srvMsg">Mit dem Server laufen Signal-Protokoll und Telegram-Hinweise rund um die Uhr, und deine Einstellungen gleichen sich zwischen Handy und PC ab.</p>
+<label style="margin-top:14px">Telegram-Hinweise</label>
+<div id="ntf" style="display:grid;gap:6px">
+<label class="chk"><input type="checkbox" data-n="signals"> Neue Signale und „Ausstieg prüfen“</label>
+<label class="chk"><input type="checkbox" data-n="events"> 30–45 Min. vor wichtigen US-Terminen</label>
+<label class="chk"><input type="checkbox" data-n="news"> Risikomeldungen (Hacks, Pleiten, …)</label>
+<label class="chk"><input type="checkbox" data-n="results"> Ergebnis, wenn ein Signal Ziel oder Stop erreicht</label>
+<label class="chk"><input type="checkbox" data-n="report"> Morgenbericht um <select id="ntfHour" aria-label="Uhrzeit Morgenbericht" style="min-height:34px;padding:0 6px"></select> Uhr</label>
+</div>
+<style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
+</div>
+<div>
 <label>Datenquellen</label>
 <ul class="src" id="src"></ul>
 <p class="small mute">Alles kostenlos und ohne API-Schlüssel. Kurse alle 60 Sekunden, Nachrichten alle 15 Minuten.</p>
@@ -313,7 +329,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-<script src="logic.js?v=2026-12-21.4"></script>
+<script src="logic.js?v=2026-12-21.5"></script>
 
 <script>
 {
@@ -345,6 +361,10 @@ const HTF_TTL = { '1h': 2, '4h': 5, '1d': 15, '1w': 30 };
 if (!S.wl.length) S.wl = DEFAULT_WL.slice();
 if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
 S.log = store.get('siglog', []);
+S.srv = store.get('srv', { url: '', key: '' });
+S.notifyCfg = store.get('notifyCfg', { signals: true, events: true, news: true, report: true, reportHour: 8, results: true });
+S.updated = store.get('updated', 0);
+S.remote = null;
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
 
 async function getJSON(url, ms = 12000) {
@@ -362,7 +382,8 @@ async function loadTickers() {
   let n = 0;
   try {
     const arr = await getJSON(`${BIN}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`);
-    arr.forEach(t => { S.tick[t.symbol] = t; if (t.symbol !== 'EURUSDT') n++; });
+    const want = new Set(S.wl.map(x => x + 'USDT'));
+    arr.forEach(t => { S.tick[t.symbol] = t; if (want.has(t.symbol)) n++; });
   } catch (e) {
     await Promise.all(syms.map(async s => { try { S.tick[s] = await getJSON(`${BIN}/ticker/24hr?symbol=${s}`); if (s !== 'EURUSDT') n++; } catch (_) {} }));
   }
@@ -663,6 +684,8 @@ function renderCtx() {
   if (S.oi) box.push(`<div><div class="small mute">Open Interest Bitcoin</div><div class="num ${cls(S.oi.chg)}">${esc(pct(S.oi.chg, 1))}</div><div class="small mute">Offene Futures-Positionen, Veränderung in 24 Std. (${esc(bigMoney(S.oi.val))}). Steigt es mit dem Kurs, steckt frisches Geld hinter der Bewegung.</div></div>`);
   const g = S.tick.PAXGUSDT, ga = S.data.PAXG && S.data.PAXG.an;
   if (g) box.push(`<div><div class="small mute">Gold (über PAXG)</div><div class="num">${esc(money(+g.lastPrice))}</div><div class="small"><span class="${cls(+g.priceChangePercent)}">${esc(pct(+g.priceChangePercent))}</span> <span class="mute">in 24 Std.${ga && !ga.error ? ', Trend-Bias ' + (ga.bias > 0 ? '+' : '') + ga.bias : ''}. PAXG ist ein Token, der eine Feinunze Gold abbildet.</span></div></div>`);
+  const mac = S.remote && S.remote.state && S.remote.state.macro;
+  if (mac && mac.length) box.push(`<div><div class="small mute">US-Wirtschaft (vom Server)</div><table class="tbl" style="min-width:0;margin-top:6px"><tbody>${mac.map(m => `<tr><td style="white-space:normal">${esc(m.name)}</td><td class="n">${esc(MR.de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1))}${m.unit === '%' ? ' %' : m.unit === '$' ? ' $' : ''}</td><td class="n ${m.chg > 0 ? 'up' : m.chg < 0 ? 'down' : ''}">${esc(m.mode === 'pct' ? MR.sg(m.chg, 1) + ' %' : MR.sg(m.chg, 2))}</td></tr>`).join('')}</tbody></table><div class="small mute">Quelle: FRED (US-Notenbank St. Louis), Stand ${esc(mac[0].d || '')}. Veränderung zum vorherigen Wert.</div></div>`);
   $('cx').innerHTML = box.join('') || '<p class="mute">Wird geladen …</p>';
 }
 function renderCal() {
@@ -692,6 +715,81 @@ function renderStatus() {
 }
 function renderAll() { renderHero(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
+// ---------- Server (Cloudflare) ----------
+const srvOn = () => !!(S.srv.url && S.srv.key);
+async function api(path, method = 'GET', body) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const r = await fetch(S.srv.url.replace(/\/+$/, '') + path, { method, signal: ctl.signal, headers: { Authorization: 'Bearer ' + S.srv.key, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && j.error) || 'HTTP ' + r.status);
+    return j;
+  } finally { clearTimeout(t); }
+}
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, updated: S.updated });
+let pushT = null;
+function touched() {
+  S.updated = Date.now(); store.set('updated', S.updated);
+  if (!srvOn()) return;
+  clearTimeout(pushT); pushT = setTimeout(() => api('/api/settings', 'PUT', { settings: localSettings() }).then(j => { if (j && j.kept === 'server' && applyRemote(j.settings)) { computeAll(); renderAll(); refreshAll(false); } }).catch(() => {}), 1500);
+}
+function applyRemote(r) {
+  if (!r || !(r.updated > S.updated)) return false;
+  const tfChanged = r.tf !== S.tf;
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['updated', S.updated]]) store.set(k, v);
+  if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
+  $('tf').value = S.tf; renderNotify();
+  if (tfChanged && CH) CH.key = '';
+  return true;
+}
+async function pull(quiet) {
+  if (!srvOn()) return;
+  try {
+    const j = await api('/api/state');
+    S.remote = j;
+    if (j.settings && applyRemote(j.settings)) { computeAll(); renderAll(); refreshAll(false); }
+    else if (!j.settings || j.settings.updated < S.updated) api('/api/settings', 'PUT', { settings: localSettings() }).catch(() => {});
+    setStatus('Server (Cloudflare)', true, j.state ? 'letzter Durchlauf ' + timeStr(j.state.t) + (j.state.errors && j.state.errors.length ? ` · ${j.state.errors.length} Hinweise` : '') : 'wartet auf ersten Durchlauf');
+    setStatus('Telegram', !!j.telegram.owner, j.telegram.owner ? 'verbunden mit ' + j.telegram.owner : j.telegram.token ? 'Schlüssel da, schreib deinem Bot /start' : 'kein TELEGRAM_TOKEN auf dem Server');
+    if (!quiet) $('srvMsg').textContent = 'Verbunden.' + (j.telegram.owner ? ` Telegram: ${j.telegram.owner}${j.telegram.bot ? ' (@' + j.telegram.bot + ')' : ''}.` : j.telegram.bot ? ` Telegram: Schreib @${j.telegram.bot} „/start“.` : '');
+  } catch (e) {
+    setStatus('Server (Cloudflare)', false, e.message);
+    if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
+  }
+  renderStatus(); renderLog(); renderCtx();
+}
+function renderNotify() {
+  document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
+  const h = $('ntfHour');
+  if (!h.options.length) h.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i}">${String(i).padStart(2, '0')}:00</option>`).join('');
+  h.value = String(S.notifyCfg.reportHour);
+}
+$('srvUrl').value = S.srv.url; $('srvKey').value = S.srv.key; renderNotify();
+$('srvConnect').addEventListener('click', () => {
+  let u = $('srvUrl').value.trim();
+  if (u && !/^https:\/\//i.test(u)) u = 'https://' + u.replace(/^http:\/\//i, '');
+  S.srv = { url: u.replace(/\/+$/, ''), key: $('srvKey').value.trim() }; store.set('srv', S.srv); $('srvUrl').value = S.srv.url;
+  if (!srvOn()) { $('srvMsg').textContent = 'Bitte Adresse und Schlüssel eintragen.'; return; }
+  $('srvMsg').textContent = 'Verbinde …'; pull(false);
+});
+$('srvRun').addEventListener('click', async () => {
+  if (!srvOn()) { $('srvMsg').textContent = 'Erst verbinden.'; return; }
+  $('srvMsg').textContent = 'Server prüft jetzt den Markt …';
+  try { await api('/api/run', 'POST'); await pull(true); $('srvMsg').textContent = 'Fertig. Der Server hat gerade einen Durchlauf gemacht.'; } catch (e) { $('srvMsg').textContent = 'Fehler: ' + e.message; }
+});
+$('tgTest').addEventListener('click', async () => {
+  if (!srvOn()) { $('srvMsg').textContent = 'Erst verbinden.'; return; }
+  $('srvMsg').textContent = 'Sende Testnachricht …';
+  try { const j = await api('/api/telegram/test', 'POST'); $('srvMsg').textContent = `Testnachricht an ${j.owner} gesendet. Schau in Telegram nach.`; pull(true); } catch (e) { $('srvMsg').textContent = e.message; }
+});
+$('ntf').addEventListener('change', e => {
+  const c = e.target;
+  if (c.dataset.n) S.notifyCfg[c.dataset.n] = c.checked;
+  if (c.id === 'ntfHour') S.notifyCfg.reportHour = +c.value;
+  store.set('notifyCfg', S.notifyCfg); touched();
+});
+
 // ---------- Signal-Protokoll ----------
 const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
@@ -711,6 +809,7 @@ function logSignals() {
   }
   if (S.log.length > 300) S.log.length = 300;
   if (changed) store.set('siglog', S.log);
+  if (changed && srvOn()) setTimeout(() => pull(true), 20000);
 }
 async function checkLog() {
   if (!due('log', 10)) return false; mark('log');
@@ -728,7 +827,8 @@ async function checkLog() {
   return todo.length > 0;
 }
 function renderLog() {
-  const L = S.log, done = L.filter(e => e.status !== 'offen'), wins = done.filter(e => e.r > 0), sum = done.reduce((a, e) => a + e.r, 0);
+  const fromSrv = srvOn() && S.remote && Array.isArray(S.remote.log);
+  const L = fromSrv ? S.remote.log : S.log, done = L.filter(e => e.status !== 'offen'), wins = done.filter(e => e.r > 0), sum = done.reduce((a, e) => a + e.r, 0);
   const tile = (a, b, c, cl = '') => `<div><div class="small mute">${a}</div><div class="num ${cl}">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`;
   $('logKpi').innerHTML = tile('Signale', String(L.length), `${L.length - done.length} noch offen`)
     + tile('Abgeschlossen', String(done.length), `Ziel ${done.filter(e => e.status === 'ziel').length} · Stop ${done.filter(e => e.status === 'stop').length} · Zeit ${done.filter(e => e.status === 'zeit').length}`)
@@ -737,12 +837,15 @@ function renderLog() {
   const ST = { offen: ['t-wait', 'offen'], ziel: ['t-long', 'Ziel erreicht'], stop: ['t-short', 'Stop erreicht'], zeit: ['t-pause', 'Zeit abgelaufen'] };
   $('logTbl').innerHTML = L.length ? '<thead><tr><th>Zeit</th><th>Wert</th><th>Signal</th><th class="n">Score</th><th class="n">Einstieg</th><th class="n">Stop / Ziel</th><th>Status</th><th class="n">Ergebnis</th><th class="n">nach 24 Std.</th></tr></thead><tbody>'
     + L.slice(0, 40).map(e => `<tr><td>${esc(dateTime(e.t))}</td><td>${esc(MR.meta(e.sym).name)} <span class="small mute">${esc(TFL[e.tf] || e.tf)}</span></td><td class="${e.dir === 1 ? 'up' : 'down'}">${e.dir === 1 ? 'Long' : 'Short'}</td><td class="n">${e.score}</td><td class="n">${esc(money(e.entry))}</td><td class="n">${esc(money(e.stop))} / ${esc(money(e.target))}</td><td><span class="pill ${ST[e.status][0]}" style="font-size:12px;padding:1px 8px">${ST[e.status][1]}</span></td><td class="n ${e.r > 0 ? 'up' : e.r < 0 ? 'down' : ''}">${esc(rFmt(e.r))}</td><td class="n">${e.m24 == null ? '–' : esc(MR.sg(e.m24, 1) + ' %')}</td></tr>`).join('') + '</tbody>'
-    : '<tbody><tr><td class="mute" style="white-space:normal">Noch keine Signale. Sobald ein Wert auf „Long prüfen“ oder „Short prüfen“ springt, erscheint er hier.</td></tr></tbody>';
+    : '<tbody><tr><td class="mute" style="white-space:normal">' + (fromSrv ? 'Der Server hat noch keine Signale festgehalten.' : 'Noch keine Signale.') + ' Sobald ein Wert auf „Long prüfen“ oder „Short prüfen“ springt, erscheint er hier.</td></tr></tbody>';
+  $('logMsg').textContent = fromSrv ? 'Protokoll vom Server: läuft rund um die Uhr, auf allen Geräten gleich.' : (srvOn() ? '' : 'Protokoll dieses Geräts.');
 }
 let clearArm = 0;
 $('logClear').addEventListener('click', () => {
   if (Date.now() - clearArm > 4000) { clearArm = Date.now(); $('logMsg').textContent = 'Wirklich alle Einträge löschen? Zum Bestätigen noch einmal klicken.'; return; }
-  S.log = []; store.set('siglog', S.log); clearArm = 0; $('logMsg').textContent = 'Protokoll geleert.'; renderLog();
+  S.log = []; store.set('siglog', S.log); clearArm = 0; $('logMsg').textContent = 'Protokoll geleert.';
+  if (srvOn()) api('/api/log/clear', 'POST').then(() => pull(true)).catch(() => {});
+  renderLog();
 });
 
 // ---------- Backtest ----------
@@ -898,7 +1001,7 @@ async function refreshAll(full) {
 function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; }
 applyTheme();
 $('tf').value = S.tf; $('cur').value = S.cur; $('thr').value = S.thr; $('thrv').textContent = S.thr;
-$('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
+$('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); touched(); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
 $('cur').addEventListener('change', e => { S.cur = e.target.value; store.set('cur', S.cur); renderAll(); });
 $('refresh').addEventListener('click', () => refreshAll(true));
 $('theme').addEventListener('click', () => {
@@ -906,7 +1009,7 @@ $('theme').addEventListener('click', () => {
   const cur = S.theme || (dark ? 'dark' : 'light');
   S.theme = cur === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); applyTheme(); resetCharts(); renderDetail();
 });
-$('crv').addEventListener('input', e => { S.minCrv = +e.target.value; $('crvv').textContent = MR.de(S.minCrv, 1); store.set('minCrv', S.minCrv); computeAll(); renderAll(); });
+$('crv').addEventListener('input', e => { S.minCrv = +e.target.value; $('crvv').textContent = MR.de(S.minCrv, 1); store.set('minCrv', S.minCrv); touched(); computeAll(); renderAll(); });
 $('planf').addEventListener('submit', e => e.preventDefault());
 $('planf').addEventListener('input', e => {
   const t = e.target, v = parseFloat(t.value);
@@ -915,18 +1018,18 @@ $('planf').addEventListener('input', e => {
   else if (t.id === 'pLev') { if (v >= 1) S.acct.lev = Math.min(Math.round(v), 125); }
   else if (t.id === 'pDir') { S.pl.edited = {}; }
   else { const k = { pEntry: 'entry', pStop: 'stop', pTarget: 'target' }[t.id]; if (k && v > 0) { S.pl.edited[k] = true; S.pl.vals[k] = toUsd(v); } }
-  store.set('acct', S.acct); renderPlan();
+  store.set('acct', S.acct); if (['pAcc', 'pRisk', 'pLev'].includes(t.id)) touched(); renderPlan();
 });
 $('pReset').addEventListener('click', () => { S.pl.edited = {}; renderPlan(); });
-$('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); computeAll(); renderAll(); });
+$('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); touched(); computeAll(); renderAll(); });
 $('cards').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]');
-  if (r) { S.wl = S.wl.filter(s => s !== r.dataset.rm); store.set('wl', S.wl); if (S.sel === r.dataset.rm) S.sel = S.wl[0]; computeAll(); renderAll(); return; }
+  if (r) { S.wl = S.wl.filter(s => s !== r.dataset.rm); store.set('wl', S.wl); touched(); if (S.sel === r.dataset.rm) S.sel = S.wl[0]; computeAll(); renderAll(); return; }
   if (o) { S.sel = o.dataset.open; store.set('sel', S.sel); renderCards(); renderDetail(); $('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 });
 $('cards').addEventListener('change', e => {
   const s = e.target.closest('[data-pos]'); if (!s) return;
-  S.pos[s.dataset.pos] = s.value; store.set('pos', S.pos); computeAll(); S.lastAct[s.dataset.pos] = S.data[s.dataset.pos] && S.data[s.dataset.pos].dec && S.data[s.dataset.pos].dec.action.code; renderAll();
+  S.pos[s.dataset.pos] = s.value; store.set('pos', S.pos); touched(); computeAll(); S.lastAct[s.dataset.pos] = S.data[s.dataset.pos] && S.data[s.dataset.pos].dec && S.data[s.dataset.pos].dec.action.code; renderAll();
 });
 $('addf').addEventListener('submit', async e => {
   e.preventDefault();
@@ -936,12 +1039,12 @@ $('addf').addEventListener('submit', async e => {
   $('addmsg').textContent = 'Prüfe …';
   try {
     await getJSON(`${BIN}/ticker/price?symbol=${sym}USDT`);
-    S.wl.push(sym); store.set('wl', S.wl); $('addsym').value = ''; $('addmsg').textContent = `${sym} hinzugefügt.`;
+    S.wl.push(sym); store.set('wl', S.wl); touched(); $('addsym').value = ''; $('addmsg').textContent = `${sym} hinzugefügt.`;
     refreshAll(false);
   } catch (err) { $('addmsg').textContent = `${sym} gibt es bei Binance nicht als USDT-Paar.`; }
 });
 $('nf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.nf = b.dataset.f; renderNews(); });
-$('resetwl').addEventListener('click', () => { S.wl = DEFAULT_WL.slice(); store.set('wl', S.wl); S.sel = 'BTC'; refreshAll(false); });
+$('resetwl').addEventListener('click', () => { S.wl = DEFAULT_WL.slice(); store.set('wl', S.wl); touched(); S.sel = 'BTC'; refreshAll(false); });
 $('notif').addEventListener('click', async () => {
   if (!('Notification' in window)) { $('notifmsg').textContent = 'Dieser Browser unterstützt keine Hinweise. Die App zeigt Warnungen trotzdem unten im Fenster an.'; return; }
   try {
@@ -953,6 +1056,8 @@ $('notif').addEventListener('click', async () => {
 
 computeAll(); renderAll(); renderLog();
 refreshAll(true);
+if (srvOn()) pull(true);
+setInterval(() => { if (srvOn() && !document.hidden) pull(true); }, 120e3);
 setInterval(() => refreshAll(false), 60e3);
 if (/^https?:/.test(location.protocol)) {
   const mine = (document.querySelector('meta[name=mr-version]') || {}).content;

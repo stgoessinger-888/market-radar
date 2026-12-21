@@ -225,18 +225,22 @@ const MR = (() => {
   }
   const severe = text => SEVERE.test(text) && !AMBIG.test(text);
   const hasKey = (text, keys) => keys.some(k => rx(k.length <= 4 ? k + '$' : k).test(text)); // kurze Kürzel nur als ganzes Wort
+  function feat(it) {
+    if (it.f) return it.f;
+    const t = it.title;
+    return (it.f = { c: CRYPTO.test(t), x: MACRO.test(t), m: Object.keys(KNOWN).filter(s => hasKey(t, KNOWN[s][1])), sev: severe(t) });
+  }
   function newsFor(items, meta, now) {
     let w = 0, s = 0, pos = 0, neg = 0, n = 0, rel = 0, warn = null;
     const seen = new Set();
-    const others = Object.keys(KNOWN).filter(x => x !== meta.sym).map(x => KNOWN[x][1]);
     for (const it of items) {
       const age = now - it.t;
       if (age > 48 * 3600e3 || age < -60e3) continue;
       const key = it.title.trim().toLowerCase();
       if (seen.has(key) || (it.link && seen.has(it.link))) continue;
       seen.add(key); if (it.link) seen.add(it.link);
-      const t = it.title, r = hasKey(t, meta.keys);
-      const crypto = CRYPTO.test(t), macro = MACRO.test(t), other = others.some(ks => hasKey(t, ks));
+      const t = it.title, f = feat(it), r = meta.sym && KNOWN[meta.sym] ? f.m.includes(meta.sym) : hasKey(t, meta.keys);
+      const crypto = f.c, macro = f.x, other = f.m.some(x => x !== meta.sym);
       let sign = it.s;
       if (!r) {
         if (meta.crypto) { if (other || (!crypto && !macro)) continue; if (!crypto) sign = 0; }
@@ -245,7 +249,7 @@ const MR = (() => {
       const ww = (r ? 2 : 1) * (age < 6 * 3600e3 ? 2 : 1);
       n++; if (r) rel++; w += ww; s += ww * sign;
       if (sign > 0) pos++; if (sign < 0) neg++;
-      if (!warn && age < 6 * 3600e3 && (r || crypto) && severe(t)) warn = it;
+      if (!warn && age < 6 * 3600e3 && (r || crypto) && f.sev) warn = it;
     }
     return { sent: w ? s / w : 0, pos, neg, n, rel, warn };
   }
@@ -535,6 +539,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;
