@@ -249,7 +249,7 @@ async function checkTask(e, now, src) {
 // Langfrist-Check: Monatsschluss gegen 10-Monats-Linie (Binance, ersatzweise Kraken-Tageskerzen)
 async function ltTask(env, syms, now, src) {
   const B = budget(18), out = {};
-  for (const a of MR.LT.filter(x => syms.includes(x.sym))) {
+  for (const a of syms.map(MR.ltAsset)) {
     try {
       let months = null;
       if (a.fut) months = MR.ltMonths(await B.json(`https://fapi.binance.com/fapi/v1/klines?symbol=${a.pair}&interval=1M&limit=40`), now);
@@ -258,25 +258,34 @@ async function ltTask(env, syms, now, src) {
         if (!months) months = MR.ltFromDaily(await klines(B, { src: 'kraken', srcT: Date.now() }, a.pair.replace(/USDT$/, ''), '1d', 720), now);
       }
       const st = MR.ltState(months);
-      out[a.sym] = st.error ? { error: st.error } : { trend: st.trend, flip: st.flip, since: st.since, s10: st.s10, close: st.close, closeT: st.closeT, price: st.price };
+      out[a.sym] = st.error ? { error: st.error } : { trend: st.trend, flip: st.flip, since: st.since, s10: st.s10, close: st.close, closeT: st.closeT, price: st.price, liveSide: st.liveSide, maxDD: st.maxDD };
     } catch (e) { out[a.sym] = { error: e.status === 451 || e.status === 403 ? 'Börse von hier nicht erreichbar' : e.message }; }
   }
   return out;
 }
 function ltText(res, sp, env, now) {
   const mon = new Date(now).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'Europe/Vienna' });
-  const any = Object.values(res).find(x => x && x.closeT);
+  const any = Object.values(res).find(x => x && x.closeT), DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' };
+  const info = Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { st: v && !v.error ? v : { error: (v && v.error) || 'keine Daten' }, price: v && v.price }]));
   const lines = [`📅 <b>Langfrist-Check ${esc(mon)}</b>`];
-  if (any) lines.push(`Monatsschluss ${esc(new Date(any.closeT).toLocaleDateString('de-AT', { month: 'long', timeZone: 'UTC' }))} gegen die 10-Monats-Linie:`);
-  lines.push('');
-  for (const a of MR.LT) {
-    const x = res[a.sym]; if (!x) continue;
-    if (x.error) { lines.push(`⚪ ${esc(a.name)}: keine Daten (${esc(x.error)})`); continue; }
-    const up = x.trend === 1;
-    lines.push(`${x.flip ? '🔄' : up ? '🟢' : '🔴'} <b>${esc(a.name)}</b>: ${x.flip ? 'NEU ' : ''}${up ? 'Aufwärtstrend' : 'Abwärtstrend'}${x.flip ? '' : ` seit ${x.since} Mon.`} · Linie ${usd(x.s10)}`
-      + `\n    → ${up ? (x.flip ? 'Trendregel: wieder kaufen' : 'kaufen und halten') : (x.flip ? 'Trendregel: verkaufen, Bargeld halten' : 'nicht kaufen, Bargeld halten')}`);
+  if (any) lines.push(`Monatsschluss ${esc(new Date(any.closeT).toLocaleDateString('de-AT', { month: 'long', timeZone: 'UTC' }))} gegen die 10-Monats-Linie.`);
+  const T = MR.spotToday(sp, info, { now });
+  if (T.rows.length) {
+    lines.push('', `<b>Dein Plan (${esc(MR.LT_METHODS[T.method])})</b>`);
+    for (const r of T.rows) {
+      const L = r.light, what = L.reason === 'nodata' ? 'keine Daten' : r.now > 0.5 && r.toRes < 0.5 ? 'kaufen' : r.now > 0.5 ? 'nur einen Teil kaufen' : 'nichts kaufen, Geld zur Seite legen';
+      lines.push(`${DOT[L.c] || '⚪'} ${esc(r.name)}: ${esc(L.label)}${res[r.sym] && res[r.sym].flip ? ' (NEU)' : ''} → ${what}`);
+    }
   }
-  lines.push('', `Deine Methode: ${esc(MR.LT_METHODS[sp.method])}. Beträge und Mengen stehen im Monatsplan der App.`, `<a href="${esc(env.APP_URL)}#spot">Monatsplan öffnen</a> · Keine Anlageberatung.`);
+  const V = MR.pfView(sp, info);
+  if (V.items.length) {
+    lines.push('', '<b>Dein Portfolio</b>');
+    const notGreen = V.items.filter(x => x.advice.c !== 'green');
+    for (const x of notGreen) lines.push(`${DOT[x.advice.c] || '⚪'} ${esc(x.name)}: ${esc(x.advice.label)}`);
+    const green = V.items.filter(x => x.advice.c === 'green');
+    if (green.length) lines.push(`🟢 ${esc(green.map(x => x.name).join(', '))}: halten`);
+  }
+  lines.push('', 'Beträge und Details stehen in der App ganz oben bei der Ampel.', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
   return lines.join('\n');
 }
 export class Task extends WorkerEntrypoint {
@@ -435,8 +444,9 @@ async function run(env, now = Date.now(), ctx = null) {
   const ym = vp.day.slice(0, 7), dom = +vp.day.slice(8, 10);
   if (chat && N.lt && dom <= 3 && vp.hour >= N.reportHour && cache.ltMonth !== ym && B.left() > 2) {
     try {
-      const w = st.spot.w, syms = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
-      const res = await task('lt', syms.length ? syms : ['BTC', 'ETH', 'GOLD', 'SILVER'], now, cache.src);
+      const w = st.spot.w, plan = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
+      const syms = [...new Set([...(plan.length ? plan : ['BTC', 'ETH', 'GOLD', 'SILVER']), ...st.spot.pf.map(e => e.sym)])].slice(0, 12);
+      const res = await task('lt', syms, now, cache.src);
       if (Object.values(res).some(x => x && !x.error)) { cache.ltMonth = ym; cache.lt = { t: now, res }; await tgSend(B, env, chat, ltText(res, st.spot, env, now)); }
     } catch (e) { errors.push('Langfrist-Check: ' + e.message); }
   }

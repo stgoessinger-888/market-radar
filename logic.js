@@ -407,7 +407,8 @@ const MR = (() => {
     let since = 1; for (let i = n - 2; i >= 9 && up(i) === trend; i--) since++;
     const cur = series[series.length - 1], price = live != null ? live : (cur && !cur.done ? cur.p : p[n - 1]);
     const ath = Math.max(price, ...series.map(x => x.h || x.p));
-    return { trend, flip: up(n - 2) !== trend, since, sinceMax: since >= n - 10, s10, close: p[n - 1], closeT: done[n - 1].t, price,
+    let pk = 0, maxDD = 0; for (const v of p) { pk = Math.max(pk, v); maxDD = Math.max(maxDD, 1 - v / pk); }
+    return { maxDD, trend, flip: up(n - 2) !== trend, since, sinceMax: since >= n - 10, s10, close: p[n - 1], closeT: done[n - 1].t, price,
       dist: price / s10 - 1, liveSide: price > s10 ? 1 : -1, ath, dd: price / ath - 1, mom12: n > 12 ? p[n - 1] / p[n - 13] - 1 : null, months: n };
   }
   function ltAdvice(st) {
@@ -460,17 +461,37 @@ const MR = (() => {
     }
     return rows;
   }
-  const DEF_SPOT = { on: false, amt: 200, method: 'mix', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, qty: {}, res: 0 };
+  const DEF_SPOT = { on: false, amt: 200, method: 'mix', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, pf: [], res: 0 };
+  const NAMES = { BITCOIN: 'BTC', ETHEREUM: 'ETH', ETHER: 'ETH', SOLANA: 'SOL', RIPPLE: 'XRP', BINANCECOIN: 'BNB', GOLD: 'GOLD', PAXG: 'GOLD', XAU: 'GOLD', XAUT: 'GOLD', XAUUSD: 'GOLD', SILBER: 'SILVER', SILVER: 'SILVER', XAG: 'SILVER', XAGUSD: 'SILVER', CARDANO: 'ADA', CHAINLINK: 'LINK', DOGECOIN: 'DOGE', AVALANCHE: 'AVAX', POLKADOT: 'DOT', LITECOIN: 'LTC', TRON: 'TRX', TONCOIN: 'TON', POLYGON: 'POL' };
+  // Eingabe wie "Bitcoin (BTC)", "btc", "BTCUSDT", "Silber" → Kürzel
+  function normSym(x) {
+    const raw = String(x || '').toUpperCase(), m = raw.match(/\(([A-Z0-9]{2,12})\)/);
+    let sym = (m ? m[1] : raw).replace(/[^A-Z0-9]/g, '');
+    if (sym.length > 4 && /USDT$/.test(sym)) sym = sym.slice(0, -4);
+    return NAMES[sym] || sym.slice(0, 12);
+  }
+  const ltAsset = sym => LT.find(a => a.sym === sym) || { sym, name: meta(sym).name || sym, pair: sym + 'USDT', kind: 'Krypto', other: true };
+  function cleanPf(list) {
+    const pf = [];
+    for (const e of Array.isArray(list) ? list : []) {
+      const sym = normSym(e && e.sym), qty = +(e && e.qty), avg = +(e && e.avg) > 0 && isFinite(+e.avg) ? +e.avg : 0;
+      if (!sym || !(qty > 0) || !isFinite(qty)) continue;
+      const ex = pf.find(x => x.sym === sym);
+      if (ex) { ex.avg = ex.avg && avg ? (ex.avg * ex.qty + avg * qty) / (ex.qty + qty) : 0; ex.qty += qty; }
+      else if (pf.length < 40) pf.push({ sym, qty: Math.min(1e12, qty), avg });
+    }
+    return pf;
+  }
   function cleanSpot(x) {
-    const o = { ...DEF_SPOT, ...(x && typeof x === 'object' ? x : {}) };
+    const src = x && typeof x === 'object' ? x : {}, o = { ...DEF_SPOT, ...src };
     o.on = !!o.on; o.amt = Math.min(1e7, Math.max(0, +o.amt || 0)); o.res = Math.min(1e9, Math.max(0, +o.res || 0));
     if (!LT_METHODS[o.method]) o.method = 'mix';
-    const w = {}, q = {};
-    for (const a of LT) {
-      w[a.sym] = Math.min(100, Math.max(0, Math.round(+((o.w || {})[a.sym]) || 0)));
-      const v = +((o.qty || {})[a.sym]); if (v > 0 && isFinite(v)) q[a.sym] = Math.min(1e12, v);
-    }
-    o.w = w; o.qty = q; o.done = Math.max(0, +o.done || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0));
+    const w = {}; for (const a of LT) w[a.sym] = Math.min(100, Math.max(0, Math.round(+((o.w || {})[a.sym]) || 0)));
+    o.w = w;
+    // ältere Version: Bestand stand in qty
+    o.pf = cleanPf(Array.isArray(src.pf) && src.pf.length ? src.pf : Object.entries(src.qty || {}).map(([sym, qty]) => ({ sym, qty })));
+    o.qty = Object.fromEntries(o.pf.filter(e => LT.some(a => a.sym === e.sym)).map(e => [e.sym, e.qty]));
+    o.done = Math.max(0, +o.done || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0)); o.prevPf = cleanPf(o.prevPf);
     return o;
   }
   // Monatsplan: was diesen Monat kaufen, zurücklegen oder verkaufen?
@@ -502,6 +523,82 @@ const MR = (() => {
     const depot = rows.reduce((a, r) => a + (r.value || 0), 0);
     rows.forEach(r => { r.now = depot > 0 && r.value != null ? r.value / depot : null; });
     return { method, rows, buyTotal: rows.reduce((a, r) => a + r.buy, 0), toRes, used, resAfter, depot, sumW };
+  }
+
+  // ---------- Ampel für Spot-Käufe ----------
+  function spotLight(st, o = {}) {
+    if (!st || st.error) return { c: 'grey', reason: 'nodata', label: 'Keine Daten', why: (st && st.error) || 'Kurse fehlen.' };
+    const line = px(st.s10); let L;
+    if (st.trend === 1 && st.liveSide === 1) L = { c: 'green', reason: 'up', label: 'Aufwärtstrend', why: `Über der 10-Monats-Linie (${line}).` };
+    else if (st.trend === 1) L = { c: 'yellow', reason: 'wobble', label: 'Trend wackelt', why: `Der Monat schloss darüber, der Kurs ist gerade aber unter der Linie (${line}).` };
+    else if (st.liveSide === 1) L = { c: 'yellow', reason: 'turn', label: 'Dreht vielleicht', why: `Abwärtstrend, aber der Kurs ist gerade wieder über der Linie (${line}). Der Monatsschluss entscheidet.` };
+    else L = { c: 'red', reason: 'down', label: 'Abwärtstrend', why: `Unter der 10-Monats-Linie (${line}).` };
+    if (L.c === 'green' && (o.block || o.warn)) L = { ...L, c: 'yellow', reason: 'block', label: 'Heute warten', why: o.block ? `${o.block.name} ${fmtIn(o.block.t - (o.now || Date.now()))}. Erst danach kaufen, am besten morgen.` : `Risikomeldung: „${o.warn}“. Heute lieber nicht kaufen.` };
+    return L;
+  }
+  // Antwort auf „Spot kaufen heute?“: Monatsplan nach Methode, dazu Ampel und Tageshinweise
+  function spotToday(cfg, info, ctx = {}) {
+    const P = spotPlan(cfg, info); let now = 0, wait = 0;
+    const rows = P.rows.map(r => {
+      const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now });
+      const x = { ...r, light: L, now: ctx.done ? 0 : r.buy, wait: 0, cond: '' };
+      if (!ctx.done && r.buy > 0.5) {
+        if (L.reason === 'block') { x.wait = r.buy; x.now = 0; x.cond = ctx.block ? `nach dem Termin (${ctx.block.name}), am besten morgen` : 'wenn die Risikomeldung geklärt ist'; }
+        else if (L.reason === 'wobble' && P.method !== 'dca') { const part = P.method === 'mix' ? Math.max(0, r.buy - r.share / 2) : r.buy; x.wait = part; x.now = r.buy - part; x.cond = `erst, wenn der Kurs wieder über ${px(st.s10)} liegt`; }
+      }
+      x.nowQty = x.now > 0.5 && I && I.price ? x.now / I.price : null;
+      now += x.now; wait += x.wait; return x;
+    });
+    let c, title;
+    if (!P.sumW) { c = 'grey'; title = 'Noch kein Plan'; }
+    else if (rows.every(r => r.light.reason === 'nodata')) { c = 'grey'; title = 'Kurse fehlen gerade'; }
+    else if (ctx.done) { c = 'done'; title = 'Diesen Monat erledigt'; }
+    else if (now > 0.5 && wait < 0.5 && rows.filter(r => r.share > 0).every(r => r.light.c === 'green')) { c = 'green'; title = 'Ja, heute kaufen'; }
+    else if (now > 0.5 && wait < 0.5) { c = 'yellow'; title = P.method === 'dca' ? 'Ja, Sparplan kaufen' : 'Nur einen Teil kaufen'; }
+    else if (now > 0.5) { c = 'yellow'; title = 'Teilweise kaufen'; }
+    else if (wait > 0.5) { c = 'yellow'; title = 'Heute noch warten'; }
+    else { c = 'red'; title = 'Nein, heute nichts kaufen'; }
+    const blocked = rows.some(r => r.light.reason === 'block' && r.wait > 0.5);
+    return { ...P, rows, now, wait, c, title, blocked };
+  }
+  // Was sagt die Regel zu einem Wert, den ich schon habe?
+  function pfAdvice(it, method) {
+    const st = it.st;
+    if (!st || st.error) return { c: 'grey', label: 'Keine Daten', text: 'Für diesen Wert gibt es gerade keine Monatskurse.' };
+    const up = st.trend === 1, live = st.liveSide === 1, line = px(st.s10);
+    const pl = it.pl == null ? '' : it.pl >= 0 ? ` Du bist ${sg(it.pl * 100, 0)} % im Plus: Ein Verkauf würde den Gewinn sichern.` : ` Du bist ${sg(it.pl * 100, 0)} % im Minus: Ein Verkauf würde den Verlust begrenzen.`;
+    let a;
+    if (up && live) a = { c: 'green', label: 'Halten', text: `Aufwärtstrend, über der 10-Monats-Linie (${line}).` };
+    else if (up) a = { c: 'yellow', label: 'Halten, beobachten', text: `Der Kurs ist gerade unter der Linie (${line}). Schließt der Monat darunter, ${method === 'trend' ? 'sieht die Trendregel einen Verkauf vor' : method === 'mix' ? 'sieht die Mischung vor, die Hälfte zu verkaufen' : 'bleibt es beim Sparplan trotzdem beim Halten'}.` };
+    else if (live) a = { c: 'yellow', label: 'Abwarten', text: `Abwärtstrend, aber der Kurs ist gerade wieder über der Linie (${line}). Der Monatsschluss entscheidet.` };
+    else if (method === 'dca') a = { c: 'yellow', label: 'Halten (Sparplan)', text: `Abwärtstrend, unter der Linie (${line}). Beim Sparplan wird nicht verkauft.` };
+    else a = { c: 'red', label: method === 'mix' ? 'Hälfte verkaufen prüfen' : 'Verkauf prüfen', sell: method === 'mix' ? 0.5 : 1,
+      text: `Abwärtstrend, unter der Linie (${line}). ${method === 'mix' ? 'Die Mischung hält in dieser Lage nur die Hälfte. Hast du die Hälfte schon verkauft, einfach halten.' : 'Die Trendregel hält in dieser Lage Bargeld statt diesem Wert.'}${pl}` };
+    if (it.over && a.c === 'green') a = { ...a, c: 'yellow', label: 'Halten, nicht nachkaufen', text: `${a.text} Der Anteil ist mit ${Math.round(it.shareInv * 100)} % deutlich größer als dein Ziel (${Math.round(it.target * 100)} %).` };
+    if (it.meme) a = { ...a, c: a.c === 'green' ? 'yellow' : a.c, text: `${a.text} Meme-Coin: sehr hohes Risiko und nicht Teil deiner Regeln.` };
+    else if (!it.big) a = { ...a, text: `${a.text} Kein großer Wert: höheres Risiko als Bitcoin oder Gold.` };
+    return a;
+  }
+  function pfView(cfg, info) {
+    const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', w = cfg.w || {}, sumW = Object.values(w).reduce((a, b) => a + (+b || 0), 0);
+    const items = (cfg.pf || []).map(e => {
+      const I = info[e.sym] || {}, st = I.st, price = I.price != null ? I.price : st && !st.error ? st.price : null;
+      const value = price != null ? e.qty * price : null, cost = e.avg > 0 ? e.qty * e.avg : null;
+      return { sym: e.sym, qty: e.qty, avg: e.avg, name: ltAsset(e.sym).name, price, value, cost, st,
+        pl: value != null && cost ? value / cost - 1 : null, plAbs: value != null && cost ? value - cost : null,
+        big: LT.some(a => a.sym === e.sym), meme: isMeme(e.sym), target: sumW ? (+w[e.sym] || 0) / sumW : 0 };
+    });
+    const inv = items.reduce((a, x) => a + (x.value || 0), 0), cash = Math.max(0, +cfg.res || 0), total = inv + cash;
+    items.forEach(x => { x.share = total && x.value != null ? x.value / total : null; x.shareInv = inv && x.value != null ? x.value / inv : null;
+      x.over = x.target > 0 && x.shareInv != null && x.shareInv - x.target >= 0.1; x.advice = pfAdvice(x, method); });
+    const known = items.filter(x => x.cost != null && x.value != null), cost = known.reduce((a, x) => a + x.cost, 0);
+    const plAbs = known.length ? known.reduce((a, x) => a + x.plAbs, 0) : null;
+    const worst = items.reduce((a, x) => a + (x.value || 0) * (x.st && !x.st.error && x.st.maxDD ? x.st.maxDD : 0.8), 0);
+    const rank = { red: 0, yellow: 1, grey: 2, green: 3 }, todo = [];
+    items.filter(x => x.advice.c !== 'green').sort((a, b) => rank[a.advice.c] - rank[b.advice.c]).forEach(x => todo.push({ c: x.advice.c, sym: x.sym, text: `${x.name}: ${x.advice.label}` }));
+    const top = items.filter(x => x.share != null && x.share > 0.5).sort((a, b) => b.share - a.share)[0];
+    if (top) todo.push({ c: 'yellow', text: `${top.name} macht ${Math.round(top.share * 100)} % von allem aus (mit Bargeld). Fällt ${top.name} um die Hälfte, verlierst du ${Math.round(top.share * 50)} % deines ganzen Portfolios.` });
+    return { method, items, inv, cash, total, cost, plAbs, pl: known.length && cost ? plAbs / cost : null, plCount: known.length, worst, worstPct: total ? worst / total : null, todo };
   }
 
   // ---------- Gesamt-Entscheidung je Wert ----------
@@ -792,6 +889,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

@@ -95,7 +95,7 @@ console.log('  Spot-Lauf:', st.coins.map(c => c.sym + ':' + c.code).join(' '), '
 ok(!st.coins.some(c => c.code === 'short') && st.coins.every(c => c.label !== 'Long prüfen'), 'Spot-Modus: keine Shorts, Käufe heißen „Kauf prüfen“');
 ok(!newMsgs.some(t => /Short prüfen|Long prüfen/.test(t)), 'Telegram im Spot-Modus ohne Long/Short-Signale');
 console.log('  ' + (ltMsg || 'keine Langfrist-Nachricht').split('\n').join('\n  '));
-ok(ltMsg && /Bitcoin/.test(ltMsg) && /Gold/.test(ltMsg) && !/Ethereum/.test(ltMsg) && /Trendregel/.test(ltMsg), 'Langfrist-Check am Monatsanfang für die Werte im Plan');
+ok(ltMsg && /Dein Plan \(Trendregel\)/.test(ltMsg) && /Bitcoin/.test(ltMsg) && /Gold/.test(ltMsg) && !/Ethereum/.test(ltMsg) && /Dein Portfolio/.test(ltMsg), 'Langfrist-Check am Monatsanfang: Ampel für Plan und Portfolio');
 const nL2 = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
 ok(!sent.slice(nL2).some(m => /Langfrist-Check/.test(m.text)), 'Langfrist-Check nur einmal im Monat');
 r = await req('/api/state'); const s = await r.json();

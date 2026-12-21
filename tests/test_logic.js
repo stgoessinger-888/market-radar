@@ -248,6 +248,38 @@ ok(sp.rows[0].toRes === 100 && /Keine Kursdaten/.test(sp.rows[0].why), 'Ohne Kur
 const cs = MR.cleanSpot({ on: 1, amt: -5, method: 'x', w: { BTC: 150, DOGE: 50 }, qty: { ETH: 'abc', GOLD: 2 } });
 ok(cs.on === true && cs.amt === 0 && cs.method === 'mix' && cs.w.BTC === 100 && !('DOGE' in cs.w) && cs.qty.GOLD === 2 && !('ETH' in cs.qty), 'Spot-Einstellungen werden bereinigt');
 
+// Ampel, „Heute“ und Portfolio
+const stUp = { trend: 1, liveSide: 1, flip: false, s10: 100, price: 120, maxDD: 0.7 }, stWob = { ...stUp, liveSide: -1, price: 95 }, stDn = { trend: -1, liveSide: -1, flip: false, s10: 100, price: 80, maxDD: 0.5 }, stTurn = { ...stDn, liveSide: 1, price: 105 };
+ok(MR.spotLight(stUp).c === 'green' && MR.spotLight(stWob).c === 'yellow' && MR.spotLight(stTurn).c === 'yellow' && MR.spotLight(stDn).c === 'red' && MR.spotLight(null).c === 'grey', 'Ampel: grün, gelb, gelb, rot, grau');
+const ev = { name: 'US-Inflation (CPI)', t: now + 2 * 3600e3 };
+ok(MR.spotLight(stUp, { block: ev, now }).reason === 'block' && MR.spotLight(stDn, { block: ev, now }).c === 'red', 'Termin heute: Grün wird Gelb, Rot bleibt Rot');
+const inf = { BTC: { st: stUp, price: 120 }, ETH: { st: stDn, price: 80 }, GOLD: { st: stWob, price: 95 } };
+const cfgT = { amt: 300, method: 'trend', w: { BTC: 1, ETH: 1, GOLD: 1 }, res: 0 };
+let T = MR.spotToday(cfgT, inf, { now });
+ok(T.c === 'yellow' && T.title === 'Teilweise kaufen' && T.rows[0].now === 100 && T.rows[1].now === 0 && T.rows[1].toRes === 100 && T.rows[2].now === 0 && T.rows[2].wait === 100, 'Heute (Trendregel): grün kaufen, rot zurücklegen, wackelnd warten');
+T = MR.spotToday({ ...cfgT, w: { ETH: 1 } }, inf, { now });
+ok(T.c === 'red' && T.title === 'Nein, heute nichts kaufen', 'Heute: nur Abwärtstrend → Nein');
+T = MR.spotToday({ ...cfgT, w: { BTC: 1 } }, inf, { now });
+ok(T.c === 'green' && T.title === 'Ja, heute kaufen' && Math.abs(T.rows[0].nowQty - 2.5) < 1e-9, 'Heute: nur Aufwärtstrend → Ja, mit Menge');
+T = MR.spotToday({ ...cfgT, w: { BTC: 1 } }, inf, { now, block: ev });
+ok(T.c === 'yellow' && T.title === 'Heute noch warten' && T.blocked && /CPI/.test(T.rows[0].cond), 'Heute: wichtiger Termin → warten');
+T = MR.spotToday({ ...cfgT, method: 'mix', w: { ETH: 1 } }, inf, { now });
+ok(T.c === 'yellow' && T.title === 'Nur einen Teil kaufen' && T.rows[0].now === 150, 'Mischung im Abwärtstrend: nur die Hälfte, Ampel Gelb statt Grün');
+T = MR.spotToday({ ...cfgT, method: 'dca', w: { ETH: 1 } }, inf, { now });
+ok(T.c === 'yellow' && T.title === 'Ja, Sparplan kaufen' && T.rows[0].now === 300, 'Sparplan im Abwärtstrend: kauft trotzdem, Ampel Gelb');
+T = MR.spotToday({ ...cfgT, w: { BTC: 1 } }, inf, { now, done: true });
+ok(T.c === 'done' && T.now === 0, 'Erledigt: diesen Monat nichts mehr');
+ok(MR.normSym('Bitcoin (BTC)') === 'BTC' && MR.normSym('eth') === 'ETH' && MR.normSym('Silber') === 'SILVER' && MR.normSym('paxg') === 'GOLD' && MR.normSym('SOLUSDT') === 'SOL' && MR.normSym('Chainlink') === 'LINK', 'Eingaben werden erkannt (Name, Kürzel, Paar)');
+const pfc = MR.cleanPf([{ sym: 'btc', qty: 1, avg: 100 }, { sym: 'BTC', qty: 1, avg: 200 }, { sym: 'eth', qty: 0 }, { sym: 'Gold', qty: 2 }]);
+ok(pfc.length === 2 && pfc[0].qty === 2 && pfc[0].avg === 150 && pfc[1].sym === 'GOLD', 'Portfolio: gleiche Werte zusammengefasst, Durchschnittspreis');
+const pv = MR.pfView({ method: 'trend', w: { BTC: 1, ETH: 1 }, pf: [{ sym: 'BTC', qty: 1, avg: 100 }, { sym: 'ETH', qty: 5, avg: 100 }, { sym: 'DOGE', qty: 100, avg: 0 }], res: 100 }, { ...inf, DOGE: { st: stUp, price: 1 } });
+const byP = Object.fromEntries(pv.items.map(x => [x.sym, x]));
+ok(pv.inv === 620 && pv.total === 720 && Math.abs(pv.plAbs - (20 - 100)) < 1e-9 && pv.pl === -80 / 600, 'Portfolio: Wert, Gewinn und Verlust richtig');
+ok(byP.BTC.advice.c === 'green' && byP.ETH.advice.c === 'red' && byP.ETH.advice.sell === 1 && /Minus/.test(byP.ETH.advice.text) && byP.DOGE.advice.c === 'yellow' && /Meme/.test(byP.DOGE.advice.text), 'Portfolio-Ampel: halten, verkaufen prüfen, Meme-Coin gelb');
+ok(pv.todo[0].c === 'red' && /Ethereum/.test(pv.todo[0].text), 'To-do: Rot zuerst');
+ok(Math.abs(pv.worst - (120 * 0.7 + 400 * 0.5 + 100 * 0.7)) < 1e-9, 'Schlimmster Fall aus den bisherigen Abstürzen');
+ok(MR.pfView({ method: 'mix', w: {}, pf: [{ sym: 'ETH', qty: 1 }] }, inf).items[0].advice.sell === 0.5 && MR.pfView({ method: 'dca', w: {}, pf: [{ sym: 'ETH', qty: 1 }] }, inf).items[0].advice.c === 'yellow', 'Mischung: Hälfte verkaufen; Sparplan: halten');
+
 // Gesamtmarkt
 const list = [{ sym: 'BTC', meta: btc, an: up, dec: dUp }, { sym: 'ETH', meta: MR.meta('ETH'), an: dn, dec: dDn }];
 const mk = MR.market(list, { macro: quiet, fg: { value: 14, cls: 'Extreme Fear' }, thr: 70, now, newsAll: nb });
