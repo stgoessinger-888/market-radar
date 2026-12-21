@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Radar</title>
+<meta name="mr-version" content="2026-12-21.3">
+<meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0e);--ink:light-dark(#0c0d0e,#eef0f1);--mute:light-dark(#5b6168,#9ba2a9);--line:light-dark(#e3e6e9,#25292d);--card:light-dark(#f5f6f7,#15171a);--mint:#b8f5d0;--onmint:#0c0d0e;--long:light-dark(#0b7a45,#4ade80);--short:light-dark(#c42b2b,#f87171);--wait:light-dark(#985600,#fbbf24);--hold:light-dark(#1f4fd1,#7aa7ff);--pause:light-dark(#4a5260,#a3aab3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,4vw,36px)}h3{font-size:20px;margin:28px 0 12px}
+a{color:inherit}p{margin:8px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+section{padding:40px 0;border-top:1px solid var(--line)}
+.head p{max-width:68ch;color:var(--mute);margin:10px 0 20px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button,select{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;cursor:pointer}
+input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px}
+:focus-visible{outline:3px solid var(--hold);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:3px 12px;font-weight:600;font-size:14px;white-space:nowrap;border:1.5px solid currentColor}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.t-long{color:var(--long)}.t-short,.t-exit{color:var(--short)}.t-wait{color:var(--wait)}.t-hold{color:var(--hold)}.t-pause,.t-nodata{color:var(--pause)}
+.up{color:var(--long)}.down{color:var(--short)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+<style>.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-top:14px;padding-bottom:14px}.brand{display:flex;align-items:center;gap:12px}.brand svg{flex:none}.ctrl{display:flex;flex-wrap:wrap;gap:8px}</style>
+<div class="brand">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#b8f5d0"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="#0c0d0e" stroke-width="1.4" opacity=".45"/><circle cx="20" cy="20" r="6" fill="none" stroke="#0c0d0e" stroke-width="1.4" opacity=".45"/><path d="M20 20 33 10" stroke="#0c0d0e" stroke-width="2.6" stroke-linecap="round"/><circle cx="27.5" cy="14" r="2.4" fill="#0c0d0e"/></svg>
+<div><h1 style="font-size:24px">Market Radar</h1><div class="small mute" id="upd">Lade Marktdaten …</div></div>
+</div>
+<div class="ctrl">
+<select id="tf" aria-label="Zeitrahmen der Kerzen"><option value="15m">15-Min-Kerzen</option><option value="1h">1-Std-Kerzen</option><option value="4h">4-Std-Kerzen</option><option value="1d">Tageskerzen</option></select>
+<select id="cur" aria-label="Währung"><option value="USD">USD</option><option value="EUR">EUR</option></select>
+<button id="theme" type="button" aria-label="Hell oder dunkel umschalten">Hell/Dunkel</button>
+<button id="refresh" type="button">Aktualisieren</button>
+</div>
+</header>
+
+<section class="hero" style="padding:0">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.field{background:var(--mint);color:var(--onmint);padding:36px 32px 36px max(16px,calc(50vw - 604px))}
+.now{padding:36px max(16px,calc(50vw - 604px)) 36px 32px}
+.big{font-size:clamp(96px,15vw,168px);letter-spacing:-.04em}
+.big small{font-size:.22em;letter-spacing:0;opacity:.6}
+.field h2{margin-top:6px}.field p{max-width:42ch}
+.scale{display:grid;grid-template-columns:40fr 15fr 15fr 30fr;gap:3px;margin-top:22px;position:relative}
+.scale div{height:10px;background:#0c0d0e;border-radius:2px}
+.scale div:nth-child(1){opacity:.18}.scale div:nth-child(2){opacity:.38}.scale div:nth-child(3){opacity:.6}.scale div:nth-child(4){opacity:.9}
+.scale i{position:absolute;top:-6px;width:4px;height:22px;background:#0c0d0e;border:2px solid var(--mint);border-radius:3px;transform:translateX(-50%)}
+.scl{display:grid;grid-template-columns:40fr 15fr 15fr 30fr;gap:3px;font-size:13px;margin-top:6px}
+.bul{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.bul li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:12px;align-items:baseline}
+.bul li::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;transform:translateY(1px)}
+.bul li span{color:var(--ink)}
+.kf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.kf .num{font-size:clamp(22px,3vw,30px);margin-top:4px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.field,.now{padding:28px 16px}.kf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="field">
+<div class="small" style="font-weight:600">Marktlage gerade · Bitcoin doppelt gewichtet + deine Watchlist</div>
+<div class="big num" id="mscore">–<small>/100</small></div>
+<h2 id="mverdict">Daten werden geladen</h2>
+<p id="mline">Kurse, Stimmung, Termine und Nachrichten werden abgerufen.</p>
+<div class="scale" aria-hidden="true"><div></div><div></div><div></div><div></div><i id="mmark" style="left:0;display:none"></i></div>
+<div class="scl" id="mscl"><span>Füße hoch</span><span>abwarten</span><span>gemischt</span><span>gute Lage</span></div>
+</div>
+<div class="now">
+<h2>Was gerade los ist</h2>
+<ul class="bul" id="bullets"><li class="mute"><span>Wird berechnet …</span></li></ul>
+<div class="kf">
+<div><div class="small mute">Fear &amp; Greed</div><div class="num" id="kfFg">–</div><div class="small mute" id="kfFgL"></div></div>
+<div><div class="small mute">BTC-Dominanz</div><div class="num" id="kfDom">–</div><div class="small mute">Anteil am Kryptomarkt</div></div>
+<div><div class="small mute">Kryptomarkt 24 Std.</div><div class="num" id="kfMc">–</div><div class="small mute" id="kfMcL"></div></div>
+<div><div class="small mute">Nächster US-Termin</div><div class="num" id="kfEv">–</div><div class="small mute" id="kfEvL"></div></div>
+</div>
+</div>
+</section>
+
+<section id="watch">
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.cd{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;background:var(--bg)}
+.cd.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cd .op{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border-radius:8px}
+.cd .op:focus-visible{outline:3px solid var(--hold)}
+.cd .nm{font-weight:600}.cd .pr{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:22px;text-align:right}
+.sb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.tr{height:8px;background:var(--card);border-radius:4px;overflow:hidden;position:relative}
+.tr b{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:4px}
+.tr .th{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--mute)}
+.cr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cr select{min-height:38px;font-size:14px;padding:0 8px}
+.rm{min-height:38px;padding:0 10px;font-size:14px}
+.addf{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.addf input{flex:1 1 220px;max-width:340px}
+</style>
+<div class="wrap">
+<div class="head"><h2>Deine Watchlist</h2><p>Jeder Wert bekommt eine Einschätzung: Long prüfen, Short prüfen, Halten, Ausstieg prüfen, Abwarten oder Heute nicht traden. Tippe auf einen Wert für Chart, Indikatoren und den aufgeschlüsselten Score. Unter „Position“ sagst du der App, ob du schon drin bist.</p></div>
+<div class="cards" id="cards"></div>
+<form class="addf" id="addf"><input id="addsym" aria-label="Coin hinzufügen" placeholder="Coin hinzufügen, z. B. AVAX" autocomplete="off" autocapitalize="characters"><button type="submit">Hinzufügen</button><span class="small mute" id="addmsg" style="align-self:center"></span></form>
+</div>
+</section>
+
+<section id="detail">
+<style>
+.dh{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:18px}
+.chart{height:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rsic{height:120px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.leg span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.pt{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pt .r1{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-weight:600}.pt .r1>span:last-child{white-space:nowrap}
+.pt .tr{height:10px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px}
+.tot .num{font-size:40px}
+.ind{border-bottom:1px solid var(--line)}
+.ind summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto 16px;gap:10px;align-items:center;padding:12px 4px;min-height:48px}
+.ind summary::-webkit-details-marker{display:none}
+.ind summary b{font-weight:600}.ind summary .v{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700}
+.ind summary::after{content:"+";font-size:20px;color:var(--mute);width:16px;text-align:center}
+.ind[open] summary::after{content:"–"}
+.ind .ex{padding:0 4px 14px;max-width:72ch}
+.ind .st{font-size:13px;font-weight:600}
+.mtf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;max-width:720px}
+.mtf>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.mtf .num{font-size:24px;margin-top:2px}
+.pl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pl label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.pl input,.pl select{width:100%;color:var(--ink)}
+.pl .wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.risk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.risk .crv{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.risk .crv .num{font-size:30px}
+.pw{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.pw li{border-left:3px solid var(--short);padding:6px 10px;background:var(--card);border-radius:4px;font-size:14px}
+.pw li.ok{border-color:var(--long)}
+.risk>div{background:var(--card);border-radius:10px;padding:12px}
+.risk .num{font-size:20px;margin-top:4px}
+@media(max-width:860px){.pl{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid{grid-template-columns:1fr}.chart{height:300px}.ind summary{grid-template-columns:minmax(0,1fr) auto 16px}.ind summary .st{display:none}}
+</style>
+<div class="wrap">
+<div class="dh"><div><div class="small mute" id="dsub">Detailansicht</div><h2 id="dtitle">–</h2></div><div id="dact"></div></div>
+<p id="dreason" style="max-width:72ch"></p>
+<div class="mtf" id="mtf" aria-label="Trend über mehrere Zeitrahmen"></div>
+<div class="dgrid">
+<div>
+<div class="chart" id="chart"></div>
+<div class="rsic" id="rsichart"></div>
+<div class="leg"><span style="--c:var(--wait)">EMA 20</span><span style="--c:var(--hold)">EMA 50</span><span style="--c:var(--mute)">SMA 200</span><span style="--c:var(--hold)">RSI (unten, Linien bei 30 und 70)</span><span>Chart in USD</span></div>
+<h3>Indikatoren</h3>
+<p class="small mute" style="margin-top:-6px">Tippe auf einen Indikator für die Erklärung.</p>
+<div id="inds"></div>
+</div>
+<div>
+<h3 style="margin-top:0">Score aufgeschlüsselt</h3>
+<div id="parts"></div>
+<h3>Trade-Planer</h3>
+<form class="pl" id="planf" autocomplete="off">
+<label><span>Konto (<span class="cu">USD</span>)</span><input id="pAcc" type="number" inputmode="decimal" min="0" step="any"></label>
+<label><span>Risiko pro Trade (%)</span><input id="pRisk" type="number" inputmode="decimal" min="0.1" max="10" step="0.1"></label>
+<label><span>Hebel (1 = Spot)</span><input id="pLev" type="number" inputmode="numeric" min="1" max="125" step="1"></label>
+<label><span>Richtung</span><select id="pDir"><option value="auto">Automatisch</option><option value="1">Long</option><option value="-1">Short</option></select></label>
+<label><span>Einstieg (<span class="cu">USD</span>)</span><input id="pEntry" type="number" inputmode="decimal" step="any"></label>
+<label><span>Stop-Loss (<span class="cu">USD</span>)</span><input id="pStop" type="number" inputmode="decimal" step="any"></label>
+<label><span>Ziel (<span class="cu">USD</span>)</span><input id="pTarget" type="number" inputmode="decimal" step="any"></label>
+<div class="wide"><button type="button" id="pReset">Vorschlag übernehmen</button><span class="small mute" id="pHint"></span></div>
+</form>
+<div class="risk" id="risk"></div>
+<ul class="pw" id="pWarn"></ul>
+<p class="small mute">Vorschlag: Stop 1,5× ATR vom Einstieg, Ziel am nächsten Widerstand (Long) bzw. an der nächsten Unterstützung (Short). Liquidationspreis grob geschätzt (isolierte Margin, ohne Gebühren). Maßgeblich ist der Wert deiner Börse.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="ctx">
+<style>
+.cx{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.cx>div{border:1px solid var(--line);border-radius:14px;padding:16px}
+.cx .num{font-size:34px;margin:6px 0 2px}
+.fgb{display:flex;align-items:flex-end;gap:2px;height:54px;margin-top:10px}
+.fgb i{flex:1;background:var(--ink);opacity:.75;border-radius:2px 2px 0 0;min-height:2px}
+</style>
+<div class="wrap">
+<div class="head"><h2>Stimmung und Umfeld</h2><p>Die Lage hinter den Kursen: Wie ängstlich oder gierig ist der Markt, wo fließt das Geld hin, und wie sind die Futures-Trader positioniert?</p></div>
+<div class="cx" id="cx"></div>
+</div>
+</section>
+
+<section id="cal">
+<style>
+.ev{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.ev .when{font-weight:600}.ev .cnt{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;text-align:right}
+@media(max-width:600px){.ev{grid-template-columns:minmax(0,1fr) auto}.ev .when{grid-column:1/-1}}
+</style>
+<div class="wrap">
+<div class="head"><h2>US-Wirtschaftskalender</h2><p>Die drei Termine, die Krypto und Gold am stärksten bewegen. Zwei Stunden davor bis eine Stunde danach stellt die App neue Trades auf „Heute nicht traden“. Zeiten in deiner Ortszeit.</p></div>
+<div id="evs"></div>
+<p class="small mute">Termine laut Federal Reserve und US-Arbeitsstatistikbehörde (BLS), hinterlegt bis Dezember 2027. Die Fed-Sitzung im Oktober 2027 ist laut Fed eine Strategiesitzung ohne Zinsentscheid.</p>
+</div>
+</section>
+
+<section id="news">
+<style>
+.nf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.nf button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ni{display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ni>i{width:10px;height:10px;border-radius:50%;background:currentColor;margin-top:7px}
+.ni a{font-weight:500;text-decoration:none}.ni a:hover{text-decoration:underline}
+</style>
+<div class="wrap">
+<div class="head"><h2>Marktnachrichten</h2><p id="nsum">Nachrichten werden geladen …</p></div>
+<div class="nf" id="nf"><button type="button" data-f="all" aria-pressed="true">Alle</button><button type="button" data-f="1" aria-pressed="false">Positiv</button><button type="button" data-f="-1" aria-pressed="false">Negativ</button></div>
+<div id="nl"></div>
+<p class="small mute">Die Stimmung jeder Meldung schätzt die App über Stichwörter (z. B. „Rally“ oder „Hack“). Das ist grob und liegt manchmal daneben. Später kann das eine KI genauer bewerten.</p>
+</div>
+</section>
+
+<section id="set">
+<style>
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.sg label{display:block;font-weight:600;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;border:0;background:none}
+.src{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.src li{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid var(--line);padding:6px 0}
+.note{background:var(--card);border-radius:12px;padding:16px;margin-top:24px;max-width:80ch}
+</style>
+<div class="wrap">
+<div class="head"><h2>Einstellungen</h2></div>
+<div class="sg">
+<div>
+<label for="thr">Einstiegsschwelle: <span id="thrv">70</span> Punkte</label>
+<input type="range" id="thr" min="55" max="85" step="5" value="70">
+<p class="small mute">Ab diesem Score zeigt die App „Long prüfen“ oder „Short prüfen“. Höher heißt weniger, aber sauberere Signale.</p>
+<label for="crv" style="margin-top:18px">Mindest-Chance-Risiko: 1 : <span id="crvv">1,5</span></label>
+<input type="range" id="crv" min="1" max="3" step="0.5" value="1.5">
+<p class="small mute">Liegt das Ziel zu nah, wird aus „Long prüfen“ oder „Short prüfen“ ein „Abwarten“. 1 : 2 heißt: möglicher Gewinn doppelt so groß wie das Risiko.</p>
+<label style="margin-top:18px">Warnungen</label>
+<button type="button" id="notif">Handy- und Desktop-Hinweise einschalten</button>
+<p class="small mute" id="notifmsg">Bei offener App: Hinweis, wenn sich eine Einschätzung ändert oder ein US-Termin in 30 Minuten ansteht.</p>
+<button type="button" id="resetwl" style="margin-top:8px">Watchlist zurücksetzen</button>
+</div>
+<div>
+<label>Datenquellen</label>
+<ul class="src" id="src"></ul>
+<p class="small mute">Alles kostenlos und ohne API-Schlüssel. Kurse alle 60 Sekunden, Nachrichten alle 15 Minuten.</p>
+</div>
+</div>
+<div class="note"><b>Wichtig:</b> Market Radar ist eine Entscheidungshilfe, keine Anlageberatung. Die Gewichtung (60 % Technik, je 15 % Nachrichten und Wirtschaftsdaten, 10 % Fear &amp; Greed) ist ein erster Entwurf und noch nicht an historischen Daten getestet. Ein Score von 80 heißt nicht 80 % Gewinnchance. Ob und wie du einsteigst, entscheidest du.</div>
+</div>
+</section>
+
+<div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:grid;gap:8px;z-index:9;width:min(92vw,420px)"></div>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+
+<script id="logic">
+const MR = (() => {
+  const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+  // ---------- Indikatoren ----------
+  function ema(v, n) {
+    const out = new Array(v.length).fill(null);
+    if (v.length < n) return out;
+    let e = avg(v.slice(0, n)); out[n - 1] = e;
+    const k = 2 / (n + 1);
+    for (let i = n; i < v.length; i++) { e = v[i] * k + e * (1 - k); out[i] = e; }
+    return out;
+  }
+  function emaSparse(v, n) {
+    const i0 = v.findIndex(x => x != null);
+    if (i0 < 0) return v.map(() => null);
+    return v.slice(0, i0).map(() => null).concat(ema(v.slice(i0), n));
+  }
+  function sma(v, n) {
+    const out = new Array(v.length).fill(null); let s = 0;
+    for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) out[i] = s / n; }
+    return out;
+  }
+  function rsi(c, n = 14) {
+    const out = new Array(c.length).fill(null);
+    if (c.length <= n) return out;
+    let g = 0, l = 0;
+    for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    const val = () => l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    out[n] = val();
+    for (let i = n + 1; i < c.length; i++) {
+      const d = c[i] - c[i - 1];
+      g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n;
+      out[i] = val();
+    }
+    return out;
+  }
+  function macd(c) {
+    const a = ema(c, 12), b = ema(c, 26);
+    const line = c.map((_, i) => a[i] != null && b[i] != null ? a[i] - b[i] : null);
+    const sig = emaSparse(line, 9);
+    const hist = line.map((x, i) => x != null && sig[i] != null ? x - sig[i] : null);
+    return { line, sig, hist };
+  }
+  function atr(h, l, c, n = 14) {
+    const tr = c.map((_, i) => i === 0 ? h[0] - l[0] : Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])));
+    const out = new Array(c.length).fill(null);
+    if (c.length < n) return out;
+    let a = avg(tr.slice(0, n)); out[n - 1] = a;
+    for (let i = n; i < c.length; i++) { a = (a * (n - 1) + tr[i]) / n; out[i] = a; }
+    return out;
+  }
+  // ADX mit +DI / −DI (Wilder): Trendstärke und -richtung
+  function adx(h, l, c, n = 14) {
+    const len = c.length, out = { adx: new Array(len).fill(null), pdi: new Array(len).fill(null), mdi: new Array(len).fill(null) };
+    if (len < 2 * n + 1) return out;
+    const TR = i => Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]));
+    const DM = i => { const up = h[i] - h[i - 1], dn = l[i - 1] - l[i]; return [up > dn && up > 0 ? up : 0, dn > up && dn > 0 ? dn : 0]; };
+    let tr = 0, pdm = 0, mdm = 0;
+    for (let i = 1; i <= n; i++) { tr += TR(i); const d = DM(i); pdm += d[0]; mdm += d[1]; }
+    const dxs = []; let a = null;
+    for (let i = n; i < len; i++) {
+      if (i > n) { tr = tr - tr / n + TR(i); const d = DM(i); pdm = pdm - pdm / n + d[0]; mdm = mdm - mdm / n + d[1]; }
+      const pdi = tr ? 100 * pdm / tr : 0, mdi = tr ? 100 * mdm / tr : 0;
+      const dx = pdi + mdi ? 100 * Math.abs(pdi - mdi) / (pdi + mdi) : 0;
+      out.pdi[i] = pdi; out.mdi[i] = mdi;
+      if (a == null) { dxs.push(dx); if (dxs.length === n) { a = avg(dxs); out.adx[i] = a; } }
+      else { a = (a * (n - 1) + dx) / n; out.adx[i] = a; }
+    }
+    return out;
+  }
+  // Wendepunkte (Swing-Hochs/-Tiefs) als Widerstände und Unterstützungen
+  function levels(k, price, w = 5) {
+    const from = Math.max(w, k.length - 300), res = [], sup = [];
+    for (let i = from; i < k.length - w; i++) {
+      let hi = true, lo = true;
+      for (let j = i - w; j <= i + w; j++) { if (j === i) continue; if (k[j].h > k[i].h) hi = false; if (k[j].l < k[i].l) lo = false; }
+      if (hi && k[i].h > price) res.push(k[i].h);
+      if (lo && k[i].l < price) sup.push(k[i].l);
+    }
+    res.sort((a, b) => a - b); sup.sort((a, b) => b - a);
+    return { res, sup };
+  }
+  // Trade-Vorschlag: Stop 1,5× ATR, Ziel am nächsten Widerstand/Unterstützung (sonst 2× Risiko)
+  function plan(an, dir, o = {}) {
+    const i = an.ind, d = dir === -1 ? -1 : 1;
+    const entry = o.entry != null ? o.entry : i.price;
+    const stop = o.stop != null ? o.stop : entry - d * 1.5 * i.atr;
+    const risk = Math.abs(entry - stop);
+    let target = o.target, auto = 'manual';
+    if (target == null) {
+      const lv = d === 1 ? i.res : i.sup;
+      const t = lv.find(x => (d === 1 ? x > entry : x < entry) && Math.abs(x - entry) > 0.25 * i.atr);
+      if (t != null) { target = t; auto = 'level'; } else { target = entry + d * 2 * risk; auto = 'r2'; }
+    }
+    const valid = risk > 0 && (d === 1 ? stop < entry && target > entry : stop > entry && target < entry);
+    return { dir: d, entry, stop, target, risk, crv: valid ? Math.abs(target - entry) / risk : null, auto, valid };
+  }
+  // Positionsgröße aus Konto, Risiko pro Trade und Hebel (alles in USD)
+  function size(p, a) {
+    const riskAmt = a.account * a.riskPct / 100, lev = Math.max(1, a.lev || 1);
+    const qty = p.risk > 0 ? riskAmt / p.risk : 0, value = qty * p.entry, margin = value / lev;
+    const liq = lev > 1 ? p.entry * (1 - p.dir * (1 / lev - 0.005)) : null;
+    return {
+      riskAmt, qty, value, margin, lev, liq, gain: qty * Math.abs(p.target - p.entry),
+      tooBig: margin > a.account, stopBeyondLiq: liq != null && (p.dir === 1 ? p.stop <= liq : p.stop >= liq)
+    };
+  }
+
+  const de = (x, d = 1) => Number(x).toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const sg = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '±') + de(Math.abs(x), d);
+
+  // ---------- Technische Analyse ----------
+  function analyze(k, opts = {}) {
+    const n = k.length;
+    if (!k || n < 60) return { error: 'Zu wenige Kursdaten für die Indikatoren.' };
+    const c = k.map(x => x.c), h = k.map(x => x.h), l = k.map(x => x.l), v = k.map(x => x.v);
+    const e20 = ema(c, 20), e50 = ema(c, 50), s200 = sma(c, 200), r = rsi(c), m = macd(c), a = atr(h, l, c), x = adx(h, l, c);
+    const i = n - 1, price = c[i];
+    const ind = { price, ema20: e20[i], ema50: e50[i], sma200: s200[i], rsi: r[i], macd: m.line[i], macdSig: m.sig[i], hist: m.hist[i], histPrev: m.hist[i - 1], atr: a[i], adx: x.adx[i], pdi: x.pdi[i], mdi: x.mdi[i] };
+    const lv = levels(k, price); ind.res = lv.res; ind.sup = lv.sup;
+    ind.atrPct = a[i] / price * 100;
+    const ap = [];
+    for (let j = Math.max(14, n - 100); j < n; j++) if (a[j] != null) ap.push(a[j] / c[j]);
+    ap.sort((x, y) => x - y);
+    ind.atrRatio = (a[i] / price) / (ap[Math.floor(ap.length / 2)] || (a[i] / price));
+    // Volumen: letzte 3 abgeschlossene Kerzen gegen die 20 davor
+    const vr = avg(v.slice(n - 4, n - 1)), vb = avg(v.slice(n - 24, n - 4));
+    ind.volRatio = vb > 0 ? vr / vb : 1;
+    ind.move3 = (c[n - 2] - c[n - 5]) / c[n - 5] * 100;
+    const win = k.slice(-50);
+    ind.hi50 = Math.max(...win.map(x => x.h)); ind.lo50 = Math.min(...win.map(x => x.l));
+    ind.funding = opts.funding;
+
+    const sig = [];
+    const add = (key, name, value, pts, max, text) => sig.push({ key, name, value, pts, max, text, dir: Math.sign(pts) });
+
+    add('e20', 'EMA 20', ind.ema20, price > ind.ema20 ? 10 : -10, 10,
+      price > ind.ema20 ? 'Kurs über EMA 20: kurzfristig haben die Käufer die Oberhand.' : 'Kurs unter EMA 20: kurzfristig drücken die Verkäufer.');
+    add('e50', 'EMA 20 / EMA 50', ind.ema50, ind.ema20 > ind.ema50 ? 20 : -20, 20,
+      ind.ema20 > ind.ema50 ? 'EMA 20 liegt über EMA 50: der mittelfristige Trend zeigt nach oben.' : 'EMA 20 liegt unter EMA 50: der mittelfristige Trend zeigt nach unten.');
+    if (ind.sma200 == null) add('s200', 'SMA 200', null, 0, 0, 'Noch zu wenige Kerzen für die SMA 200.');
+    else add('s200', 'SMA 200', ind.sma200, price > ind.sma200 ? 20 : -20, 20,
+      price > ind.sma200 ? 'Kurs über SMA 200: der große Trend ist bullisch.' : 'Kurs unter SMA 200: der große Trend ist bärisch.');
+    {
+      const hh = ind.hist, hp = ind.histPrev; let p, t;
+      if (hh >= 0 && hh >= hp) { p = 15; t = 'MACD über der Signallinie und der Schwung nimmt zu.'; }
+      else if (hh >= 0) { p = 5; t = 'MACD noch positiv, aber der Aufwärtsschwung lässt nach.'; }
+      else if (hh < hp) { p = -15; t = 'MACD unter der Signallinie und der Verkaufsdruck nimmt zu.'; }
+      else { p = -5; t = 'MACD noch negativ, aber der Abwärtsschwung lässt nach.'; }
+      add('macd', 'MACD', hh, p, 15, t);
+    }
+    {
+      const x = ind.rsi; let p, t;
+      if (x > 70) { p = 5; t = 'RSI über 70: überkauft. Starker Schwung, aber Rücksetzer werden wahrscheinlicher.'; }
+      else if (x >= 55) { p = 15; t = 'RSI zwischen 55 und 70: gesunder Aufwärtsschwung.'; }
+      else if (x >= 45) { p = 0; t = 'RSI um 50: kein Übergewicht von Käufern oder Verkäufern.'; }
+      else if (x >= 30) { p = -15; t = 'RSI zwischen 30 und 45: die Verkäufer haben mehr Kraft.'; }
+      else { p = -5; t = 'RSI unter 30: überverkauft. Starker Abverkauf, aber Erholungen werden wahrscheinlicher.'; }
+      add('rsi', 'RSI (14)', x, p, 15, t);
+    }
+    if (ind.volRatio > 1.3 && Math.abs(ind.move3) > 0.2)
+      add('vol', 'Volumen', ind.volRatio, 10 * Math.sign(ind.move3), 10,
+        `Volumen ${de(ind.volRatio, 1)}× über dem Schnitt bestätigt die ${ind.move3 > 0 ? 'Aufwärts' : 'Abwärts'}bewegung.`);
+    else add('vol', 'Volumen', ind.volRatio, 0, 10, `Volumen ${de(ind.volRatio, 1)}× vom Schnitt: keine besondere Bestätigung.`);
+    if (typeof ind.funding === 'number' && isFinite(ind.funding)) {
+      const f = ind.funding * 100; let p = 0, t = `Funding ${sg(f, 3)} %: normal, keine Seite ist überfüllt.`;
+      if (f > 0.05) { p = -5; t = `Funding ${sg(f, 3)} %: sehr viele Long-Wetten. Gefahr, dass Longs ausgestoppt werden.`; }
+      else if (f < -0.03) { p = 5; t = `Funding ${sg(f, 3)} %: viele Short-Wetten. Ein Short-Squeeze nach oben ist möglich.`; }
+      add('fund', 'Funding Rate', f, p, 5, t);
+    }
+
+    const maxSum = sig.reduce((x, s) => x + s.max, 0);
+    const bias = Math.round(sig.reduce((x, s) => x + s.pts, 0) / maxSum * 100);
+    const dir = bias >= 25 ? 1 : bias <= -25 ? -1 : 0;
+    let tech = Math.abs(bias); const adj = [];
+    if (dir === 1 && ind.rsi > 70) { tech -= 15; adj.push('RSI überkauft −15'); }
+    if (dir === -1 && ind.rsi < 30) { tech -= 15; adj.push('RSI überverkauft −15'); }
+    if (ind.atrRatio > 2) { tech -= 20; adj.push('sehr hohe Schwankung −20'); }
+    else if (ind.atrRatio < 0.5) { tech -= 10; adj.push('kaum Bewegung −10'); }
+    if (dir !== 0 && ind.volRatio > 1.3 && Math.sign(ind.move3) === dir) { tech += 10; adj.push('Volumen bestätigt +10'); }
+    if (ind.adx != null) {
+      if (ind.adx < 18) { tech -= 10; adj.push('schwacher Trend laut ADX −10'); }
+      else if (ind.adx >= 25 && dir !== 0 && Math.sign(ind.pdi - ind.mdi) === dir) { tech += 5; adj.push('starker Trend laut ADX +5'); }
+    }
+    // Höhere Zeitrahmen: Bestätigung +5, Gegenrichtung −15
+    const htf = (opts.htf || []).filter(t => t && t.dir != null);
+    if (dir !== 0) for (const t of htf) {
+      if (t.dir === dir) { tech += 5; adj.push(`${t.label} bestätigt +5`); }
+      else if (t.dir === -dir) { tech -= 15; adj.push(`${t.label} dagegen −15`); }
+    }
+    tech = clamp(Math.round(tech), 0, 100);
+    const mtfAll = [{ label: opts.label || 'Basis', bias, dir, base: true }, ...htf];
+
+    return { bias, dir, tech, adj, sig, ind, mtfAll, series: { e20, e50, s200, rsi: r } };
+  }
+
+  // ---------- Nachrichten-Stimmung ----------
+  const POS = ['surge', 'soar', 'rally', 'rallies', 'jump', 'gain', 'bull$', 'bulls$', 'bullish', 'record high', 'all-time high', 'approv', 'inflow', 'adopt', 'partnership', 'breakout', 'rebound', 'recover', 'upgrade', 'accumulat', 'climb', 'boost', 'steig', 'rekord', 'zufluss', 'zuflüsse', 'zulassung', 'genehmig', 'bullisch', 'erholung', 'erholt', 'anstieg', 'allzeithoch', 'gewinn', 'legt zu', 'plus$'];
+  const NEG = ['crash', 'plunge', 'drop', 'fall', 'slip', 'slump', 'tumble', 'bear$', 'bears$', 'bearish', 'hack', 'exploit', 'attack', 'lawsuit', 'sue$', 'sues$', 'sued$', 'ban$', 'bans$', 'banned', 'outflow', 'liquidat', 'fraud', 'charge', 'sell-off', 'selloff', 'fear$', 'fears$', 'decline', 'recession', 'halt$', 'halts$', 'halted', 'loss', 'warn', 'collapse', 'fällt', 'absturz', 'stürzt', 'verlust', 'klage', 'verbot', 'abfluss', 'abflüsse', 'bärisch', 'einbruch', 'rückgang', 'rezession', 'angst', 'sinkt', 'minus', 'pleite', 'insolven', 'betrug'];
+  const rx = w => { const whole = w.endsWith('$'), b = whole ? w.slice(0, -1) : w; return new RegExp('(^|[^a-zäöüß])' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (whole ? '(?![a-zäöüß])' : ''), 'i'); };
+  const POSR = POS.map(rx), NEGR = NEG.map(rx);
+  function sentiment(text) {
+    const p = POSR.filter(r => r.test(text)).length, n = NEGR.filter(r => r.test(text)).length;
+    return p > n ? 1 : n > p ? -1 : 0;
+  }
+  const hasKey = (text, keys) => keys.some(k => rx(k.length <= 4 ? k + '$' : k).test(text)); // kurze Kürzel nur als ganzes Wort
+  function newsFor(items, meta, now) {
+    let w = 0, s = 0, pos = 0, neg = 0, n = 0, rel = 0;
+    for (const it of items) {
+      if (now - it.t > 48 * 3600e3) continue;
+      const r = hasKey(it.title + ' ' + it.desc, meta.keys);
+      const ww = meta.crypto ? (r ? 2 : 1) : (r ? 2 : 0);
+      if (!ww) continue;
+      n++; if (r) rel++; w += ww; s += ww * it.s;
+      if (it.s > 0) pos++; if (it.s < 0) neg++;
+    }
+    return { sent: w ? s / w : 0, pos, neg, n, rel };
+  }
+
+  // ---------- US-Wirtschaftskalender ----------
+  function nthSunday(y, month, nth) { const f = new Date(Date.UTC(y, month - 1, 1)).getUTCDay(); return 1 + (7 - f) % 7 + 7 * (nth - 1); }
+  function usDst(y, m, d) { const t = Date.UTC(y, m - 1, d); return t >= Date.UTC(y, 2, nthSunday(y, 3, 2)) && t < Date.UTC(y, 10, nthSunday(y, 11, 1)); }
+  function et(ds, hh, mm) { const [y, m, d] = ds.split('-').map(Number); return Date.UTC(y, m - 1, d, hh + (usDst(y, m, d) ? 4 : 5), mm); }
+  const CPI = ['2027-01-13', '2027-02-11', '2027-03-10', '2027-04-13', '2027-05-12', '2027-06-10', '2027-07-14', '2027-08-11', '2027-09-14', '2027-10-14', '2027-11-10', '2027-12-10'];
+  const NFP = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'];
+  const FOMC = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'];
+  const EV_INFO = {
+    cpi: 'Verbraucherpreise. Höher als erwartet heißt meist länger hohe Zinsen und ist kurzfristig oft schlecht für Krypto und Gold.',
+    nfp: 'Neue Jobs außerhalb der Landwirtschaft. In den Minuten nach der Veröffentlichung springen die Kurse oft stark.',
+    fomc: 'Zinsentscheidung der US-Notenbank, eine halbe Stunde später Pressekonferenz. Der wichtigste Termin für alle Risiko-Anlagen.',
+    fomcs: 'Sitzung zur langfristigen Geldpolitik-Strategie, laut Fed ohne Zinsentscheid. Kann trotzdem für Bewegung sorgen.'
+  };
+  function events() {
+    return [
+      ...CPI.map(d => ({ id: 'cpi' + d, type: 'cpi', name: 'US-Inflation (CPI)', t: et(d, 8, 30), impact: 'hoch' })),
+      ...NFP.map(d => ({ id: 'nfp' + d, type: 'nfp', name: 'US-Arbeitsmarkt (NFP)', t: et(d, 8, 30), impact: 'hoch' })),
+      ...FOMC.map(d => ({ id: 'fomc' + d, type: 'fomc', name: 'Fed-Zinsentscheid', t: et(d, 14, 0), impact: 'hoch' })),
+      { id: 'fomcs2027-10-27', type: 'fomcs', name: 'Fed-Strategiesitzung', t: et('2027-10-27', 14, 0), impact: 'mittel' }
+    ].sort((a, b) => a.t - b.t);
+  }
+  function fmtIn(ms) {
+    if (ms <= 0) { const m = Math.round(-ms / 60e3); return m < 1 ? 'gerade eben' : `vor ${m} Min.`; }
+    const m = Math.round(ms / 60e3);
+    if (m < 60) return `in ${m} Min.`;
+    const h = Math.round(m / 60);
+    if (h < 48) return `in ${h} Std.`;
+    return `in ${Math.round(h / 24)} Tagen`;
+  }
+  function macro(evs, now) {
+    let score = 100, block = false, blockEvent = null, soon = null;
+    const up = evs.filter(e => e.t > now - 2 * 3600e3);
+    for (const e of up) {
+      if (e.impact !== 'hoch') continue;
+      const h = (e.t - now) / 3600e3;
+      if (h > -1 && h <= 2) { block = true; blockEvent = blockEvent || e; score = Math.min(score, 10); }
+      else if (h > 2 && h <= 24) { score = Math.min(score, 40); soon = soon || e; }
+      else if (h > 24 && h <= 48) { score = Math.min(score, 70); soon = soon || e; }
+    }
+    const next = up.find(e => e.impact === 'hoch' && e.t > now) || null;
+    let why;
+    if (block) why = `${blockEvent.name} ${fmtIn(blockEvent.t - now)}: in diesem Fenster springen die Kurse oft unberechenbar.`;
+    else if (soon) why = `${soon.name} ${fmtIn(soon.t - now)}: erhöhte Vorsicht.`;
+    else if (next) why = `Kein wichtiger US-Termin in den nächsten 48 Std. (nächster: ${next.name} ${fmtIn(next.t - now)}).`;
+    else why = 'Keine Termine mehr hinterlegt: Kalender aktualisieren.';
+    return { score, block, blockEvent, soon, next, up, why };
+  }
+
+  // ---------- Fear & Greed ----------
+  function fgScore(v, dir) {
+    if (v == null) return 50;
+    if (dir === 1) return v >= 80 ? 25 : v >= 65 ? 45 : v >= 45 ? 65 : v >= 25 ? 70 : 55;
+    if (dir === -1) return v <= 20 ? 25 : v <= 35 ? 45 : v <= 55 ? 65 : v <= 75 ? 70 : 60;
+    return 50;
+  }
+  function fgWhy(v, dir) {
+    if (v == null) return null;
+    let s = `Wert ${v}. `;
+    if (v <= 25) s += dir === 1 ? 'Panik: Erholungen sind möglich, aber Long gegen die Angst ist riskant.' : dir === -1 ? 'Panik ist schon groß: Short so spät birgt Gefahr eines Rückpralls.' : 'Panik im Markt.';
+    else if (v >= 75) s += dir === 1 ? 'Gier ist hoch: Long-Einstieg spät, Rücksetzer-Gefahr.' : dir === -1 ? 'Überhitzter Markt: das stützt einen Short.' : 'Markt heiß gelaufen.';
+    else s += 'Stimmung ohne Extrem: gute Basis.';
+    return s;
+  }
+
+  // ---------- Gesamt-Entscheidung je Wert ----------
+  const LABEL = { long: 'Long prüfen', short: 'Short prüfen', hold: 'Halten', exit: 'Ausstieg prüfen', wait: 'Abwarten', pause: 'Heute nicht traden', nodata: 'Keine Daten' };
+  function decide(an, ctx) {
+    if (!an || an.error) return { total: null, parts: [], action: { code: 'nodata', label: LABEL.nodata, text: (an && an.error) || 'Kursdaten fehlen.' } };
+    const { dir, tech, bias, ind } = an, meta = ctx.meta, ns = ctx.news, m = ctx.macro;
+    const newsS = ns.n ? Math.round(clamp(dir === 1 ? 50 + 50 * ns.sent : dir === -1 ? 50 - 50 * ns.sent : 50, 0, 100)) : 50;
+    const fgS = meta.crypto ? fgScore(ctx.fg, dir) : 50;
+    const dw = dir === 1 ? 'Long' : 'Short';
+    const parts = [
+      { key: 'tech', label: 'Technische Indikatoren', w: 60, score: tech,
+        why: dir ? `Trend-Bias ${bias > 0 ? '+' : ''}${bias} zeigt Richtung ${dw}, Überzeugung ${tech}/100${an.adj.length ? ' (' + an.adj.join(', ') + ')' : ''}.` : `Kein klarer Trend (Bias ${bias > 0 ? '+' : ''}${bias}): die Indikatoren widersprechen sich${an.adj.length ? ' (' + an.adj.join(', ') + ')' : ''}.` },
+      { key: 'news', label: 'Nachrichten', w: 15, score: newsS,
+        why: ns.n ? `${ns.pos} positiv, ${ns.neg} negativ, ${ns.n - ns.pos - ns.neg} neutral (48 Std., ${ns.rel} direkt zu ${meta.name}).${dir ? (newsS >= 55 ? ' Passt zur Richtung.' : newsS <= 45 ? ' Spricht eher dagegen.' : '') : ''}` : (meta.crypto ? 'Keine aktuellen Meldungen: neutral gewertet.' : `Keine Meldungen zu ${meta.name}: neutral gewertet.`) },
+      { key: 'macro', label: 'Wirtschaftsdaten (USA)', w: 15, score: m.score, why: m.why },
+      { key: 'fg', label: 'Fear & Greed Index', w: 10, score: fgS,
+        why: meta.crypto ? (fgWhy(ctx.fg, dir) || 'Nicht verfügbar: neutral gewertet.') : 'Gilt nur für Krypto: neutral gewertet.' }
+    ];
+    parts.forEach(p => { p.pts = p.score * p.w / 100; });
+    const total = Math.round(parts.reduce((a, p) => a + p.pts, 0));
+    const thr = ctx.thr, pos = ctx.pos || 'none', minCrv = ctx.minCrv || 1.5;
+    const pl = plan(an, dir || 1);
+    let code, text;
+    const mNote = m.block ? ` Achtung: ${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}, Stop prüfen.` : '';
+    if (pos === 'long') {
+      if (bias <= -25 || (ind.price < ind.ema50 && bias < 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Long-Position (Bias negativ, Kurs schwach). Stop prüfen oder Gewinne sichern.' + mNote; }
+      else { code = 'hold'; text = 'Der Trend stützt deine Long-Position weiterhin.' + mNote; }
+    } else if (pos === 'short') {
+      if (bias >= 25 || (ind.price > ind.ema50 && bias > 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Short-Position (Bias positiv, Kurs stark). Stop prüfen oder Gewinne sichern.' + mNote; }
+      else { code = 'hold'; text = 'Der Trend stützt deine Short-Position weiterhin.' + mNote; }
+    } else if (m.block) {
+      code = 'pause'; text = `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}. Kurz davor und danach nicht neu einsteigen.`;
+    } else if (ind.atrRatio > 2.5) {
+      code = 'pause'; text = `Extreme Schwankungen (${de(ind.atrRatio, 1)}× über normal). Stops werden hier leicht abgefischt.`;
+    } else if (dir !== 0 && total >= thr && pl.crv != null && pl.crv < minCrv) {
+      code = 'wait';
+      text = `Richtung ${dw} mit Score ${total}, aber das Chance-Risiko-Verhältnis ist nur 1 : ${de(pl.crv, 1)} (dein Minimum: 1 : ${de(minCrv, 1)}). ${dir === 1 ? 'Der nächste Widerstand' : 'Die nächste Unterstützung'} liegt zu nah. Auf Ausbruch oder Rücksetzer warten.`;
+    } else if (dir !== 0 && total >= thr) {
+      code = dir === 1 ? 'long' : 'short';
+      text = `Score ${total} liegt über deiner Schwelle von ${thr}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt${pl.crv != null ? `, Chance-Risiko 1 : ${de(pl.crv, 1)}` : ''}. Einstieg, Stop und Ziel im Trade-Planer prüfen.`;
+    } else if (total < 35) {
+      code = 'pause'; text = `Score ${total}: zu viel spricht dagegen. Heute lieber nicht traden.`;
+    } else {
+      code = 'wait';
+      text = dir ? `Richtung ${dw} erkennbar, aber Score ${total} liegt unter ${thr}. Auf Bestätigung warten.` : `Kein klarer Trend (Score ${total}). Abwarten, bis sich eine Richtung zeigt.`;
+    }
+    return { total, parts, plan: pl, action: { code, label: LABEL[code], text } };
+  }
+
+  // ---------- Marktlage gesamt ----------
+  const ARROW = ['↓', '→', '↑'];
+  const FG_DE = { 'Extreme Fear': 'Extreme Angst', 'Fear': 'Angst', 'Neutral': 'Neutral', 'Greed': 'Gier', 'Extreme Greed': 'Extreme Gier' };
+  function market(list, ctx) {
+    const ok = list.filter(x => x.dec && x.dec.total != null);
+    if (!ok.length) return { score: null, verdict: 'Keine Daten', tone: 'nodata', line: 'Die Kursdaten konnten nicht geladen werden.', bullets: [] };
+    let w = 0, s = 0;
+    ok.forEach(x => { const ww = x.sym === 'BTC' ? 2 : 1; w += ww; s += ww * x.dec.total; });
+    const score = Math.round(s / w);
+    const crypto = ok.filter(x => x.meta.crypto);
+    const up = crypto.filter(x => x.an.bias >= 25).length, down = crypto.filter(x => x.an.bias <= -25).length;
+    const m = ctx.macro, now = ctx.now;
+    let tone, verdict, line;
+    if (m.block) { tone = 'pause'; verdict = 'Heute pausieren'; line = `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - now)}. In diesem Fenster springen die Kurse oft unberechenbar.`; }
+    else if (score >= ctx.thr) { tone = up >= down ? 'long' : 'short'; verdict = 'Gute Bedingungen'; line = `Klare Trends und wenig Gegenwind. ${up >= down ? 'Long' : 'Short'}-Setups genauer anschauen.`; }
+    else if (score >= 55) { tone = 'wait'; verdict = 'Durchwachsen'; line = 'Einzelne Setups sind möglich, aber vor dem Einstieg auf Bestätigung warten.'; }
+    else if (score >= 40) { tone = 'wait'; verdict = 'Eher abwarten'; line = 'Kein klares Bild. Heute eher beobachten als handeln.'; }
+    else { tone = 'pause'; verdict = 'Füße hochlegen'; line = 'Die Bedingungen sprechen heute gegen neue Trades.'; }
+
+    const B = [];
+    const btc = ok.find(x => x.sym === 'BTC');
+    if (btc) {
+      const b = btc.an.bias, word = b >= 25 ? 'im Aufwärtstrend' : b <= -25 ? 'im Abwärtstrend' : 'in einer Seitwärtsphase';
+      const s2 = btc.an.ind.sma200 == null ? '' : btc.an.ind.price > btc.an.ind.sma200 ? ', Kurs über der SMA 200' : ', Kurs unter der SMA 200';
+      B.push({ tone: b >= 25 ? 'long' : b <= -25 ? 'short' : 'wait', text: `Bitcoin ${word} (Trend-Bias ${b > 0 ? '+' : ''}${b}${s2}).` });
+      const mt = btc.an.mtfAll || [];
+      if (mt.length > 1) {
+        const ds = mt.map(t => t.dir), same = ds.every(d => d === ds[0]) && ds[0] !== 0;
+        B.push({ tone: same ? (ds[0] === 1 ? 'long' : 'short') : 'wait', text: `Bitcoin über die Zeitrahmen: ${mt.map(t => `${t.label} ${ARROW[t.dir + 1]}`).join(', ')}${same ? ' – alle in eine Richtung.' : ' – nicht einig, Signale vorsichtig nehmen.'}` });
+      }
+      const ar = btc.an.ind.atrRatio;
+      B.push({ tone: ar > 1.6 ? 'wait' : 'hold', text: `Volatilität bei Bitcoin ${ar > 2 ? 'stark erhöht' : ar > 1.6 ? 'erhöht' : ar < 0.6 ? 'sehr niedrig, kaum Bewegung' : 'normal'} (${de(ar, 1)}× vom Durchschnitt).` });
+    }
+    if (crypto.length > 1) B.push({ tone: up > down ? 'long' : down > up ? 'short' : 'wait', text: `${up} von ${crypto.length} Krypto-Werten im Aufwärtstrend, ${down} im Abwärtstrend.` });
+    if (ctx.fg) {
+      const v = ctx.fg.value;
+      B.push({ tone: v <= 25 || v >= 75 ? 'wait' : 'hold', text: `Fear & Greed bei ${v} (${FG_DE[ctx.fg.cls] || ctx.fg.cls}). ${v <= 25 ? 'Panik im Markt: Erholungen sind möglich, Abwärtstrends können aber weiterlaufen.' : v >= 75 ? 'Der Markt ist heiß gelaufen, Rücksetzer-Gefahr.' : 'Stimmung ohne Extrem.'}` });
+    }
+    if (m.block) B.push({ tone: 'pause', text: `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - now)}: keine neuen Trades.` });
+    else if (m.next) B.push({ tone: (m.next.t - now) < 24 * 3600e3 ? 'wait' : 'hold', text: `Nächster wichtiger US-Termin: ${m.next.name} ${fmtIn(m.next.t - now)}.` });
+    if (ctx.newsAll && ctx.newsAll.n) {
+      const n = ctx.newsAll, word = n.sent > 0.15 ? 'eher positiv' : n.sent < -0.15 ? 'eher negativ' : 'gemischt';
+      B.push({ tone: n.sent > 0.15 ? 'long' : n.sent < -0.15 ? 'short' : 'wait', text: `Nachrichtenlage ${word}: ${n.pos} positive und ${n.neg} negative von ${n.n} Meldungen (48 Std.).` });
+    }
+    const gold = ok.find(x => x.meta.gold);
+    if (gold) {
+      const b = gold.an.bias;
+      B.push({ tone: b >= 25 ? 'long' : b <= -25 ? 'short' : 'wait', text: `Gold ${b >= 25 ? 'im Aufwärtstrend' : b <= -25 ? 'im Abwärtstrend' : 'seitwärts'}${gold.chg != null ? ` (${sg(gold.chg, 1)} % in 24 Std.)` : ''}.` });
+    }
+    const setups = ok.filter(x => ['long', 'short'].includes(x.dec.action.code)).sort((a, b) => b.dec.total - a.dec.total);
+    if (setups.length) B.push({ tone: 'long', text: 'Setups über deiner Schwelle: ' + setups.slice(0, 4).map(x => `${x.meta.name} (${x.dec.action.label}, ${x.dec.total})`).join(', ') + '.' });
+    const d = new Date(now), md = (d.getMonth() + 1) * 100 + d.getDate();
+    if (d.getDay() === 0 || d.getDay() === 6) B.push({ tone: 'wait', text: 'Wochenende: weniger Handelsvolumen, Bewegungen können künstlich wirken.' });
+    else if ([1224, 1225, 1226, 1231, 101].includes(md)) B.push({ tone: 'wait', text: 'Feiertage: dünner Handel, einzelne große Orders bewegen den Kurs stärker.' });
+    return { score, verdict, tone, line, bullets: B, up, down };
+  }
+
+  // ---------- Bekannte Werte ----------
+  const KNOWN = {
+    BTC: ['Bitcoin', ['bitcoin', 'btc']], ETH: ['Ethereum', ['ethereum', 'ether', 'eth']], SOL: ['Solana', ['solana']],
+    XRP: ['XRP', ['xrp', 'ripple']], BNB: ['BNB', ['bnb']], DOGE: ['Dogecoin', ['dogecoin', 'doge']], ADA: ['Cardano', ['cardano']],
+    LINK: ['Chainlink', ['chainlink']], AVAX: ['Avalanche', ['avalanche', 'avax']], DOT: ['Polkadot', ['polkadot']],
+    LTC: ['Litecoin', ['litecoin']], TRX: ['Tron', ['tron', 'trx']], SUI: ['Sui', ['sui']], TON: ['Toncoin', ['toncoin']],
+    PAXG: ['Gold', ['gold', 'paxg', 'goldpreis']]
+  };
+  function meta(sym) {
+    const k = KNOWN[sym];
+    return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
+  }
+
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+})();
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('mr_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('mr_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const BIN = 'https://data-api.binance.vision/api/v3', FAPI = 'https://fapi.binance.com';
+const DEFAULT_WL = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'PAXG'];
+const FEEDS = [
+  { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
+  { n: 'CoinDesk', u: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
+  { n: 'BTC-ECHO', u: 'https://www.btc-echo.de/feed/' },
+  { n: 'Tagesschau Wirtschaft', u: 'https://www.tagesschau.de/wirtschaft/index~rss2.xml' },
+  { n: 'Federal Reserve', u: 'https://www.federalreserve.gov/feeds/press_all.xml' }
+];
+const S = {
+  wl: store.get('wl', DEFAULT_WL), pos: store.get('pos', {}), tf: store.get('tf', '1h'), cur: store.get('cur', 'USD'),
+  thr: store.get('thr', 70), sel: store.get('sel', 'BTC'), notify: store.get('notify', false), theme: store.get('theme', ''),
+  data: {}, tick: {}, eur: null, fg: null, glob: null, fund: {}, oi: null, news: store.get('newsCache', null),
+  status: {}, last: {}, lastAct: {}, warned: store.get('warned', {}), first: true, nf: 'all', evs: MR.events(),
+  htf: {}, minCrv: store.get('minCrv', 1.5), acct: store.get('acct', { acc: 1000, risk: 1, lev: 1 }), pl: { key: '', edited: {}, vals: {} }
+};
+const TFL = { '15m': '15 Min.', '1h': '1 Std.', '4h': '4 Std.', '1d': 'Tag', '1w': 'Woche' };
+const HTF = { '15m': ['1h', '4h'], '1h': ['4h', '1d'], '4h': ['1d', '1w'], '1d': ['1w'] };
+const HTF_TTL = { '1h': 2, '4h': 5, '1d': 15, '1w': 30 };
+if (!S.wl.length) S.wl = DEFAULT_WL.slice();
+if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
+
+async function getJSON(url, ms = 12000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const setStatus = (name, ok, msg = '') => { S.status[name] = { ok, msg, t: Date.now() }; };
+const due = (key, min) => !S.last[key] || Date.now() - S.last[key] > min * 60e3;
+const mark = key => { S.last[key] = Date.now(); };
+
+// ---------- Laden ----------
+async function loadTickers() {
+  const syms = [...S.wl.map(s => s + 'USDT'), 'EURUSDT'];
+  let n = 0;
+  try {
+    const arr = await getJSON(`${BIN}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`);
+    arr.forEach(t => { S.tick[t.symbol] = t; if (t.symbol !== 'EURUSDT') n++; });
+  } catch (e) {
+    await Promise.all(syms.map(async s => { try { S.tick[s] = await getJSON(`${BIN}/ticker/24hr?symbol=${s}`); if (s !== 'EURUSDT') n++; } catch (_) {} }));
+  }
+  if (S.tick.EURUSDT) S.eur = +S.tick.EURUSDT.lastPrice;
+  if (n) mark('tick');
+  setStatus('Kurse (Binance)', n > 0, n ? `${n}/${S.wl.length} Werte` : 'nicht erreichbar');
+}
+async function loadKlines(sym) {
+  const raw = await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=${S.tf}&limit=500`);
+  return raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+}
+async function loadAllKlines() {
+  let ok = 0;
+  await Promise.all(S.wl.map(async s => {
+    try { S.data[s] = { ...(S.data[s] || {}), k: await loadKlines(s), tf: S.tf, t: Date.now(), err: null }; ok++; }
+    catch (e) { S.data[s] = { ...(S.data[s] || {}), err: 'Kursdaten konnten nicht geladen werden.' }; }
+  }));
+  setStatus('Kerzen & Indikatoren (Binance)', ok > 0, `${ok}/${S.wl.length} Werte`);
+}
+async function loadHTF() {
+  const jobs = [];
+  for (const sym of S.wl) for (const tf of HTF[S.tf]) {
+    const c = S.htf[sym + tf];
+    if (c && Date.now() - c.t < HTF_TTL[tf] * 60e3) continue;
+    jobs.push(getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=${tf}&limit=300`)
+      .then(raw => { S.htf[sym + tf] = { t: Date.now(), k: raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })) }; })
+      .catch(() => {}));
+  }
+  await Promise.all(jobs);
+  const n = S.wl.filter(sym => HTF[S.tf].every(tf => S.htf[sym + tf])).length;
+  setStatus('Höhere Zeitrahmen (Binance)', n > 0, `${n}/${S.wl.length} Werte`);
+}
+async function loadFG() {
+  try {
+    const j = await getJSON('https://api.alternative.me/fng/?limit=30');
+    const d = j.data || [];
+    S.fg = { value: +d[0].value, cls: d[0].value_classification, hist: d.map(x => +x.value).reverse() };
+    mark('fg'); setStatus('Fear & Greed (alternative.me)', true);
+  } catch (e) { setStatus('Fear & Greed (alternative.me)', false, 'nicht erreichbar'); }
+}
+async function loadGlobal() {
+  try {
+    const j = await getJSON('https://api.coingecko.com/api/v3/global');
+    S.glob = { dom: j.data.market_cap_percentage.btc, chg: j.data.market_cap_change_percentage_24h_usd, mc: j.data.total_market_cap.usd };
+    mark('glob'); setStatus('Gesamtmarkt (CoinGecko)', true);
+  } catch (e) { setStatus('Gesamtmarkt (CoinGecko)', false, 'nicht erreichbar'); }
+}
+async function loadFutures() {
+  try {
+    const arr = await getJSON(`${FAPI}/fapi/v1/premiumIndex`);
+    arr.forEach(x => { if (x.symbol.endsWith('USDT')) S.fund[x.symbol.slice(0, -4)] = +x.lastFundingRate; });
+    setStatus('Funding Rates (Binance Futures)', true);
+  } catch (e) { setStatus('Funding Rates (Binance Futures)', false, 'nicht verfügbar'); }
+  try {
+    const a = await getJSON(`${FAPI}/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit=25`);
+    const f = +a[0].sumOpenInterestValue, l = +a[a.length - 1].sumOpenInterestValue;
+    S.oi = { val: l, chg: (l / f - 1) * 100 };
+  } catch (e) { S.oi = null; }
+  mark('fut');
+}
+const strip = html => { try { return (new DOMParser().parseFromString(html, 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) { return ''; } };
+async function loadNews(force) {
+  if (!force && S.news && Date.now() - S.news.t < 15 * 60e3) return false;
+  const items = []; let ok = 0;
+  for (const f of FEEDS) {
+    try {
+      const j = await getJSON('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(f.u));
+      if (j.status !== 'ok') throw new Error('feed');
+      ok++;
+      for (const it of j.items || []) {
+        const t = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
+        items.push({ title: strip(it.title), link: it.link, src: f.n, t: isNaN(t) ? Date.now() : t, desc: strip(it.description || '').slice(0, 240) });
+      }
+    } catch (e) {}
+  }
+  setStatus('Nachrichten (RSS)', ok > 0, `${ok}/${FEEDS.length} Quellen`);
+  if (!ok) return false;
+  items.forEach(it => { it.s = MR.sentiment(it.title + ' ' + it.desc); });
+  items.sort((a, b) => b.t - a.t);
+  S.news = { t: Date.now(), items: items.slice(0, 70), ok };
+  store.set('newsCache', S.news);
+  return true;
+}
+
+// ---------- Berechnen ----------
+function computeAll() {
+  const now = Date.now();
+  S.macro = MR.macro(S.evs, now);
+  const items = (S.news && S.news.items) || [];
+  for (const sym of S.wl) {
+    const d = S.data[sym]; if (!d) continue;
+    const meta = MR.meta(sym);
+    const htf = HTF[S.tf].map(tf => {
+      const c = S.htf[sym + tf]; if (!c) return null;
+      const a = MR.analyze(c.k);
+      return a.error ? null : { tf, label: TFL[tf], bias: a.bias, dir: a.dir };
+    }).filter(Boolean);
+    const fresh = d.k && d.tf === S.tf && Date.now() - d.t < 5 * 60e3;
+    d.an = fresh ? MR.analyze(d.k, { funding: meta.crypto ? S.fund[sym] : undefined, htf, label: TFL[S.tf] }) : { error: d.k && d.tf === S.tf ? 'Kursdaten seit über 5 Minuten nicht aktualisiert. Signale sind ausgesetzt.' : (d.err || 'Lädt …') };
+    d.dec = MR.decide(d.an, { meta, news: MR.newsFor(items, meta, now), macro: S.macro, fg: S.fg ? S.fg.value : null, pos: S.pos[sym], thr: S.thr, minCrv: S.minCrv, now });
+  }
+  const list = S.wl.map(sym => { const t = S.tick[sym + 'USDT']; return { sym, meta: MR.meta(sym), an: S.data[sym] && S.data[sym].an, dec: S.data[sym] && S.data[sym].dec, chg: t ? +t.priceChangePercent : null }; });
+  S.market = MR.market(list, { macro: S.macro, fg: S.fg, thr: S.thr, now, newsAll: MR.newsFor(items, { name: 'Krypto', keys: ['bitcoin', 'crypto', 'krypto'], crypto: true }, now) });
+}
+
+// ---------- Format ----------
+const toCur = usd => S.cur === 'EUR' && S.eur ? usd / S.eur : usd;
+function money(usd) {
+  if (usd == null || !isFinite(usd)) return '–';
+  const v = toCur(usd), cur = S.cur === 'EUR' && S.eur ? 'EUR' : 'USD';
+  const d = v >= 1000 ? 0 : v >= 1 ? 2 : 4;
+  return v.toLocaleString('de-AT', { style: 'currency', currency: cur, minimumFractionDigits: d, maximumFractionDigits: d });
+}
+const pct = (x, d = 2) => x == null || !isFinite(x) ? '–' : MR.sg(x, d) + ' %';
+const cls = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
+const timeStr = t => new Date(t).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+const dateStr = t => new Date(t).toLocaleString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 60 ? `vor ${Math.max(m, 1)} Min.` : m < 48 * 60 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
+const pill = a => `<span class="pill t-${a.code}">${esc(a.label)}</span>`;
+
+// ---------- Rendern ----------
+function renderHero() {
+  const m = S.market; if (!m) return;
+  $('mscore').innerHTML = (m.score == null ? '–' : m.score) + '<small>/100</small>';
+  $('mverdict').textContent = m.verdict;
+  $('mline').textContent = m.line;
+  const mk = $('mmark');
+  if (m.score != null) { mk.style.display = ''; mk.style.left = Math.min(99, Math.max(1, m.score)) + '%'; } else mk.style.display = 'none';
+  $('mscl').innerHTML = `<span>0–39 Füße hoch</span><span>40–54</span><span>55–${S.thr - 1}</span><span>ab ${S.thr} gut</span>`;
+  $('bullets').innerHTML = m.bullets.length ? m.bullets.map(b => `<li class="t-${b.tone}"><span>${esc(b.text)}</span></li>`).join('') : '<li class="mute"><span>Noch keine Daten.</span></li>';
+  if (S.fg) { $('kfFg').textContent = S.fg.value; $('kfFgL').textContent = MR.FG_DE[S.fg.cls] || S.fg.cls; }
+  if (S.glob) { $('kfDom').textContent = MR.de(S.glob.dom, 1) + ' %'; $('kfMc').innerHTML = `<span class="${cls(S.glob.chg)}">${esc(pct(S.glob.chg, 1))}</span>`; $('kfMcL').textContent = 'Gesamtwert ' + bigMoney(S.glob.mc); }
+  const nx = S.macro && S.macro.next;
+  if (nx) { $('kfEv').textContent = MR.fmtIn(nx.t - Date.now()).replace('in ', ''); $('kfEvL').textContent = `${nx.name}, ${dateStr(nx.t)}`; }
+  else { $('kfEv').textContent = '–'; $('kfEvL').textContent = 'Kalender abgelaufen'; }
+}
+function bigMoney(usd) {
+  const v = toCur(usd); const u = S.cur === 'EUR' && S.eur ? '€' : '$';
+  return v >= 1e12 ? MR.de(v / 1e12, 2) + ' Bio. ' + u : MR.de(v / 1e9, 0) + ' Mrd. ' + u;
+}
+const trendLine = an => (an.mtfAll || []).map(t => `<span class="${t.dir === 1 ? 'up' : t.dir === -1 ? 'down' : 'mute'}" title="Trend-Bias ${t.bias}">${esc(t.label)} ${MR.ARROW[t.dir + 1]}</span>`).join('<span class="mute"> · </span>');
+function renderCards() {
+  $('cards').innerHTML = S.wl.map(sym => {
+    const d = S.data[sym] || {}, t = S.tick[sym + 'USDT'], meta = MR.meta(sym), dec = d.dec;
+    const price = t ? +t.lastPrice : d.k ? d.k[d.k.length - 1].c : null, chg = t ? +t.priceChangePercent : null;
+    const total = dec && dec.total != null ? dec.total : null, pos = S.pos[sym] || 'none';
+    return `<article class="cd${sym === S.sel ? ' sel' : ''}" data-sym="${esc(sym)}">
+<button class="op" type="button" data-open="${esc(sym)}" aria-label="${esc(meta.name)} im Detail ansehen"><span><span class="nm">${esc(meta.name)}</span> <span class="small mute">${esc(sym)}${meta.gold ? ' · Token mit Goldpreis' : ''}</span></span><span class="pr">${esc(money(price))}</span><span class="small">${dec && dec.action.code !== 'nodata' ? trendLine(d.an) : `<span class="mute">${esc(d.err || 'lädt …')}</span>`}</span><span class="small ${cls(chg)}" style="text-align:right">${esc(pct(chg))} 24 Std.</span></button>
+<div class="sb"><span>Score</span><div class="tr"><b style="width:${total ?? 0}%"></b><span class="th" style="left:${S.thr}%"></span></div><b class="num">${total ?? '–'}</b></div>
+<div class="cr">${dec ? pill(dec.action) : ''}<span style="display:flex;gap:6px"><select data-pos="${esc(sym)}" aria-label="Meine Position bei ${esc(meta.name)}"><option value="none"${pos === 'none' ? ' selected' : ''}>Position: keine</option><option value="long"${pos === 'long' ? ' selected' : ''}>Position: Long</option><option value="short"${pos === 'short' ? ' selected' : ''}>Position: Short</option></select>${S.wl.length > 1 ? `<button class="rm" type="button" data-rm="${esc(sym)}" aria-label="${esc(meta.name)} entfernen">✕</button>` : ''}</span></div>
+</article>`;
+  }).join('');
+}
+
+const EXPL = {
+  e20: 'Die EMA 20 ist der gewichtete Durchschnittskurs der letzten 20 Kerzen. Sie reagiert schnell und zeigt die kurzfristige Richtung. Liegt der Kurs darüber, haben gerade die Käufer die Oberhand.',
+  e50: 'Die EMA 50 ist der Durchschnitt der letzten 50 Kerzen, also der mittelfristige Trend. Liegt die schnelle EMA 20 über der EMA 50, zeigt der Trend nach oben, darunter nach unten. Ein Kreuzen der beiden gilt als mögliche Trendwende.',
+  s200: 'Die SMA 200 ist der einfache Durchschnitt der letzten 200 Kerzen, die große Trendlinie. Viele Trader gehen nur Long, wenn der Kurs darüber liegt, und nur Short, wenn er darunter liegt.',
+  macd: 'Der MACD vergleicht zwei Durchschnitte (12 und 26 Kerzen). Der angezeigte Wert ist das Histogramm: über 0 überwiegt der Kaufdruck, unter 0 der Verkaufsdruck. Wird der Wert größer, nimmt der Schwung zu.',
+  rsi: 'Der RSI misst auf einer Skala von 0 bis 100, wie kräftig die letzten Kursbewegungen waren. Über 70 gilt der Markt als überkauft, unter 30 als überverkauft. Zwischen 55 und 70 spricht er für gesunden Aufwärtsschwung, zwischen 30 und 45 für Abwärtsdruck.',
+  vol: 'Vergleicht das Handelsvolumen der letzten 3 abgeschlossenen Kerzen mit dem Durchschnitt davor. Eine Bewegung mit viel Volumen ist glaubwürdiger als eine ohne.',
+  fund: 'Bei Futures zahlen sich Long- und Short-Trader regelmäßig eine Gebühr, das Funding. Stark positiv heißt: sehr viele setzen auf steigende Kurse, die Seite ist überfüllt. Stark negativ heißt das Gegenteil. Überfüllte Seiten werden gern ausgestoppt.',
+  atr: 'Die ATR zeigt, wie stark der Kurs pro Kerze im Schnitt schwankt. Die App vergleicht sie mit ihrem eigenen Durchschnitt: über 2× wird es chaotisch, unter 0,5× passiert kaum etwas. Die ATR hilft auch, den Stop-Abstand zu wählen.',
+  adx: 'Der ADX misst, wie stark ein Trend ist, egal in welche Richtung: unter 20 pendelt der Markt seitwärts, über 25 läuft ein klarer Trend. +DI und −DI zeigen, ob Käufer oder Verkäufer ihn treiben. In Seitwärtsphasen zieht die App Punkte ab, weil Trendsignale dort oft Fehlsignale sind.',
+  lv: 'Wendepunkte der letzten 300 Kerzen, an denen der Kurs gedreht hat. Darüber liegen Widerstände, darunter Unterstützungen. Der Trade-Planer setzt sein Ziel an die nächste Marke.'
+};
+function indRows(an) {
+  const i = an.ind, rows = [];
+  const fmtV = (key, s) => {
+    if (key === 'rsi') return MR.de(i.rsi, 0);
+    if (key === 'macd') return (i.hist >= 0 ? '+' : '−') + money(Math.abs(i.hist)).replace(/^-/, '');
+    if (key === 'vol') return MR.de(i.volRatio, 1) + '×';
+    if (key === 'fund') return MR.sg(i.funding * 100, 3) + ' %';
+    if (key === 'e50') return money(i.ema50);
+    if (key === 'e20') return money(i.ema20);
+    if (key === 's200') return i.sma200 == null ? '–' : money(i.sma200);
+    return '';
+  };
+  for (const s of an.sig) {
+    const st = s.pts > 0 ? ['up', 'bullisch'] : s.pts < 0 ? ['down', 'bärisch'] : ['mute', 'neutral'];
+    rows.push({ key: s.key, name: s.name, v: fmtV(s.key, s), st, text: s.text });
+  }
+  if (i.adx != null) {
+    const up = i.pdi > i.mdi;
+    rows.push({ key: 'adx', name: 'ADX (14)', v: MR.de(i.adx, 0),
+      st: i.adx >= 25 ? [up ? 'up' : 'down', up ? 'starker Aufwärtstrend' : 'starker Abwärtstrend'] : i.adx < 18 ? ['mute', 'kein Trend'] : ['mute', 'Trend im Aufbau'],
+      text: `ADX ${MR.de(i.adx, 0)}: ${i.adx >= 25 ? 'deutlicher Trend, Trendsignale sind verlässlicher' : i.adx < 18 ? 'kaum Trend, der Markt pendelt, Trendsignale sind oft Fehlsignale' : 'ein Trend baut sich auf, aber noch nicht stark'}. +DI ${MR.de(i.pdi, 0)} gegen −DI ${MR.de(i.mdi, 0)}: ${up ? 'die Käufer' : 'die Verkäufer'} sind stärker.` });
+  }
+  const ar = i.atrRatio;
+  rows.push({ key: 'atr', name: 'ATR (14)', v: MR.de(i.atrPct, 2) + ' %', st: ar > 2 ? ['down', 'chaotisch'] : ar > 1.6 ? ['t-wait', 'erhöht'] : ar < 0.5 ? ['mute', 'sehr ruhig'] : ['mute', 'normal'], text: `Der Kurs schwankt pro Kerze im Schnitt um ${MR.de(i.atrPct, 2)} %, das ist ${MR.de(ar, 1)}× der übliche Wert.` });
+  rows.push({ key: 'lv', name: 'Widerstand / Unterstützung', v: '', st: ['mute', ''], text: `Nächster Widerstand ${i.res.length ? 'bei ' + money(i.res[0]) : ': keiner in Sicht'}, nächste Unterstützung ${i.sup.length ? 'bei ' + money(i.sup[0]) : ': keine in Sicht'}. Aktueller Kurs: ${money(i.price)}.` });
+  return rows;
+}
+function renderDetail() {
+  const sym = S.sel, d = S.data[sym] || {}, meta = MR.meta(sym), dec = d.dec, an = d.an;
+  const tfName = { '15m': '15-Minuten', '1h': '1-Stunden', '4h': '4-Stunden', '1d': 'Tages' }[S.tf];
+  $('dsub').textContent = `Detailansicht · ${tfName}-Kerzen`;
+  $('dtitle').textContent = `${meta.name} (${sym})`;
+  $('dact').innerHTML = dec ? pill(dec.action) + (dec.total != null ? ` <span class="num" style="font-size:28px;margin-left:8px">${dec.total}<span class="small mute">/100</span></span>` : '') : '';
+  $('dreason').textContent = dec ? dec.action.text : 'Lädt …';
+  if (!an || an.error) { $('parts').innerHTML = ''; $('inds').innerHTML = ''; $('mtf').innerHTML = ''; renderPlan(); drawChart(null); return; }
+  const want = [S.tf, ...HTF[S.tf]];
+  $('mtf').innerHTML = want.map(tf => {
+    const t = (an.mtfAll || []).find(x => x.label === TFL[tf]);
+    if (!t) return `<div><div class="small mute">${esc(TFL[tf])}</div><div class="num mute">…</div><div class="small mute">lädt</div></div>`;
+    const c = t.dir === 1 ? 'up' : t.dir === -1 ? 'down' : 'mute', w = t.dir === 1 ? 'aufwärts' : t.dir === -1 ? 'abwärts' : 'seitwärts';
+    return `<div><div class="small mute">${esc(t.label)}${t.base ? ' · dein Zeitrahmen' : ''}</div><div class="num ${c}">${MR.ARROW[t.dir + 1]} ${w}</div><div class="small mute">Trend-Bias ${t.bias > 0 ? '+' : ''}${t.bias}</div></div>`;
+  }).join('');
+  $('parts').innerHTML = dec.parts.map(p => `<div class="pt"><div class="r1"><span>${esc(p.label)} <span class="small mute">${p.w} %</span></span><span>${p.score}/100 · ${MR.de(p.pts, 1)} Pkt.</span></div><div class="tr"><b style="width:${p.score}%"></b></div><div class="small mute">${esc(p.why)}</div></div>`).join('')
+    + `<div class="tot"><span>Gesamt-Score</span><span class="num">${dec.total}</span></div>`;
+  const opened = new Set([...document.querySelectorAll('#inds details[open]')].map(x => x.dataset.k));
+  $('inds').innerHTML = indRows(an).map(r => `<details class="ind" data-k="${r.key}"${opened.has(r.key) ? ' open' : ''}><summary><b>${esc(r.name)}</b><span class="v">${esc(r.v)}</span><span class="st ${r.st[0]}">${esc(r.st[1])}</span></summary><div class="ex"><p><b>Gerade:</b> ${esc(r.text)}</p><p class="mute">${esc(EXPL[r.key] || '')}</p></div></details>`).join('');
+  renderPlan();
+  drawChart(d);
+}
+
+// ---------- Trade-Planer ----------
+const dp = v => { const a = Math.abs(v); return a >= 1000 ? 1 : a >= 1 ? 2 : a >= 0.01 ? 4 : 6; };
+const eurOn = () => S.cur === 'EUR' && S.eur;
+const toUsd = v => eurOn() ? v * S.eur : v;
+const fromUsd = v => eurOn() ? v / S.eur : v;
+function renderPlan() {
+  const sym = S.sel, d = S.data[sym] || {}, an = d.an, act = document.activeElement;
+  const setv = (id, v) => { if ($(id) !== act) $(id).value = v; };
+  document.querySelectorAll('.cu').forEach(e => { e.textContent = eurOn() ? 'EUR' : 'USD'; });
+  setv('pAcc', +fromUsd(S.acct.acc).toFixed(2)); setv('pRisk', S.acct.risk); setv('pLev', S.acct.lev);
+  if (!an || an.error) { $('risk').innerHTML = ''; $('pWarn').innerHTML = ''; $('pHint').textContent = ''; return; }
+  const key = sym + S.tf + S.cur;
+  if (S.pl.key !== key) { S.pl = { key, edited: {}, vals: {} }; $('pDir').value = 'auto'; }
+  const dsel = $('pDir').value, dir = dsel === 'auto' ? (an.dir || 1) : +dsel;
+  const o = {};
+  for (const k of ['entry', 'stop', 'target']) if (S.pl.edited[k]) o[k] = S.pl.vals[k];
+  const p = MR.plan(an, dir, o);
+  const ids = { entry: 'pEntry', stop: 'pStop', target: 'pTarget' };
+  for (const k in ids) if (!S.pl.edited[k]) setv(ids[k], +fromUsd(p[k]).toFixed(dp(fromUsd(p[k]))));
+  $('pHint').textContent = dsel === 'auto' ? (an.dir ? `Richtung aus dem Signal: ${dir === 1 ? 'Long' : 'Short'}` : 'Kein klarer Trend: als Long gerechnet') : (an.dir === -dir ? 'Achtung: gegen den aktuellen Trend geplant' : '');
+  const z = MR.size(p, { account: S.acct.acc, riskPct: S.acct.risk, lev: S.acct.lev });
+  const ok = p.crv != null && p.crv >= S.minCrv, qd = z.qty >= 100 ? 0 : z.qty >= 1 ? 3 : 5;
+  const tile = r => `<div><div class="small mute">${r[0]}</div><div class="num">${esc(r[1])}</div><div class="small mute">${esc(r[2])}</div></div>`;
+  $('risk').innerHTML = `<div class="crv"><div><div class="small mute">Chance-Risiko-Verhältnis</div><div class="small ${ok ? 'up' : 'down'}">${p.crv == null ? 'Werte prüfen' : ok ? 'lohnt sich (Minimum 1 : ' + MR.de(S.minCrv, 1) + ')' : 'zu wenig (Minimum 1 : ' + MR.de(S.minCrv, 1) + ')'}</div></div><div class="num ${ok ? 'up' : 'down'}">${p.crv == null ? '–' : '1 : ' + MR.de(p.crv, 1)}</div></div>`
+    + [
+      ['Positionsgröße', `${MR.de(z.qty, qd)} ${sym}`, `Wert ${money(z.value)}`],
+      ['Einsatz', money(z.margin), z.lev > 1 ? `bei ${z.lev}× Hebel` : 'Spot, ohne Hebel'],
+      ['Risiko bis Stop', money(z.riskAmt), `${MR.de(S.acct.risk, 1)} % vom Konto, Stop ${MR.de(p.risk / p.entry * 100, 1)} % entfernt`],
+      ['Möglicher Gewinn', money(z.gain), `Ziel ${MR.de(Math.abs(p.target - p.entry) / p.entry * 100, 1)} % entfernt${p.auto === 'r2' ? ', keine Marke in Sicht: 2× Risiko' : ''}`],
+      ['Liquidationspreis', z.liq ? money(z.liq) : 'keiner', z.liq ? 'grob geschätzt' : 'Spot wird nicht liquidiert'],
+      ['Gebühren ca.', money(z.value * 0.002), '0,1 % beim Ein- und Ausstieg, je nach Börse']
+    ].map(tile).join('');
+  const W = [];
+  if (!p.valid) W.push('Stop und Ziel passen nicht zur Richtung: Bei Long liegt der Stop unter und das Ziel über dem Einstieg, bei Short umgekehrt.');
+  if (z.tooBig) W.push(`Die Position ist größer als dein Konto (Einsatz ${money(z.margin)}, Konto ${money(S.acct.acc)}). Risiko senken oder den Stop weiter weg setzen.`);
+  if (z.stopBeyondLiq) W.push('Dein Stop liegt hinter dem Liquidationspreis: Die Börse würde dich vorher zwangsschließen. Hebel senken.');
+  if (p.valid && !ok) W.push(`Chance-Risiko unter deinem Minimum von 1 : ${MR.de(S.minCrv, 1)}. So lohnt sich der Trade eher nicht.`);
+  if (d.dec && d.dec.action.code === 'pause') W.push('Die App rät gerade: heute nicht traden.');
+  if (p.dir === -1 && z.lev === 1) W.push('Short geht nur über Futures oder Margin, nicht im normalen Spot-Handel. Bei 1× Hebel liegt die Liquidation erst etwa beim doppelten Kurs.');
+  $('pWarn').innerHTML = W.length ? W.map(w => `<li>${esc(w)}</li>`).join('') : '<li class="ok">Rechnung passt: Größe, Risiko und Chance-Risiko liegen im Rahmen.</li>';
+}
+
+// ---------- Charts ----------
+let CH = null;
+function colorOf(v) { const p = document.createElement('span'); p.style.color = `var(${v})`; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }
+function makeCharts() {
+  if (!window.LightweightCharts) return null;
+  const C = { ink: colorOf('--ink'), mute: colorOf('--mute'), line: colorOf('--line'), bg: colorOf('--bg'), long: colorOf('--long'), short: colorOf('--short'), wait: colorOf('--wait'), hold: colorOf('--hold') };
+  const base = { autoSize: true, layout: { background: { type: 'solid', color: C.bg }, textColor: C.mute, fontFamily: 'Inter, system-ui, sans-serif' }, grid: { vertLines: { color: C.line }, horzLines: { color: C.line } }, rightPriceScale: { borderColor: C.line }, timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false }, localization: { locale: 'de-AT', priceFormatter: p => p.toLocaleString('de-AT', { maximumFractionDigits: Math.abs(p) < 1 ? 4 : 2 }) } };
+  const main = LightweightCharts.createChart($('chart'), base);
+  const candles = main.addCandlestickSeries({ upColor: C.long, downColor: C.short, borderVisible: false, wickUpColor: C.long, wickDownColor: C.short });
+  const lo = c => ({ color: c, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const l20 = main.addLineSeries(lo(C.wait)), l50 = main.addLineSeries(lo(C.hold)), l200 = main.addLineSeries({ ...lo(C.mute), lineStyle: 2 });
+  const sub = LightweightCharts.createChart($('rsichart'), { ...base, rightPriceScale: { borderColor: C.line, scaleMargins: { top: .1, bottom: .1 } }, timeScale: { ...base.timeScale, visible: false } });
+  const r = sub.addLineSeries({ color: C.hold, lineWidth: 2, priceLineVisible: false });
+  r.createPriceLine({ price: 70, color: C.short, lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+  r.createPriceLine({ price: 30, color: C.long, lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+  main.timeScale().subscribeVisibleLogicalRangeChange(rg => { if (rg) sub.timeScale().setVisibleLogicalRange(rg); });
+  return { main, sub, candles, l20, l50, l200, r, key: '' };
+}
+function drawChart(d) {
+  if (!d || !d.k || !d.an || d.an.error) { if (CH) { CH.candles.setData([]); CH.l20.setData([]); CH.l50.setData([]); CH.l200.setData([]); CH.r.setData([]); } return; }
+  if (!CH) CH = makeCharts();
+  if (!CH) { $('chart').innerHTML = '<p class="mute" style="padding:16px">Chart-Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung.</p>'; return; }
+  const tz = t => Math.floor(t / 1000) - new Date(t).getTimezoneOffset() * 60;
+  const k = d.k, s = d.an.series;
+  CH.candles.setData(k.map(x => ({ time: tz(x.t), open: x.o, high: x.h, low: x.l, close: x.c })));
+  const ln = arr => k.map((x, i) => arr[i] == null ? { time: tz(x.t) } : { time: tz(x.t), value: arr[i] });
+  CH.l20.setData(ln(s.e20)); CH.l50.setData(ln(s.e50)); CH.l200.setData(ln(s.s200)); CH.r.setData(ln(s.rsi));
+  const key = S.sel + S.tf;
+  if (CH.key !== key) { CH.key = key; CH.main.timeScale().setVisibleLogicalRange({ from: k.length - 140, to: k.length + 2 }); }
+}
+function resetCharts() { if (CH) { CH.main.remove(); CH.sub.remove(); CH = null; } }
+
+function renderCtx() {
+  const box = [];
+  if (S.fg) box.push(`<div><div class="small mute">Fear &amp; Greed Index</div><div class="num">${S.fg.value} <span class="small">${esc(MR.FG_DE[S.fg.cls] || S.fg.cls)}</span></div><div class="small mute">0 = extreme Angst, 100 = extreme Gier</div><div class="fgb" aria-label="Verlauf der letzten 30 Tage">${S.fg.hist.map(v => `<i style="height:${Math.max(v, 3)}%" title="${v}"></i>`).join('')}</div><div class="small mute">Letzte 30 Tage</div></div>`);
+  if (S.glob) box.push(`<div><div class="small mute">Bitcoin-Dominanz</div><div class="num">${MR.de(S.glob.dom, 1)} %</div><div class="small mute">Anteil von Bitcoin am gesamten Kryptomarkt. Steigt sie, fließt Geld eher in Bitcoin als in Altcoins.</div></div>`,
+    `<div><div class="small mute">Kryptomarkt gesamt</div><div class="num ${cls(S.glob.chg)}">${esc(pct(S.glob.chg, 1))}</div><div class="small mute">Veränderung in 24 Std., Gesamtwert ${esc(bigMoney(S.glob.mc))}</div></div>`);
+  const fb = S.fund.BTC, fe = S.fund.ETH;
+  box.push(`<div><div class="small mute">Funding Rate (Futures)</div>${fb != null ? `<div class="num">${esc(MR.sg(fb * 100, 3))} %</div><div class="small mute">Bitcoin${fe != null ? `, Ethereum ${esc(MR.sg(fe * 100, 3))} %` : ''}. Positiv: Longs zahlen Shorts. Über +0,05 % ist die Long-Seite überfüllt.</div>` : '<div class="num mute">–</div><div class="small mute">Gerade nicht verfügbar. Der Score rechnet ohne diesen Wert.</div>'}</div>`);
+  if (S.oi) box.push(`<div><div class="small mute">Open Interest Bitcoin</div><div class="num ${cls(S.oi.chg)}">${esc(pct(S.oi.chg, 1))}</div><div class="small mute">Offene Futures-Positionen, Veränderung in 24 Std. (${esc(bigMoney(S.oi.val))}). Steigt es mit dem Kurs, steckt frisches Geld hinter der Bewegung.</div></div>`);
+  const g = S.tick.PAXGUSDT, ga = S.data.PAXG && S.data.PAXG.an;
+  if (g) box.push(`<div><div class="small mute">Gold (über PAXG)</div><div class="num">${esc(money(+g.lastPrice))}</div><div class="small"><span class="${cls(+g.priceChangePercent)}">${esc(pct(+g.priceChangePercent))}</span> <span class="mute">in 24 Std.${ga && !ga.error ? ', Trend-Bias ' + (ga.bias > 0 ? '+' : '') + ga.bias : ''}. PAXG ist ein Token, der eine Feinunze Gold abbildet.</span></div></div>`);
+  $('cx').innerHTML = box.join('') || '<p class="mute">Wird geladen …</p>';
+}
+function renderCal() {
+  const now = Date.now(), list = S.evs.filter(e => e.t > now - 2 * 3600e3).slice(0, 6);
+  $('evs').innerHTML = list.length ? list.map(e => {
+    const live = e.t <= now && e.t > now - 3600e3, block = e.impact === 'hoch' && e.t - now <= 2 * 3600e3 && e.t > now - 3600e3;
+    return `<div class="ev"><div class="when">${esc(dateStr(e.t))}</div><div><b>${esc(e.name)}</b> <span class="pill ${e.impact === 'hoch' ? 't-short' : 't-wait'}" style="font-size:12px;padding:1px 8px">${e.impact === 'hoch' ? 'hohe Wirkung' : 'mittlere Wirkung'}</span><div class="small mute">${esc(MR.EV_INFO[e.type])}</div></div><div class="cnt ${block ? 'down' : ''}">${esc(live ? 'gerade' : MR.fmtIn(e.t - now))}</div></div>`;
+  }).join('') : '<p class="mute">Keine Termine mehr hinterlegt. Der Kalender muss aktualisiert werden.</p>';
+}
+function renderNews() {
+  const n = S.news;
+  if (!n) { $('nsum').textContent = 'Nachrichten konnten noch nicht geladen werden.'; $('nl').innerHTML = ''; return; }
+  const all = n.items, p = all.filter(x => x.s > 0).length, ng = all.filter(x => x.s < 0).length;
+  $('nsum').textContent = `${all.length} Meldungen aus ${n.ok} Quellen, Stand ${timeStr(n.t)}: ${p} positiv, ${ng} negativ, ${all.length - p - ng} neutral. Fließt mit 15 % in den Score.`;
+  const f = S.nf, list = all.filter(x => f === 'all' || String(x.s) === f).slice(0, 30);
+  $('nl').innerHTML = list.map(x => {
+    const safe = /^https?:\/\//i.test(x.link || '') ? x.link : null;
+    const tone = x.s > 0 ? 't-long' : x.s < 0 ? 't-short' : 't-pause';
+    return `<div class="ni ${tone}"><i aria-label="${x.s > 0 ? 'positiv' : x.s < 0 ? 'negativ' : 'neutral'}"></i><div>${safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener" style="color:var(--ink)">${esc(x.title)}</a>` : `<span style="color:var(--ink)">${esc(x.title)}</span>`}<div class="small mute">${esc(x.src)} · ${esc(ago(x.t))}</div></div></div>`;
+  }).join('') || '<p class="mute">Keine Meldungen in dieser Auswahl.</p>';
+  document.querySelectorAll('#nf button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
+}
+function renderStatus() {
+  $('src').innerHTML = Object.entries(S.status).map(([k, v]) => `<li><span>${esc(k)}</span><span class="${v.ok ? 'up' : 'down'}">${v.ok ? 'läuft' : 'Fehler'}${v.msg ? ' · ' + esc(v.msg) : ''}</span></li>`).join('');
+  $('thrv').textContent = S.thr; $('thr').value = S.thr;
+  $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
+}
+function renderAll() { renderHero(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); }
+
+// ---------- Hinweise ----------
+function toast(title, body) {
+  const el = document.createElement('div');
+  el.style.cssText = 'background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;box-shadow:0 8px 30px rgba(0,0,0,.25)';
+  el.innerHTML = `<b>${esc(title)}</b><div class="small" style="opacity:.85">${esc(body)}</div>`;
+  $('toast').appendChild(el); setTimeout(() => el.remove(), 9000);
+  if (S.notify && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('Market Radar: ' + title, { body }); } catch (e) {} }
+}
+function checkAlerts() {
+  const now = Date.now();
+  const ch = [];
+  for (const sym of S.wl) {
+    const dec = S.data[sym] && S.data[sym].dec; if (!dec) continue;
+    const a = dec.action.code, prev = S.lastAct[sym];
+    if (!S.first && prev && a !== prev && ['long', 'short', 'exit', 'pause'].includes(a)) ch.push({ sym, dec });
+    S.lastAct[sym] = a;
+  }
+  if (ch.length > 2) toast(`${ch.length} Einschätzungen haben sich geändert`, ch.map(x => `${MR.meta(x.sym).name}: ${x.dec.action.label}`).join(', '));
+  else ch.forEach(x => toast(`${MR.meta(x.sym).name}: ${x.dec.action.label}`, x.dec.action.text));
+  for (const e of S.evs) {
+    if (e.impact === 'hoch' && e.t > now && e.t - now <= 30 * 60e3 && !S.warned[e.id]) { toast(`${e.name} ${MR.fmtIn(e.t - now)}`, 'Jetzt keine neuen Trades eröffnen, offene Stops prüfen.'); S.warned[e.id] = 1; store.set('warned', S.warned); }
+  }
+  S.first = false;
+}
+
+// ---------- Ablauf ----------
+let busy = false;
+function stamp() {
+  const t = S.last.tick, el = $('upd');
+  if (!t) { el.textContent = 'Keine Kursdaten: Internetverbindung prüfen'; el.className = 'small down'; return; }
+  const m = Math.round((Date.now() - t) / 60e3);
+  el.className = m >= 3 ? 'small down' : 'small mute';
+  el.textContent = m >= 3 ? `Achtung: Kurse seit ${m} Min. nicht aktualisiert` : 'Stand ' + timeStr(t) + ' · aktualisiert sich jede Minute';
+}
+async function refreshAll(full) {
+  if (busy) { S.again = true; return; } busy = true;
+  $('upd').textContent = 'Aktualisiere …';
+  try {
+    const jobs = [loadTickers(), loadAllKlines(), loadHTF()];
+    if (full || due('fg', 60)) jobs.push(loadFG());
+    if (full || due('glob', 5)) jobs.push(loadGlobal());
+    if (full || due('fut', 5)) jobs.push(loadFutures());
+    await Promise.allSettled(jobs);
+    computeAll(); renderAll(); checkAlerts();
+    stamp();
+  } finally { busy = false; }
+  if (S.again) { S.again = false; return refreshAll(false); }
+  if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); }
+  else renderStatus();
+}
+
+// ---------- Bedienung ----------
+function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; }
+applyTheme();
+$('tf').value = S.tf; $('cur').value = S.cur; $('thr').value = S.thr; $('thrv').textContent = S.thr;
+$('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
+$('cur').addEventListener('change', e => { S.cur = e.target.value; store.set('cur', S.cur); renderAll(); });
+$('refresh').addEventListener('click', () => refreshAll(true));
+$('theme').addEventListener('click', () => {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const cur = S.theme || (dark ? 'dark' : 'light');
+  S.theme = cur === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); applyTheme(); resetCharts(); renderDetail();
+});
+$('crv').addEventListener('input', e => { S.minCrv = +e.target.value; $('crvv').textContent = MR.de(S.minCrv, 1); store.set('minCrv', S.minCrv); computeAll(); renderAll(); });
+$('planf').addEventListener('submit', e => e.preventDefault());
+$('planf').addEventListener('input', e => {
+  const t = e.target, v = parseFloat(t.value);
+  if (t.id === 'pAcc') { if (v >= 0) S.acct.acc = toUsd(v); }
+  else if (t.id === 'pRisk') { if (v > 0) S.acct.risk = Math.min(v, 10); }
+  else if (t.id === 'pLev') { if (v >= 1) S.acct.lev = Math.min(Math.round(v), 125); }
+  else if (t.id === 'pDir') { S.pl.edited = {}; }
+  else { const k = { pEntry: 'entry', pStop: 'stop', pTarget: 'target' }[t.id]; if (k && v > 0) { S.pl.edited[k] = true; S.pl.vals[k] = toUsd(v); } }
+  store.set('acct', S.acct); renderPlan();
+});
+$('pReset').addEventListener('click', () => { S.pl.edited = {}; renderPlan(); });
+$('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); computeAll(); renderAll(); });
+$('cards').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]');
+  if (r) { S.wl = S.wl.filter(s => s !== r.dataset.rm); store.set('wl', S.wl); if (S.sel === r.dataset.rm) S.sel = S.wl[0]; computeAll(); renderAll(); return; }
+  if (o) { S.sel = o.dataset.open; store.set('sel', S.sel); renderCards(); renderDetail(); $('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+});
+$('cards').addEventListener('change', e => {
+  const s = e.target.closest('[data-pos]'); if (!s) return;
+  S.pos[s.dataset.pos] = s.value; store.set('pos', S.pos); computeAll(); S.lastAct[s.dataset.pos] = S.data[s.dataset.pos] && S.data[s.dataset.pos].dec && S.data[s.dataset.pos].dec.action.code; renderAll();
+});
+$('addf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const sym = $('addsym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/USDT$/, '');
+  if (!sym) return;
+  if (S.wl.includes(sym)) { $('addmsg').textContent = `${sym} ist schon drin.`; return; }
+  $('addmsg').textContent = 'Prüfe …';
+  try {
+    await getJSON(`${BIN}/ticker/price?symbol=${sym}USDT`);
+    S.wl.push(sym); store.set('wl', S.wl); $('addsym').value = ''; $('addmsg').textContent = `${sym} hinzugefügt.`;
+    refreshAll(false);
+  } catch (err) { $('addmsg').textContent = `${sym} gibt es bei Binance nicht als USDT-Paar.`; }
+});
+$('nf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.nf = b.dataset.f; renderNews(); });
+$('resetwl').addEventListener('click', () => { S.wl = DEFAULT_WL.slice(); store.set('wl', S.wl); S.sel = 'BTC'; refreshAll(false); });
+$('notif').addEventListener('click', async () => {
+  if (!('Notification' in window)) { $('notifmsg').textContent = 'Dieser Browser unterstützt keine Hinweise. Die App zeigt Warnungen trotzdem unten im Fenster an.'; return; }
+  try {
+    const p = await Notification.requestPermission();
+    S.notify = p === 'granted'; store.set('notify', S.notify);
+    $('notifmsg').textContent = S.notify ? 'Hinweise sind an. Sie kommen, solange die App offen ist.' : 'Hinweise wurden nicht erlaubt. Warnungen erscheinen trotzdem unten im Fenster.';
+  } catch (e) { $('notifmsg').textContent = 'Hinweise gehen hier nicht. Warnungen erscheinen trotzdem unten im Fenster.'; }
+});
+
+computeAll(); renderAll();
+refreshAll(true);
+setInterval(() => refreshAll(false), 60e3);
+if (/^https?:/.test(location.protocol)) {
+  const mine = (document.querySelector('meta[name=mr-version]') || {}).content;
+  setInterval(async () => {
+    try {
+      const html = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+      const v = (html.match(/name="mr-version" content="([^"]+)"/) || [])[1];
+      if (v && mine && v !== mine && !$('newver')) {
+        const b = document.createElement('div'); b.id = 'newver';
+        b.style.cssText = 'background:var(--mint);color:#0c0d0e;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 8px 30px rgba(0,0,0,.25)';
+        b.innerHTML = '<b>Neue Version von Market Radar ist da.</b><button type="button" style="background:#0c0d0e;color:#fff;border-color:#0c0d0e">Neu laden</button>';
+        b.querySelector('button').addEventListener('click', () => location.reload());
+        $('toast').appendChild(b);
+      }
+    } catch (e) {}
+  }, 5 * 60e3);
+}
+setInterval(() => { if (!busy) { computeAll(); renderHero(); renderCal(); stamp(); } }, 30e3);
+}
+</script>
+</body>
+</html>
