@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-21.3">
+<meta name="mr-version" content="2026-12-21.4">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,6 +187,51 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 </div>
 </section>
 
+<section id="log">
+<style>
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
+.kpi>div{background:var(--card);border-radius:10px;padding:12px}
+.kpi .num{font-size:26px;margin-top:4px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px;min-width:640px}
+.tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th{font-weight:600;color:var(--mute);font-size:13px}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+@media(max-width:700px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Signal-Protokoll</h2><p>Jedes „Long prüfen“ und „Short prüfen“ wird hier mit Einstieg, Stop und Ziel festgehalten. Die App prüft danach selbst, ob zuerst das Ziel oder der Stop erreicht wurde. So siehst du mit der Zeit, wie gut die Signale wirklich sind.</p></div>
+<div class="kpi" id="logKpi"></div>
+<div class="scroll"><table class="tbl" id="logTbl"></table></div>
+<div class="row2"><button id="logClear" type="button">Protokoll leeren</button><span class="small mute" id="logMsg"></span></div>
+<p class="small mute">Ergebnis in R: 1 R ist dein Risiko bis zum Stop. +2 R heißt doppelt so viel gewonnen wie riskiert, −1 R heißt der Stop wurde erreicht. Vorerst zeichnet die App nur auf, solange sie offen ist, und nur auf diesem Gerät. Mit dem Cloudflare-Server läuft das später rund um die Uhr.</p>
+</div>
+</section>
+
+<section id="bt">
+<style>
+.btc{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.btc label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.btc select{color:var(--ink)}
+.btchart{height:260px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.lead{font-size:18px;max-width:72ch;margin:18px 0 10px}
+.prog{height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-top:12px;max-width:420px}
+.prog b{display:block;height:100%;background:var(--ink);width:0}
+</style>
+<div class="wrap">
+<div class="head"><h2>Backtest</h2><p>Spielt die Strategie auf alten Kursen durch: Wann hätte die App „Long prüfen“ oder „Short prüfen“ gezeigt, und was wäre mit Stop und Ziel aus dem Trade-Planer herausgekommen? Es gelten deine Einstellungen: Zeitrahmen oben, Einstiegsschwelle und Mindest-Chance-Risiko.</p></div>
+<form class="btc" id="btf">
+<label>Wert<select id="btSym"></select></label>
+<label>Zeitraum<select id="btPer"><option value="90">3 Monate</option><option value="180">6 Monate</option><option value="365" selected>1 Jahr</option><option value="730">2 Jahre</option></select></label>
+<button type="submit" id="btGo">Backtest starten</button>
+</form>
+<div class="prog" id="btProg" hidden><b></b></div>
+<p class="small mute" id="btMsg"></p>
+<div id="btOut"></div>
+<p class="small mute">So rechnet der Backtest: Signal am Ende einer Kerze, Einstieg zur Eröffnung der nächsten, Stop beim 1,5-Fachen der ATR, Ziel am nächsten Widerstand bzw. an der nächsten Unterstützung. Ausstieg spätestens nach einer festen Haltedauer. 0,1 % Gebühren je Seite sind abgezogen. Berühren Stop und Ziel dieselbe Kerze, zählt vorsichtig der Stop. Fear &amp; Greed fließt mit den damaligen Werten ein. Nachrichten und US-Termine der Vergangenheit sind nicht hinterlegt und zählen neutral. Vergangene Ergebnisse sind keine Garantie für die Zukunft.</p>
+</div>
+</section>
+
 <section id="ctx">
 <style>
 .cx{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -268,413 +313,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-<script id="logic">
-const MR = (() => {
-  const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-
-  // ---------- Indikatoren ----------
-  function ema(v, n) {
-    const out = new Array(v.length).fill(null);
-    if (v.length < n) return out;
-    let e = avg(v.slice(0, n)); out[n - 1] = e;
-    const k = 2 / (n + 1);
-    for (let i = n; i < v.length; i++) { e = v[i] * k + e * (1 - k); out[i] = e; }
-    return out;
-  }
-  function emaSparse(v, n) {
-    const i0 = v.findIndex(x => x != null);
-    if (i0 < 0) return v.map(() => null);
-    return v.slice(0, i0).map(() => null).concat(ema(v.slice(i0), n));
-  }
-  function sma(v, n) {
-    const out = new Array(v.length).fill(null); let s = 0;
-    for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) out[i] = s / n; }
-    return out;
-  }
-  function rsi(c, n = 14) {
-    const out = new Array(c.length).fill(null);
-    if (c.length <= n) return out;
-    let g = 0, l = 0;
-    for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
-    g /= n; l /= n;
-    const val = () => l === 0 ? 100 : 100 - 100 / (1 + g / l);
-    out[n] = val();
-    for (let i = n + 1; i < c.length; i++) {
-      const d = c[i] - c[i - 1];
-      g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n;
-      out[i] = val();
-    }
-    return out;
-  }
-  function macd(c) {
-    const a = ema(c, 12), b = ema(c, 26);
-    const line = c.map((_, i) => a[i] != null && b[i] != null ? a[i] - b[i] : null);
-    const sig = emaSparse(line, 9);
-    const hist = line.map((x, i) => x != null && sig[i] != null ? x - sig[i] : null);
-    return { line, sig, hist };
-  }
-  function atr(h, l, c, n = 14) {
-    const tr = c.map((_, i) => i === 0 ? h[0] - l[0] : Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])));
-    const out = new Array(c.length).fill(null);
-    if (c.length < n) return out;
-    let a = avg(tr.slice(0, n)); out[n - 1] = a;
-    for (let i = n; i < c.length; i++) { a = (a * (n - 1) + tr[i]) / n; out[i] = a; }
-    return out;
-  }
-  // ADX mit +DI / −DI (Wilder): Trendstärke und -richtung
-  function adx(h, l, c, n = 14) {
-    const len = c.length, out = { adx: new Array(len).fill(null), pdi: new Array(len).fill(null), mdi: new Array(len).fill(null) };
-    if (len < 2 * n + 1) return out;
-    const TR = i => Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]));
-    const DM = i => { const up = h[i] - h[i - 1], dn = l[i - 1] - l[i]; return [up > dn && up > 0 ? up : 0, dn > up && dn > 0 ? dn : 0]; };
-    let tr = 0, pdm = 0, mdm = 0;
-    for (let i = 1; i <= n; i++) { tr += TR(i); const d = DM(i); pdm += d[0]; mdm += d[1]; }
-    const dxs = []; let a = null;
-    for (let i = n; i < len; i++) {
-      if (i > n) { tr = tr - tr / n + TR(i); const d = DM(i); pdm = pdm - pdm / n + d[0]; mdm = mdm - mdm / n + d[1]; }
-      const pdi = tr ? 100 * pdm / tr : 0, mdi = tr ? 100 * mdm / tr : 0;
-      const dx = pdi + mdi ? 100 * Math.abs(pdi - mdi) / (pdi + mdi) : 0;
-      out.pdi[i] = pdi; out.mdi[i] = mdi;
-      if (a == null) { dxs.push(dx); if (dxs.length === n) { a = avg(dxs); out.adx[i] = a; } }
-      else { a = (a * (n - 1) + dx) / n; out.adx[i] = a; }
-    }
-    return out;
-  }
-  // Wendepunkte (Swing-Hochs/-Tiefs) als Widerstände und Unterstützungen
-  function levels(k, price, w = 5) {
-    const from = Math.max(w, k.length - 300), res = [], sup = [];
-    for (let i = from; i < k.length - w; i++) {
-      let hi = true, lo = true;
-      for (let j = i - w; j <= i + w; j++) { if (j === i) continue; if (k[j].h > k[i].h) hi = false; if (k[j].l < k[i].l) lo = false; }
-      if (hi && k[i].h > price) res.push(k[i].h);
-      if (lo && k[i].l < price) sup.push(k[i].l);
-    }
-    res.sort((a, b) => a - b); sup.sort((a, b) => b - a);
-    return { res, sup };
-  }
-  // Trade-Vorschlag: Stop 1,5× ATR, Ziel am nächsten Widerstand/Unterstützung (sonst 2× Risiko)
-  function plan(an, dir, o = {}) {
-    const i = an.ind, d = dir === -1 ? -1 : 1;
-    const entry = o.entry != null ? o.entry : i.price;
-    const stop = o.stop != null ? o.stop : entry - d * 1.5 * i.atr;
-    const risk = Math.abs(entry - stop);
-    let target = o.target, auto = 'manual';
-    if (target == null) {
-      const lv = d === 1 ? i.res : i.sup;
-      const t = lv.find(x => (d === 1 ? x > entry : x < entry) && Math.abs(x - entry) > 0.25 * i.atr);
-      if (t != null) { target = t; auto = 'level'; } else { target = entry + d * 2 * risk; auto = 'r2'; }
-    }
-    const valid = risk > 0 && (d === 1 ? stop < entry && target > entry : stop > entry && target < entry);
-    return { dir: d, entry, stop, target, risk, crv: valid ? Math.abs(target - entry) / risk : null, auto, valid };
-  }
-  // Positionsgröße aus Konto, Risiko pro Trade und Hebel (alles in USD)
-  function size(p, a) {
-    const riskAmt = a.account * a.riskPct / 100, lev = Math.max(1, a.lev || 1);
-    const qty = p.risk > 0 ? riskAmt / p.risk : 0, value = qty * p.entry, margin = value / lev;
-    const liq = lev > 1 ? p.entry * (1 - p.dir * (1 / lev - 0.005)) : null;
-    return {
-      riskAmt, qty, value, margin, lev, liq, gain: qty * Math.abs(p.target - p.entry),
-      tooBig: margin > a.account, stopBeyondLiq: liq != null && (p.dir === 1 ? p.stop <= liq : p.stop >= liq)
-    };
-  }
-
-  const de = (x, d = 1) => Number(x).toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const sg = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '±') + de(Math.abs(x), d);
-
-  // ---------- Technische Analyse ----------
-  function analyze(k, opts = {}) {
-    const n = k.length;
-    if (!k || n < 60) return { error: 'Zu wenige Kursdaten für die Indikatoren.' };
-    const c = k.map(x => x.c), h = k.map(x => x.h), l = k.map(x => x.l), v = k.map(x => x.v);
-    const e20 = ema(c, 20), e50 = ema(c, 50), s200 = sma(c, 200), r = rsi(c), m = macd(c), a = atr(h, l, c), x = adx(h, l, c);
-    const i = n - 1, price = c[i];
-    const ind = { price, ema20: e20[i], ema50: e50[i], sma200: s200[i], rsi: r[i], macd: m.line[i], macdSig: m.sig[i], hist: m.hist[i], histPrev: m.hist[i - 1], atr: a[i], adx: x.adx[i], pdi: x.pdi[i], mdi: x.mdi[i] };
-    const lv = levels(k, price); ind.res = lv.res; ind.sup = lv.sup;
-    ind.atrPct = a[i] / price * 100;
-    const ap = [];
-    for (let j = Math.max(14, n - 100); j < n; j++) if (a[j] != null) ap.push(a[j] / c[j]);
-    ap.sort((x, y) => x - y);
-    ind.atrRatio = (a[i] / price) / (ap[Math.floor(ap.length / 2)] || (a[i] / price));
-    // Volumen: letzte 3 abgeschlossene Kerzen gegen die 20 davor
-    const vr = avg(v.slice(n - 4, n - 1)), vb = avg(v.slice(n - 24, n - 4));
-    ind.volRatio = vb > 0 ? vr / vb : 1;
-    ind.move3 = (c[n - 2] - c[n - 5]) / c[n - 5] * 100;
-    const win = k.slice(-50);
-    ind.hi50 = Math.max(...win.map(x => x.h)); ind.lo50 = Math.min(...win.map(x => x.l));
-    ind.funding = opts.funding;
-
-    const sig = [];
-    const add = (key, name, value, pts, max, text) => sig.push({ key, name, value, pts, max, text, dir: Math.sign(pts) });
-
-    add('e20', 'EMA 20', ind.ema20, price > ind.ema20 ? 10 : -10, 10,
-      price > ind.ema20 ? 'Kurs über EMA 20: kurzfristig haben die Käufer die Oberhand.' : 'Kurs unter EMA 20: kurzfristig drücken die Verkäufer.');
-    add('e50', 'EMA 20 / EMA 50', ind.ema50, ind.ema20 > ind.ema50 ? 20 : -20, 20,
-      ind.ema20 > ind.ema50 ? 'EMA 20 liegt über EMA 50: der mittelfristige Trend zeigt nach oben.' : 'EMA 20 liegt unter EMA 50: der mittelfristige Trend zeigt nach unten.');
-    if (ind.sma200 == null) add('s200', 'SMA 200', null, 0, 0, 'Noch zu wenige Kerzen für die SMA 200.');
-    else add('s200', 'SMA 200', ind.sma200, price > ind.sma200 ? 20 : -20, 20,
-      price > ind.sma200 ? 'Kurs über SMA 200: der große Trend ist bullisch.' : 'Kurs unter SMA 200: der große Trend ist bärisch.');
-    {
-      const hh = ind.hist, hp = ind.histPrev; let p, t;
-      if (hh >= 0 && hh >= hp) { p = 15; t = 'MACD über der Signallinie und der Schwung nimmt zu.'; }
-      else if (hh >= 0) { p = 5; t = 'MACD noch positiv, aber der Aufwärtsschwung lässt nach.'; }
-      else if (hh < hp) { p = -15; t = 'MACD unter der Signallinie und der Verkaufsdruck nimmt zu.'; }
-      else { p = -5; t = 'MACD noch negativ, aber der Abwärtsschwung lässt nach.'; }
-      add('macd', 'MACD', hh, p, 15, t);
-    }
-    {
-      const x = ind.rsi; let p, t;
-      if (x > 70) { p = 5; t = 'RSI über 70: überkauft. Starker Schwung, aber Rücksetzer werden wahrscheinlicher.'; }
-      else if (x >= 55) { p = 15; t = 'RSI zwischen 55 und 70: gesunder Aufwärtsschwung.'; }
-      else if (x >= 45) { p = 0; t = 'RSI um 50: kein Übergewicht von Käufern oder Verkäufern.'; }
-      else if (x >= 30) { p = -15; t = 'RSI zwischen 30 und 45: die Verkäufer haben mehr Kraft.'; }
-      else { p = -5; t = 'RSI unter 30: überverkauft. Starker Abverkauf, aber Erholungen werden wahrscheinlicher.'; }
-      add('rsi', 'RSI (14)', x, p, 15, t);
-    }
-    if (ind.volRatio > 1.3 && Math.abs(ind.move3) > 0.2)
-      add('vol', 'Volumen', ind.volRatio, 10 * Math.sign(ind.move3), 10,
-        `Volumen ${de(ind.volRatio, 1)}× über dem Schnitt bestätigt die ${ind.move3 > 0 ? 'Aufwärts' : 'Abwärts'}bewegung.`);
-    else add('vol', 'Volumen', ind.volRatio, 0, 10, `Volumen ${de(ind.volRatio, 1)}× vom Schnitt: keine besondere Bestätigung.`);
-    if (typeof ind.funding === 'number' && isFinite(ind.funding)) {
-      const f = ind.funding * 100; let p = 0, t = `Funding ${sg(f, 3)} %: normal, keine Seite ist überfüllt.`;
-      if (f > 0.05) { p = -5; t = `Funding ${sg(f, 3)} %: sehr viele Long-Wetten. Gefahr, dass Longs ausgestoppt werden.`; }
-      else if (f < -0.03) { p = 5; t = `Funding ${sg(f, 3)} %: viele Short-Wetten. Ein Short-Squeeze nach oben ist möglich.`; }
-      add('fund', 'Funding Rate', f, p, 5, t);
-    }
-
-    const maxSum = sig.reduce((x, s) => x + s.max, 0);
-    const bias = Math.round(sig.reduce((x, s) => x + s.pts, 0) / maxSum * 100);
-    const dir = bias >= 25 ? 1 : bias <= -25 ? -1 : 0;
-    let tech = Math.abs(bias); const adj = [];
-    if (dir === 1 && ind.rsi > 70) { tech -= 15; adj.push('RSI überkauft −15'); }
-    if (dir === -1 && ind.rsi < 30) { tech -= 15; adj.push('RSI überverkauft −15'); }
-    if (ind.atrRatio > 2) { tech -= 20; adj.push('sehr hohe Schwankung −20'); }
-    else if (ind.atrRatio < 0.5) { tech -= 10; adj.push('kaum Bewegung −10'); }
-    if (dir !== 0 && ind.volRatio > 1.3 && Math.sign(ind.move3) === dir) { tech += 10; adj.push('Volumen bestätigt +10'); }
-    if (ind.adx != null) {
-      if (ind.adx < 18) { tech -= 10; adj.push('schwacher Trend laut ADX −10'); }
-      else if (ind.adx >= 25 && dir !== 0 && Math.sign(ind.pdi - ind.mdi) === dir) { tech += 5; adj.push('starker Trend laut ADX +5'); }
-    }
-    // Höhere Zeitrahmen: Bestätigung +5, Gegenrichtung −15
-    const htf = (opts.htf || []).filter(t => t && t.dir != null);
-    if (dir !== 0) for (const t of htf) {
-      if (t.dir === dir) { tech += 5; adj.push(`${t.label} bestätigt +5`); }
-      else if (t.dir === -dir) { tech -= 15; adj.push(`${t.label} dagegen −15`); }
-    }
-    tech = clamp(Math.round(tech), 0, 100);
-    const mtfAll = [{ label: opts.label || 'Basis', bias, dir, base: true }, ...htf];
-
-    return { bias, dir, tech, adj, sig, ind, mtfAll, series: { e20, e50, s200, rsi: r } };
-  }
-
-  // ---------- Nachrichten-Stimmung ----------
-  const POS = ['surge', 'soar', 'rally', 'rallies', 'jump', 'gain', 'bull$', 'bulls$', 'bullish', 'record high', 'all-time high', 'approv', 'inflow', 'adopt', 'partnership', 'breakout', 'rebound', 'recover', 'upgrade', 'accumulat', 'climb', 'boost', 'steig', 'rekord', 'zufluss', 'zuflüsse', 'zulassung', 'genehmig', 'bullisch', 'erholung', 'erholt', 'anstieg', 'allzeithoch', 'gewinn', 'legt zu', 'plus$'];
-  const NEG = ['crash', 'plunge', 'drop', 'fall', 'slip', 'slump', 'tumble', 'bear$', 'bears$', 'bearish', 'hack', 'exploit', 'attack', 'lawsuit', 'sue$', 'sues$', 'sued$', 'ban$', 'bans$', 'banned', 'outflow', 'liquidat', 'fraud', 'charge', 'sell-off', 'selloff', 'fear$', 'fears$', 'decline', 'recession', 'halt$', 'halts$', 'halted', 'loss', 'warn', 'collapse', 'fällt', 'absturz', 'stürzt', 'verlust', 'klage', 'verbot', 'abfluss', 'abflüsse', 'bärisch', 'einbruch', 'rückgang', 'rezession', 'angst', 'sinkt', 'minus', 'pleite', 'insolven', 'betrug'];
-  const rx = w => { const whole = w.endsWith('$'), b = whole ? w.slice(0, -1) : w; return new RegExp('(^|[^a-zäöüß])' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (whole ? '(?![a-zäöüß])' : ''), 'i'); };
-  const POSR = POS.map(rx), NEGR = NEG.map(rx);
-  function sentiment(text) {
-    const p = POSR.filter(r => r.test(text)).length, n = NEGR.filter(r => r.test(text)).length;
-    return p > n ? 1 : n > p ? -1 : 0;
-  }
-  const hasKey = (text, keys) => keys.some(k => rx(k.length <= 4 ? k + '$' : k).test(text)); // kurze Kürzel nur als ganzes Wort
-  function newsFor(items, meta, now) {
-    let w = 0, s = 0, pos = 0, neg = 0, n = 0, rel = 0;
-    for (const it of items) {
-      if (now - it.t > 48 * 3600e3) continue;
-      const r = hasKey(it.title + ' ' + it.desc, meta.keys);
-      const ww = meta.crypto ? (r ? 2 : 1) : (r ? 2 : 0);
-      if (!ww) continue;
-      n++; if (r) rel++; w += ww; s += ww * it.s;
-      if (it.s > 0) pos++; if (it.s < 0) neg++;
-    }
-    return { sent: w ? s / w : 0, pos, neg, n, rel };
-  }
-
-  // ---------- US-Wirtschaftskalender ----------
-  function nthSunday(y, month, nth) { const f = new Date(Date.UTC(y, month - 1, 1)).getUTCDay(); return 1 + (7 - f) % 7 + 7 * (nth - 1); }
-  function usDst(y, m, d) { const t = Date.UTC(y, m - 1, d); return t >= Date.UTC(y, 2, nthSunday(y, 3, 2)) && t < Date.UTC(y, 10, nthSunday(y, 11, 1)); }
-  function et(ds, hh, mm) { const [y, m, d] = ds.split('-').map(Number); return Date.UTC(y, m - 1, d, hh + (usDst(y, m, d) ? 4 : 5), mm); }
-  const CPI = ['2027-01-13', '2027-02-11', '2027-03-10', '2027-04-13', '2027-05-12', '2027-06-10', '2027-07-14', '2027-08-11', '2027-09-14', '2027-10-14', '2027-11-10', '2027-12-10'];
-  const NFP = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'];
-  const FOMC = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'];
-  const EV_INFO = {
-    cpi: 'Verbraucherpreise. Höher als erwartet heißt meist länger hohe Zinsen und ist kurzfristig oft schlecht für Krypto und Gold.',
-    nfp: 'Neue Jobs außerhalb der Landwirtschaft. In den Minuten nach der Veröffentlichung springen die Kurse oft stark.',
-    fomc: 'Zinsentscheidung der US-Notenbank, eine halbe Stunde später Pressekonferenz. Der wichtigste Termin für alle Risiko-Anlagen.',
-    fomcs: 'Sitzung zur langfristigen Geldpolitik-Strategie, laut Fed ohne Zinsentscheid. Kann trotzdem für Bewegung sorgen.'
-  };
-  function events() {
-    return [
-      ...CPI.map(d => ({ id: 'cpi' + d, type: 'cpi', name: 'US-Inflation (CPI)', t: et(d, 8, 30), impact: 'hoch' })),
-      ...NFP.map(d => ({ id: 'nfp' + d, type: 'nfp', name: 'US-Arbeitsmarkt (NFP)', t: et(d, 8, 30), impact: 'hoch' })),
-      ...FOMC.map(d => ({ id: 'fomc' + d, type: 'fomc', name: 'Fed-Zinsentscheid', t: et(d, 14, 0), impact: 'hoch' })),
-      { id: 'fomcs2027-10-27', type: 'fomcs', name: 'Fed-Strategiesitzung', t: et('2027-10-27', 14, 0), impact: 'mittel' }
-    ].sort((a, b) => a.t - b.t);
-  }
-  function fmtIn(ms) {
-    if (ms <= 0) { const m = Math.round(-ms / 60e3); return m < 1 ? 'gerade eben' : `vor ${m} Min.`; }
-    const m = Math.round(ms / 60e3);
-    if (m < 60) return `in ${m} Min.`;
-    const h = Math.round(m / 60);
-    if (h < 48) return `in ${h} Std.`;
-    return `in ${Math.round(h / 24)} Tagen`;
-  }
-  function macro(evs, now) {
-    let score = 100, block = false, blockEvent = null, soon = null;
-    const up = evs.filter(e => e.t > now - 2 * 3600e3);
-    for (const e of up) {
-      if (e.impact !== 'hoch') continue;
-      const h = (e.t - now) / 3600e3;
-      if (h > -1 && h <= 2) { block = true; blockEvent = blockEvent || e; score = Math.min(score, 10); }
-      else if (h > 2 && h <= 24) { score = Math.min(score, 40); soon = soon || e; }
-      else if (h > 24 && h <= 48) { score = Math.min(score, 70); soon = soon || e; }
-    }
-    const next = up.find(e => e.impact === 'hoch' && e.t > now) || null;
-    let why;
-    if (block) why = `${blockEvent.name} ${fmtIn(blockEvent.t - now)}: in diesem Fenster springen die Kurse oft unberechenbar.`;
-    else if (soon) why = `${soon.name} ${fmtIn(soon.t - now)}: erhöhte Vorsicht.`;
-    else if (next) why = `Kein wichtiger US-Termin in den nächsten 48 Std. (nächster: ${next.name} ${fmtIn(next.t - now)}).`;
-    else why = 'Keine Termine mehr hinterlegt: Kalender aktualisieren.';
-    return { score, block, blockEvent, soon, next, up, why };
-  }
-
-  // ---------- Fear & Greed ----------
-  function fgScore(v, dir) {
-    if (v == null) return 50;
-    if (dir === 1) return v >= 80 ? 25 : v >= 65 ? 45 : v >= 45 ? 65 : v >= 25 ? 70 : 55;
-    if (dir === -1) return v <= 20 ? 25 : v <= 35 ? 45 : v <= 55 ? 65 : v <= 75 ? 70 : 60;
-    return 50;
-  }
-  function fgWhy(v, dir) {
-    if (v == null) return null;
-    let s = `Wert ${v}. `;
-    if (v <= 25) s += dir === 1 ? 'Panik: Erholungen sind möglich, aber Long gegen die Angst ist riskant.' : dir === -1 ? 'Panik ist schon groß: Short so spät birgt Gefahr eines Rückpralls.' : 'Panik im Markt.';
-    else if (v >= 75) s += dir === 1 ? 'Gier ist hoch: Long-Einstieg spät, Rücksetzer-Gefahr.' : dir === -1 ? 'Überhitzter Markt: das stützt einen Short.' : 'Markt heiß gelaufen.';
-    else s += 'Stimmung ohne Extrem: gute Basis.';
-    return s;
-  }
-
-  // ---------- Gesamt-Entscheidung je Wert ----------
-  const LABEL = { long: 'Long prüfen', short: 'Short prüfen', hold: 'Halten', exit: 'Ausstieg prüfen', wait: 'Abwarten', pause: 'Heute nicht traden', nodata: 'Keine Daten' };
-  function decide(an, ctx) {
-    if (!an || an.error) return { total: null, parts: [], action: { code: 'nodata', label: LABEL.nodata, text: (an && an.error) || 'Kursdaten fehlen.' } };
-    const { dir, tech, bias, ind } = an, meta = ctx.meta, ns = ctx.news, m = ctx.macro;
-    const newsS = ns.n ? Math.round(clamp(dir === 1 ? 50 + 50 * ns.sent : dir === -1 ? 50 - 50 * ns.sent : 50, 0, 100)) : 50;
-    const fgS = meta.crypto ? fgScore(ctx.fg, dir) : 50;
-    const dw = dir === 1 ? 'Long' : 'Short';
-    const parts = [
-      { key: 'tech', label: 'Technische Indikatoren', w: 60, score: tech,
-        why: dir ? `Trend-Bias ${bias > 0 ? '+' : ''}${bias} zeigt Richtung ${dw}, Überzeugung ${tech}/100${an.adj.length ? ' (' + an.adj.join(', ') + ')' : ''}.` : `Kein klarer Trend (Bias ${bias > 0 ? '+' : ''}${bias}): die Indikatoren widersprechen sich${an.adj.length ? ' (' + an.adj.join(', ') + ')' : ''}.` },
-      { key: 'news', label: 'Nachrichten', w: 15, score: newsS,
-        why: ns.n ? `${ns.pos} positiv, ${ns.neg} negativ, ${ns.n - ns.pos - ns.neg} neutral (48 Std., ${ns.rel} direkt zu ${meta.name}).${dir ? (newsS >= 55 ? ' Passt zur Richtung.' : newsS <= 45 ? ' Spricht eher dagegen.' : '') : ''}` : (meta.crypto ? 'Keine aktuellen Meldungen: neutral gewertet.' : `Keine Meldungen zu ${meta.name}: neutral gewertet.`) },
-      { key: 'macro', label: 'Wirtschaftsdaten (USA)', w: 15, score: m.score, why: m.why },
-      { key: 'fg', label: 'Fear & Greed Index', w: 10, score: fgS,
-        why: meta.crypto ? (fgWhy(ctx.fg, dir) || 'Nicht verfügbar: neutral gewertet.') : 'Gilt nur für Krypto: neutral gewertet.' }
-    ];
-    parts.forEach(p => { p.pts = p.score * p.w / 100; });
-    const total = Math.round(parts.reduce((a, p) => a + p.pts, 0));
-    const thr = ctx.thr, pos = ctx.pos || 'none', minCrv = ctx.minCrv || 1.5;
-    const pl = plan(an, dir || 1);
-    let code, text;
-    const mNote = m.block ? ` Achtung: ${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}, Stop prüfen.` : '';
-    if (pos === 'long') {
-      if (bias <= -25 || (ind.price < ind.ema50 && bias < 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Long-Position (Bias negativ, Kurs schwach). Stop prüfen oder Gewinne sichern.' + mNote; }
-      else { code = 'hold'; text = 'Der Trend stützt deine Long-Position weiterhin.' + mNote; }
-    } else if (pos === 'short') {
-      if (bias >= 25 || (ind.price > ind.ema50 && bias > 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Short-Position (Bias positiv, Kurs stark). Stop prüfen oder Gewinne sichern.' + mNote; }
-      else { code = 'hold'; text = 'Der Trend stützt deine Short-Position weiterhin.' + mNote; }
-    } else if (m.block) {
-      code = 'pause'; text = `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}. Kurz davor und danach nicht neu einsteigen.`;
-    } else if (ind.atrRatio > 2.5) {
-      code = 'pause'; text = `Extreme Schwankungen (${de(ind.atrRatio, 1)}× über normal). Stops werden hier leicht abgefischt.`;
-    } else if (dir !== 0 && total >= thr && pl.crv != null && pl.crv < minCrv) {
-      code = 'wait';
-      text = `Richtung ${dw} mit Score ${total}, aber das Chance-Risiko-Verhältnis ist nur 1 : ${de(pl.crv, 1)} (dein Minimum: 1 : ${de(minCrv, 1)}). ${dir === 1 ? 'Der nächste Widerstand' : 'Die nächste Unterstützung'} liegt zu nah. Auf Ausbruch oder Rücksetzer warten.`;
-    } else if (dir !== 0 && total >= thr) {
-      code = dir === 1 ? 'long' : 'short';
-      text = `Score ${total} liegt über deiner Schwelle von ${thr}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt${pl.crv != null ? `, Chance-Risiko 1 : ${de(pl.crv, 1)}` : ''}. Einstieg, Stop und Ziel im Trade-Planer prüfen.`;
-    } else if (total < 35) {
-      code = 'pause'; text = `Score ${total}: zu viel spricht dagegen. Heute lieber nicht traden.`;
-    } else {
-      code = 'wait';
-      text = dir ? `Richtung ${dw} erkennbar, aber Score ${total} liegt unter ${thr}. Auf Bestätigung warten.` : `Kein klarer Trend (Score ${total}). Abwarten, bis sich eine Richtung zeigt.`;
-    }
-    return { total, parts, plan: pl, action: { code, label: LABEL[code], text } };
-  }
-
-  // ---------- Marktlage gesamt ----------
-  const ARROW = ['↓', '→', '↑'];
-  const FG_DE = { 'Extreme Fear': 'Extreme Angst', 'Fear': 'Angst', 'Neutral': 'Neutral', 'Greed': 'Gier', 'Extreme Greed': 'Extreme Gier' };
-  function market(list, ctx) {
-    const ok = list.filter(x => x.dec && x.dec.total != null);
-    if (!ok.length) return { score: null, verdict: 'Keine Daten', tone: 'nodata', line: 'Die Kursdaten konnten nicht geladen werden.', bullets: [] };
-    let w = 0, s = 0;
-    ok.forEach(x => { const ww = x.sym === 'BTC' ? 2 : 1; w += ww; s += ww * x.dec.total; });
-    const score = Math.round(s / w);
-    const crypto = ok.filter(x => x.meta.crypto);
-    const up = crypto.filter(x => x.an.bias >= 25).length, down = crypto.filter(x => x.an.bias <= -25).length;
-    const m = ctx.macro, now = ctx.now;
-    let tone, verdict, line;
-    if (m.block) { tone = 'pause'; verdict = 'Heute pausieren'; line = `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - now)}. In diesem Fenster springen die Kurse oft unberechenbar.`; }
-    else if (score >= ctx.thr) { tone = up >= down ? 'long' : 'short'; verdict = 'Gute Bedingungen'; line = `Klare Trends und wenig Gegenwind. ${up >= down ? 'Long' : 'Short'}-Setups genauer anschauen.`; }
-    else if (score >= 55) { tone = 'wait'; verdict = 'Durchwachsen'; line = 'Einzelne Setups sind möglich, aber vor dem Einstieg auf Bestätigung warten.'; }
-    else if (score >= 40) { tone = 'wait'; verdict = 'Eher abwarten'; line = 'Kein klares Bild. Heute eher beobachten als handeln.'; }
-    else { tone = 'pause'; verdict = 'Füße hochlegen'; line = 'Die Bedingungen sprechen heute gegen neue Trades.'; }
-
-    const B = [];
-    const btc = ok.find(x => x.sym === 'BTC');
-    if (btc) {
-      const b = btc.an.bias, word = b >= 25 ? 'im Aufwärtstrend' : b <= -25 ? 'im Abwärtstrend' : 'in einer Seitwärtsphase';
-      const s2 = btc.an.ind.sma200 == null ? '' : btc.an.ind.price > btc.an.ind.sma200 ? ', Kurs über der SMA 200' : ', Kurs unter der SMA 200';
-      B.push({ tone: b >= 25 ? 'long' : b <= -25 ? 'short' : 'wait', text: `Bitcoin ${word} (Trend-Bias ${b > 0 ? '+' : ''}${b}${s2}).` });
-      const mt = btc.an.mtfAll || [];
-      if (mt.length > 1) {
-        const ds = mt.map(t => t.dir), same = ds.every(d => d === ds[0]) && ds[0] !== 0;
-        B.push({ tone: same ? (ds[0] === 1 ? 'long' : 'short') : 'wait', text: `Bitcoin über die Zeitrahmen: ${mt.map(t => `${t.label} ${ARROW[t.dir + 1]}`).join(', ')}${same ? ' – alle in eine Richtung.' : ' – nicht einig, Signale vorsichtig nehmen.'}` });
-      }
-      const ar = btc.an.ind.atrRatio;
-      B.push({ tone: ar > 1.6 ? 'wait' : 'hold', text: `Volatilität bei Bitcoin ${ar > 2 ? 'stark erhöht' : ar > 1.6 ? 'erhöht' : ar < 0.6 ? 'sehr niedrig, kaum Bewegung' : 'normal'} (${de(ar, 1)}× vom Durchschnitt).` });
-    }
-    if (crypto.length > 1) B.push({ tone: up > down ? 'long' : down > up ? 'short' : 'wait', text: `${up} von ${crypto.length} Krypto-Werten im Aufwärtstrend, ${down} im Abwärtstrend.` });
-    if (ctx.fg) {
-      const v = ctx.fg.value;
-      B.push({ tone: v <= 25 || v >= 75 ? 'wait' : 'hold', text: `Fear & Greed bei ${v} (${FG_DE[ctx.fg.cls] || ctx.fg.cls}). ${v <= 25 ? 'Panik im Markt: Erholungen sind möglich, Abwärtstrends können aber weiterlaufen.' : v >= 75 ? 'Der Markt ist heiß gelaufen, Rücksetzer-Gefahr.' : 'Stimmung ohne Extrem.'}` });
-    }
-    if (m.block) B.push({ tone: 'pause', text: `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - now)}: keine neuen Trades.` });
-    else if (m.next) B.push({ tone: (m.next.t - now) < 24 * 3600e3 ? 'wait' : 'hold', text: `Nächster wichtiger US-Termin: ${m.next.name} ${fmtIn(m.next.t - now)}.` });
-    if (ctx.newsAll && ctx.newsAll.n) {
-      const n = ctx.newsAll, word = n.sent > 0.15 ? 'eher positiv' : n.sent < -0.15 ? 'eher negativ' : 'gemischt';
-      B.push({ tone: n.sent > 0.15 ? 'long' : n.sent < -0.15 ? 'short' : 'wait', text: `Nachrichtenlage ${word}: ${n.pos} positive und ${n.neg} negative von ${n.n} Meldungen (48 Std.).` });
-    }
-    const gold = ok.find(x => x.meta.gold);
-    if (gold) {
-      const b = gold.an.bias;
-      B.push({ tone: b >= 25 ? 'long' : b <= -25 ? 'short' : 'wait', text: `Gold ${b >= 25 ? 'im Aufwärtstrend' : b <= -25 ? 'im Abwärtstrend' : 'seitwärts'}${gold.chg != null ? ` (${sg(gold.chg, 1)} % in 24 Std.)` : ''}.` });
-    }
-    const setups = ok.filter(x => ['long', 'short'].includes(x.dec.action.code)).sort((a, b) => b.dec.total - a.dec.total);
-    if (setups.length) B.push({ tone: 'long', text: 'Setups über deiner Schwelle: ' + setups.slice(0, 4).map(x => `${x.meta.name} (${x.dec.action.label}, ${x.dec.total})`).join(', ') + '.' });
-    const d = new Date(now), md = (d.getMonth() + 1) * 100 + d.getDate();
-    if (d.getDay() === 0 || d.getDay() === 6) B.push({ tone: 'wait', text: 'Wochenende: weniger Handelsvolumen, Bewegungen können künstlich wirken.' });
-    else if ([1224, 1225, 1226, 1231, 101].includes(md)) B.push({ tone: 'wait', text: 'Feiertage: dünner Handel, einzelne große Orders bewegen den Kurs stärker.' });
-    return { score, verdict, tone, line, bullets: B, up, down };
-  }
-
-  // ---------- Bekannte Werte ----------
-  const KNOWN = {
-    BTC: ['Bitcoin', ['bitcoin', 'btc']], ETH: ['Ethereum', ['ethereum', 'ether', 'eth']], SOL: ['Solana', ['solana']],
-    XRP: ['XRP', ['xrp', 'ripple']], BNB: ['BNB', ['bnb']], DOGE: ['Dogecoin', ['dogecoin', 'doge']], ADA: ['Cardano', ['cardano']],
-    LINK: ['Chainlink', ['chainlink']], AVAX: ['Avalanche', ['avalanche', 'avax']], DOT: ['Polkadot', ['polkadot']],
-    LTC: ['Litecoin', ['litecoin']], TRX: ['Tron', ['tron', 'trx']], SUI: ['Sui', ['sui']], TON: ['Toncoin', ['toncoin']],
-    PAXG: ['Gold', ['gold', 'paxg', 'goldpreis']]
-  };
-  function meta(sym) {
-    const k = KNOWN[sym];
-    return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
-  }
-
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
-})();
-</script>
+<script src="logic.js?v=2026-12-21.4"></script>
 
 <script>
 {
@@ -691,7 +330,7 @@ const FEEDS = [
   { n: 'CoinDesk', u: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
   { n: 'BTC-ECHO', u: 'https://www.btc-echo.de/feed/' },
   { n: 'Tagesschau Wirtschaft', u: 'https://www.tagesschau.de/wirtschaft/index~rss2.xml' },
-  { n: 'Federal Reserve', u: 'https://www.federalreserve.gov/feeds/press_all.xml' }
+  { n: 'Federal Reserve', u: 'https://www.federalreserve.gov/feeds/press_monetary.xml' }
 ];
 const S = {
   wl: store.get('wl', DEFAULT_WL), pos: store.get('pos', {}), tf: store.get('tf', '1h'), cur: store.get('cur', 'USD'),
@@ -704,6 +343,8 @@ const TFL = { '15m': '15 Min.', '1h': '1 Std.', '4h': '4 Std.', '1d': 'Tag', '1w
 const HTF = { '15m': ['1h', '4h'], '1h': ['4h', '1d'], '4h': ['1d', '1w'], '1d': ['1w'] };
 const HTF_TTL = { '1h': 2, '4h': 5, '1d': 15, '1w': 30 };
 if (!S.wl.length) S.wl = DEFAULT_WL.slice();
+if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
+S.log = store.get('siglog', []);
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
 
 async function getJSON(url, ms = 12000) {
@@ -799,7 +440,7 @@ async function loadNews(force) {
   }
   setStatus('Nachrichten (RSS)', ok > 0, `${ok}/${FEEDS.length} Quellen`);
   if (!ok) return false;
-  items.forEach(it => { it.s = MR.sentiment(it.title + ' ' + it.desc); });
+  items.forEach(it => { it.s = MR.sentiment(it.title); });
   items.sort((a, b) => b.t - a.t);
   S.news = { t: Date.now(), items: items.slice(0, 70), ok };
   store.set('newsCache', S.news);
@@ -1049,7 +690,157 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); }
+function renderAll() { renderHero(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+
+// ---------- Signal-Protokoll ----------
+const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
+const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
+const maxMs = tf => HOLD[tf] * TFMS[tf];
+const rFmt = r => r == null || !isFinite(r) ? '–' : (r > 0 ? '+' : r < 0 ? '−' : '±') + MR.de(Math.abs(r), 2) + ' R';
+const dateTime = t => new Date(t).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+function logSignals() {
+  const now = Date.now(); let changed = false;
+  for (const sym of S.wl) {
+    const d = S.data[sym]; if (!d || !d.dec || !d.dec.plan) continue;
+    const code = d.dec.action.code; if (code !== 'long' && code !== 'short') continue;
+    const dir = code === 'long' ? 1 : -1;
+    if (S.log.some(e => e.sym === sym && e.tf === S.tf && e.dir === dir && (e.status === 'offen' || now - e.t < 12 * 3600e3))) continue;
+    const p = d.dec.plan;
+    S.log.unshift({ id: now + '-' + sym, sym, tf: S.tf, t: now, dir, entry: p.entry, stop: p.stop, target: p.target, crv: p.crv, score: d.dec.total, status: 'offen', r: null, m24: null });
+    changed = true;
+  }
+  if (S.log.length > 300) S.log.length = 300;
+  if (changed) store.set('siglog', S.log);
+}
+async function checkLog() {
+  if (!due('log', 10)) return false; mark('log');
+  const now = Date.now();
+  const todo = S.log.filter(e => e.status === 'offen' || (e.m24 == null && now - e.t > 24 * 3600e3 && now - e.t < 30 * 864e5)).slice(0, 15);
+  for (const e of todo) {
+    try {
+      const iv = e.tf === '15m' ? '15m' : '1h';
+      const raw = await getJSON(`${BIN}/klines?symbol=${e.sym}USDT&interval=${iv}&startTime=${e.t}&limit=1000`);
+      const ks = raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })).filter(b => b.t + TFMS[iv] <= now);
+      Object.assign(e, MR.signalCheck(e, ks, now, maxMs(e.tf)));
+    } catch (err) {}
+  }
+  store.set('siglog', S.log);
+  return todo.length > 0;
+}
+function renderLog() {
+  const L = S.log, done = L.filter(e => e.status !== 'offen'), wins = done.filter(e => e.r > 0), sum = done.reduce((a, e) => a + e.r, 0);
+  const tile = (a, b, c, cl = '') => `<div><div class="small mute">${a}</div><div class="num ${cl}">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`;
+  $('logKpi').innerHTML = tile('Signale', String(L.length), `${L.length - done.length} noch offen`)
+    + tile('Abgeschlossen', String(done.length), `Ziel ${done.filter(e => e.status === 'ziel').length} · Stop ${done.filter(e => e.status === 'stop').length} · Zeit ${done.filter(e => e.status === 'zeit').length}`)
+    + tile('Trefferquote', done.length ? MR.de(wins.length / done.length * 100, 0) + ' %' : '–', 'Anteil mit Gewinn')
+    + tile('Summe', done.length ? rFmt(sum) : '–', done.length ? `Ø ${rFmt(sum / done.length)} je Signal` : 'noch nichts abgeschlossen', sum > 0 ? 'up' : sum < 0 ? 'down' : '');
+  const ST = { offen: ['t-wait', 'offen'], ziel: ['t-long', 'Ziel erreicht'], stop: ['t-short', 'Stop erreicht'], zeit: ['t-pause', 'Zeit abgelaufen'] };
+  $('logTbl').innerHTML = L.length ? '<thead><tr><th>Zeit</th><th>Wert</th><th>Signal</th><th class="n">Score</th><th class="n">Einstieg</th><th class="n">Stop / Ziel</th><th>Status</th><th class="n">Ergebnis</th><th class="n">nach 24 Std.</th></tr></thead><tbody>'
+    + L.slice(0, 40).map(e => `<tr><td>${esc(dateTime(e.t))}</td><td>${esc(MR.meta(e.sym).name)} <span class="small mute">${esc(TFL[e.tf] || e.tf)}</span></td><td class="${e.dir === 1 ? 'up' : 'down'}">${e.dir === 1 ? 'Long' : 'Short'}</td><td class="n">${e.score}</td><td class="n">${esc(money(e.entry))}</td><td class="n">${esc(money(e.stop))} / ${esc(money(e.target))}</td><td><span class="pill ${ST[e.status][0]}" style="font-size:12px;padding:1px 8px">${ST[e.status][1]}</span></td><td class="n ${e.r > 0 ? 'up' : e.r < 0 ? 'down' : ''}">${esc(rFmt(e.r))}</td><td class="n">${e.m24 == null ? '–' : esc(MR.sg(e.m24, 1) + ' %')}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="mute" style="white-space:normal">Noch keine Signale. Sobald ein Wert auf „Long prüfen“ oder „Short prüfen“ springt, erscheint er hier.</td></tr></tbody>';
+}
+let clearArm = 0;
+$('logClear').addEventListener('click', () => {
+  if (Date.now() - clearArm > 4000) { clearArm = Date.now(); $('logMsg').textContent = 'Wirklich alle Einträge löschen? Zum Bestätigen noch einmal klicken.'; return; }
+  S.log = []; store.set('siglog', S.log); clearArm = 0; $('logMsg').textContent = 'Protokoll geleert.'; renderLog();
+});
+
+// ---------- Backtest ----------
+const BT_HTF = { '15m': [{ m: 4, label: '1 Std.' }, { m: 16, label: '4 Std.' }], '1h': [{ m: 4, label: '4 Std.' }, { m: 24, label: 'Tag' }], '4h': [{ m: 6, label: 'Tag' }, { m: 42, label: 'Woche' }], '1d': [{ m: 7, label: 'Woche' }] };
+let btKey = '', btCH = null, btBusy = false;
+function renderBtSel() {
+  const key = S.wl.join(',');
+  if (key === btKey) return; btKey = key;
+  const cur = $('btSym').value || S.sel;
+  $('btSym').innerHTML = S.wl.map(s => `<option value="${esc(s)}">${esc(MR.meta(s).name)}</option>`).join('') + '<option value="*">Alle Werte der Watchlist</option>';
+  $('btSym').value = S.wl.includes(cur) || cur === '*' ? cur : S.wl[0];
+}
+async function loadHistory(sym, tf, days, prog) {
+  const ms = TFMS[tf], want = Math.ceil(days * 864e5 / ms), need = Math.min(26000, want) + 300;
+  let out = [], end = null;
+  while (out.length < need) {
+    const raw = await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=${tf}&limit=1000${end ? '&endTime=' + end : ''}`, 20000);
+    if (!raw.length) break;
+    out = raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })).concat(out);
+    end = raw[0][0] - 1; prog(Math.min(1, out.length / need));
+    if (raw.length < 1000) break;
+  }
+  out = out.slice(-need); out.pop();
+  return { k: out, capped: want > 26000 };
+}
+async function loadFgHistory() {
+  if (S.fgHist) return S.fgHist;
+  const j = await getJSON('https://api.alternative.me/fng/?limit=0', 20000);
+  const m = {}; (j.data || []).forEach(x => { m[Math.floor(+x.timestamp / 86400)] = +x.value; });
+  return (S.fgHist = m);
+}
+$('btf').addEventListener('submit', async e => {
+  e.preventDefault(); if (btBusy) return; btBusy = true;
+  const pick = $('btSym').value, syms = pick === '*' ? S.wl.slice() : [pick], days = +$('btPer').value, tf = S.tf;
+  $('btGo').disabled = true; $('btProg').hidden = false; $('btOut').innerHTML = '';
+  const bar = $('btProg').querySelector('b'), all = [], per = []; let capped = false, hold = null, from = null;
+  try {
+    let fg = null; try { fg = await loadFgHistory(); } catch (err) {}
+    for (let n = 0; n < syms.length; n++) {
+      const sym = syms[n], meta = MR.meta(sym);
+      $('btMsg').textContent = `Lade Kursverlauf ${meta.name} (${n + 1}/${syms.length}) …`;
+      const h = await loadHistory(sym, tf, days, f => { bar.style.width = ((n + f * 0.9) / syms.length * 100) + '%'; });
+      capped = capped || h.capped;
+      if (h.k.length < 400) { per.push({ sym, err: 'zu wenig Kursverlauf' }); continue; }
+      $('btMsg').textContent = `Rechne ${meta.name} …`;
+      await new Promise(r => setTimeout(r, 20));
+      const res = MR.backtest(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], start: 300 });
+      res.trades.forEach(t => { t.sym = sym; all.push(t); });
+      per.push({ sym, stats: res.stats, hold: res.hold });
+      if (syms.length === 1) hold = res.hold;
+      from = from == null ? res.from : Math.min(from, res.from);
+      bar.style.width = ((n + 1) / syms.length * 100) + '%';
+    }
+    all.sort((a, b) => a.tOut - b.tOut);
+    renderBt({ all, per, stats: MR.btStats(all, S.thr), hold, from, tf, days, capped, multi: syms.length > 1 });
+    $('btMsg').textContent = '';
+  } catch (err) {
+    $('btMsg').textContent = 'Der Kursverlauf konnte nicht geladen werden. Bitte später noch einmal versuchen.';
+  } finally { btBusy = false; $('btGo').disabled = false; $('btProg').hidden = true; bar.style.width = '0'; }
+});
+function renderBt(R) {
+  const st = R.stats, name = R.multi ? 'deiner Watchlist' : MR.meta(R.per[0].sym).name;
+  const per = { 90: '3 Monaten', 180: '6 Monaten', 365: '1 Jahr', 730: '2 Jahren' }[R.days];
+  if (btCH) { btCH.remove(); btCH = null; }
+  if (!st.n) { $('btOut').innerHTML = `<p class="lead">In ${per} hätte die Strategie bei ${esc(name)} mit deinen Einstellungen keinen einzigen Trade gemacht. Die Filter sind dafür zu streng. Probier eine niedrigere Einstiegsschwelle oder einen anderen Zeitrahmen.</p>`; return; }
+  const good = st.avgR > 0 && st.pf > 1.2, few = st.n < 30;
+  const lead = `In ${per} hätte die Strategie bei ${name} ${st.n} Trades gemacht, ${MR.de(st.win, 0)} % davon mit Gewinn, zusammen ${rFmt(st.sumR)}. `
+    + `Bei 1 % Risiko pro Trade wären das grob ${MR.sg(st.sumR, 1)} % aufs Konto, ohne Zinseszins. `
+    + (few ? 'Für eine verlässliche Aussage sind das aber noch zu wenige Trades.' : good ? 'In diesem Zeitraum hätte die Strategie also verdient.' : 'In diesem Zeitraum hätte die Strategie also nicht verdient. Das ist ein Hinweis, die Einstellungen anzupassen.');
+  const tile = (a, b, c, cl = '') => `<div><div class="small mute">${a}</div><div class="num ${cl}">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`;
+  const kpi = tile('Trades', String(st.n), `Ziel ${st.byWhy.ziel} · Stop ${st.byWhy.stop} · Zeit ${st.byWhy.zeit}`)
+    + tile('Trefferquote', MR.de(st.win, 0) + ' %', 'Anteil mit Gewinn')
+    + tile('Ø je Trade', rFmt(st.avgR), `Haltedauer Ø ${MR.de(st.avgHold, 0)} Kerzen`, st.avgR > 0 ? 'up' : 'down')
+    + tile('Summe', rFmt(st.sumR), 'über den ganzen Zeitraum', st.sumR > 0 ? 'up' : 'down')
+    + tile('Profit-Faktor', st.pf == null ? '–' : st.pf === Infinity ? '∞' : MR.de(st.pf, 2), 'Gewinne ÷ Verluste, über 1 = profitabel')
+    + tile('Größter Rückgang', rFmt(-st.maxDD), 'vom Höchststand der Kurve')
+    + tile('Längste Verlustserie', String(st.maxStreak), 'Verlust-Trades am Stück')
+    + (R.hold != null ? tile('Kaufen und halten', MR.sg(R.hold, 1) + ' %', 'zum Vergleich im selben Zeitraum', R.hold > 0 ? 'up' : 'down') : tile('Zeitrahmen', TFL[R.tf], 'Kerzen im Backtest'));
+  const grp = (label, g) => `<tr><td>${label}</td><td class="n">${g.n}</td><td class="n">${g.win == null ? '–' : MR.de(g.win, 0) + ' %'}</td><td class="n ${g.sumR > 0 ? 'up' : g.sumR < 0 ? 'down' : ''}">${g.n ? esc(rFmt(g.sumR)) : '–'}</td><td class="n">${g.n ? esc(rFmt(g.avgR)) : '–'}</td></tr>`;
+  const head = first => `<thead><tr><th>${first}</th><th class="n">Trades</th><th class="n">Treffer</th><th class="n">Summe</th><th class="n">Ø je Trade</th></tr></thead>`;
+  const W = { ziel: 'Ziel', stop: 'Stop', zeit: 'Zeit' };
+  $('btOut').innerHTML = `<p class="lead">${esc(lead)}</p>${R.capped ? '<p class="small mute">Für 15-Minuten-Kerzen ist der Zeitraum auf etwa 9 Monate begrenzt.</p>' : ''}
+<div class="kpi">${kpi}</div>
+<h3>Verlauf der Ergebnisse (Summe in R)</h3><div class="btchart" id="btChart"></div>
+<div class="scroll"><table class="tbl">${head('Richtung')}<tbody>${grp('Long', st.long)}${grp('Short', st.short)}</tbody></table></div>
+<div class="scroll"><table class="tbl">${head('Score beim Signal')}<tbody>${st.buckets.map(b => grp(b.from + '–' + b.to, b)).join('')}</tbody></table></div>
+${R.multi ? `<div class="scroll"><table class="tbl">${head('Wert')}<tbody>${R.per.map(p => p.err ? `<tr><td>${esc(MR.meta(p.sym).name)}</td><td colspan="4" class="mute">${esc(p.err)}</td></tr>` : grp(esc(MR.meta(p.sym).name), p.stats)).join('')}</tbody></table></div>` : ''}
+<h3>Letzte Trades</h3>
+<div class="scroll"><table class="tbl"><thead><tr><th>Einstieg</th>${R.multi ? '<th>Wert</th>' : ''}<th>Richtung</th><th class="n">Score</th><th class="n">Einstieg</th><th class="n">Ausstieg</th><th>Grund</th><th class="n">Ergebnis</th></tr></thead><tbody>${R.all.slice(-15).reverse().map(t => `<tr><td>${esc(dateTime(t.t))}</td>${R.multi ? `<td>${esc(MR.meta(t.sym).name)}</td>` : ''}<td class="${t.dir === 1 ? 'up' : 'down'}">${t.dir === 1 ? 'Long' : 'Short'}</td><td class="n">${t.score}</td><td class="n">${esc(money(t.entry))}</td><td class="n">${esc(money(t.exit))}</td><td>${W[t.why]}</td><td class="n ${t.r > 0 ? 'up' : 'down'}">${esc(rFmt(t.r))}</td></tr>`).join('')}</tbody></table></div>`;
+  if (window.LightweightCharts) {
+    const C = { mute: colorOf('--mute'), line: colorOf('--line'), bg: colorOf('--bg'), long: colorOf('--long'), short: colorOf('--short') };
+    btCH = LightweightCharts.createChart($('btChart'), { autoSize: true, layout: { background: { type: 'solid', color: C.bg }, textColor: C.mute, fontFamily: 'Inter, system-ui, sans-serif' }, grid: { vertLines: { color: C.line }, horzLines: { color: C.line } }, rightPriceScale: { borderColor: C.line }, timeScale: { borderColor: C.line }, localization: { locale: 'de-AT', priceFormatter: p => MR.de(p, 1) + ' R' } });
+    const ser = btCH.addBaselineSeries({ baseValue: { type: 'price', price: 0 }, topLineColor: C.long, bottomLineColor: C.short, topFillColor1: 'transparent', topFillColor2: 'transparent', bottomFillColor1: 'transparent', bottomFillColor2: 'transparent', lineWidth: 2, priceLineVisible: false });
+    let last = 0; const pts = [];
+    st.curve.forEach(p => { let t = Math.floor(p.t / 1000); if (t <= last) t = last + 1; last = t; pts.push({ time: t, value: p.v }); });
+    ser.setData(pts); btCH.timeScale().fitContent();
+  }
+}
 
 // ---------- Hinweise ----------
 function toast(title, body) {
@@ -1094,10 +885,11 @@ async function refreshAll(full) {
     if (full || due('glob', 5)) jobs.push(loadGlobal());
     if (full || due('fut', 5)) jobs.push(loadFutures());
     await Promise.allSettled(jobs);
-    computeAll(); renderAll(); checkAlerts();
+    computeAll(); renderAll(); checkAlerts(); logSignals(); renderLog();
     stamp();
   } finally { busy = false; }
   if (S.again) { S.again = false; return refreshAll(false); }
+  checkLog().then(ch => { if (ch) renderLog(); }).catch(() => {});
   if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); }
   else renderStatus();
 }
@@ -1159,7 +951,7 @@ $('notif').addEventListener('click', async () => {
   } catch (e) { $('notifmsg').textContent = 'Hinweise gehen hier nicht. Warnungen erscheinen trotzdem unten im Fenster.'; }
 });
 
-computeAll(); renderAll();
+computeAll(); renderAll(); renderLog();
 refreshAll(true);
 setInterval(() => refreshAll(false), 60e3);
 if (/^https?:/.test(location.protocol)) {

@@ -1,0 +1,183 @@
+// Testet die reine Logik aus index.html mit erfundenen Kursreihen.
+const fs = require('fs');
+const dir = process.argv[2];
+const html = fs.readFileSync(dir + '/index.html', 'utf8');
+const logic = fs.readFileSync(dir + '/logic.js', 'utf8');
+const MR = new Function(logic + '; return MR;')();
+const app = html.match(/<script>\s*\{([\s\S]*?)\}\s*<\/script>/)[1];
+new Function('return function(){' + app + '}'); // Syntaxprüfung der App
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+
+function series(n, drift, noise, seed = 1, start = 100) {
+  let x = seed; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647 - 0.5;
+  const out = []; let p = start;
+  for (let i = 0; i < n; i++) {
+    const o = p; p = p * (1 + drift + noise * rnd());
+    const h = Math.max(o, p) * (1 + Math.abs(rnd()) * noise), l = Math.min(o, p) * (1 - Math.abs(rnd()) * noise);
+    out.push({ t: Date.UTC(2026, 11, 1) + i * 3600e3, o, h, l, c: p, v: 1000 * (1 + rnd() * 0.3) });
+  }
+  return out;
+}
+
+// Indikatoren gegen bekannte Werte
+const e = MR.ema([1, 2, 3, 4, 5, 6], 3);
+ok(e[2] === 2 && Math.abs(e[3] - 3) < 1e-9 && Math.abs(e[5] - 5) < 1e-9, 'EMA auf linearer Reihe');
+ok(MR.sma([1, 2, 3, 4], 2)[3] === 3.5, 'SMA');
+const rUp = MR.rsi(Array.from({ length: 30 }, (_, i) => i));
+ok(rUp[29] === 100, 'RSI = 100 bei nur steigenden Kursen');
+
+const now = Date.UTC(2026, 11, 21, 16, 30);
+const evs = MR.events();
+const quiet = MR.macro(evs, now);
+ok(quiet.score === 100 && !quiet.block, 'Kein US-Termin am 21.12. → Makro 100');
+ok(quiet.next && quiet.next.type === 'nfp' && new Date(quiet.next.t).toISOString() === '2027-01-08T13:30:00.000Z', 'Nächster Termin NFP 8.1. 13:30 UTC (14:30 Wien)');
+const cpiMay = evs.find(x => x.id === 'cpi2027-05-12');
+ok(new Date(cpiMay.t).toISOString() === '2027-05-12T12:30:00.000Z', 'CPI im Mai mit US-Sommerzeit 12:30 UTC');
+const fomcNov = evs.find(x => x.id === 'fomc2027-11-17');
+ok(new Date(fomcNov.t).toISOString() === '2027-11-17T19:00:00.000Z', 'Fed November nach Zeitumstellung 19:00 UTC');
+const nearCpi = MR.macro(evs, Date.UTC(2027, 0, 13, 12, 30));
+ok(nearCpi.block && nearCpi.score === 10, '1 Std. vor CPI → Sperre');
+const dayBefore = MR.macro(evs, Date.UTC(2027, 0, 12, 18, 0));
+ok(!dayBefore.block && dayBefore.score === 40, '19 Std. vor CPI → 40');
+
+const news0 = { sent: 0, pos: 0, neg: 0, n: 0, rel: 0 };
+const btc = MR.meta('BTC');
+const up = MR.analyze(series(500, 0.002, 0.01, 7));
+const dn = MR.analyze(series(500, -0.002, 0.01, 7));
+const flat = MR.analyze(series(500, 0, 0.01, 3));
+console.log('  Bias auf/ab/seitwärts:', up.bias, dn.bias, flat.bias, '| Technik:', up.tech, dn.tech, flat.tech);
+ok(up.dir === 1 && up.bias >= 50, 'Aufwärtstrend erkannt');
+ok(dn.dir === -1 && dn.bias <= -50, 'Abwärtstrend erkannt');
+
+const ctx = (an, extra = {}) => MR.decide(an, { meta: btc, news: news0, macro: quiet, fg: 50, pos: 'none', thr: 70, now, ...extra });
+const dUp = ctx(up), dDn = ctx(dn), dFlat = ctx(flat);
+console.log('  Score auf/ab/seitwärts:', dUp.total, dDn.total, dFlat.total, '|', dUp.action.code, dDn.action.code, dFlat.action.code);
+ok(['long', 'wait'].includes(dUp.action.code), 'Aufwärts → Long prüfen oder Abwarten');
+ok(['short', 'wait'].includes(dDn.action.code), 'Abwärts → Short prüfen oder Abwarten');
+ok(['wait', 'pause'].includes(dFlat.action.code), 'Seitwärts → kein Einstieg');
+ok(ctx(up, { macro: nearCpi }).action.code === 'pause', 'Vor CPI → Heute nicht traden');
+ok(ctx(up, { pos: 'long' }).action.code === 'hold', 'Long-Position im Aufwärtstrend → Halten');
+ok(ctx(dn, { pos: 'long' }).action.code === 'exit', 'Long-Position im Abwärtstrend → Ausstieg prüfen');
+ok(ctx(dn, { pos: 'short' }).action.code === 'hold', 'Short-Position im Abwärtstrend → Halten');
+ok(Math.abs(dUp.parts.reduce((a, p) => a + p.pts, 0) - dUp.total) < 0.51, 'Teilpunkte ergeben Gesamt-Score');
+ok(MR.decide({ error: 'x' }, {}).action.code === 'nodata', 'Fehlende Daten → Keine Daten');
+ok(MR.analyze(series(30, 0, 0.01)).error, 'Zu kurze Reihe → Fehlermeldung');
+
+// Stimmung
+ok(MR.sentiment('Bitcoin slips below $46k after $900M in weekly ETF outflows') === -1, 'Negativ-Meldung erkannt');
+ok(MR.sentiment('Strategy triples Bitcoin buying as ETF inflows surge') === 1, 'Positiv-Meldung erkannt');
+ok(MR.sentiment('Bitcoin-Kurs steigt auf neues Allzeithoch') === 1, 'Deutsche Positiv-Meldung erkannt');
+ok(MR.sentiment('Coinbase partners again against the odds') === 0, 'Kein Fehltreffer bei "again/against"');
+const items = [{ title: 'Bitcoin rally', desc: '', t: now - 3600e3, s: 1 }, { title: 'Solana hack', desc: '', t: now - 3600e3, s: -1 }];
+const nb = MR.newsFor(items, btc, now);
+ok(nb.n === 1 && nb.rel === 1 && nb.sent > 0, 'Bitcoin-Meldung zählt, Solana-Meldung betrifft Bitcoin nicht');
+ok(MR.newsFor(items, MR.meta('PAXG'), now).n === 0, 'Gold ignoriert reine Krypto-Meldungen');
+
+// ADX
+const kUp = series(300, 0.003, 0.004, 5), kFlat = series(300, 0, 0.01, 9);
+const adxUp = MR.adx(kUp.map(x => x.h), kUp.map(x => x.l), kUp.map(x => x.c)), adxFlat = MR.adx(kFlat.map(x => x.h), kFlat.map(x => x.l), kFlat.map(x => x.c));
+console.log('  ADX Trend/seitwärts:', adxUp.adx.at(-1).toFixed(1), adxFlat.adx.at(-1).toFixed(1));
+ok(adxUp.adx.at(-1) > 25 && adxUp.pdi.at(-1) > adxUp.mdi.at(-1), 'ADX erkennt starken Aufwärtstrend');
+ok(adxFlat.adx.at(-1) < adxUp.adx.at(-1), 'ADX seitwärts niedriger als im Trend');
+
+// Mehrere Zeitrahmen
+const upAgree = MR.analyze(series(500, 0.002, 0.01, 7), { htf: [{ label: '4 Std.', dir: 1, bias: 60 }, { label: 'Tag', dir: 1, bias: 50 }], label: '1 Std.' });
+const upAgainst = MR.analyze(series(500, 0.002, 0.01, 7), { htf: [{ label: '4 Std.', dir: -1, bias: -60 }, { label: 'Tag', dir: -1, bias: -50 }], label: '1 Std.' });
+console.log('  Technik bestätigt/dagegen:', upAgree.tech, upAgainst.tech, '|', upAgainst.adj.join(', '));
+ok(upAgree.tech - upAgainst.tech === 40, 'Höhere Zeitrahmen: +5 je Bestätigung, −15 je Gegenrichtung');
+ok(upAgree.mtfAll.length === 3 && upAgree.mtfAll[0].label === '1 Std.', 'Trendübersicht hat alle Zeitrahmen');
+
+// Trade-Planer
+const fake = { ind: { price: 100, atr: 2, res: [100.2, 104, 110], sup: [99.9, 96, 90] } };
+const pL = MR.plan(fake, 1);
+ok(pL.stop === 97 && pL.target === 104 && Math.abs(pL.crv - 4 / 3) < 1e-9, 'Long: Stop 1,5×ATR, Ziel nächster Widerstand (zu nahe Marke übersprungen)');
+const pS = MR.plan(fake, -1);
+ok(pS.stop === 103 && pS.target === 96, 'Short: Stop darüber, Ziel nächste Unterstützung');
+const pNo = MR.plan({ ind: { price: 100, atr: 2, res: [], sup: [] } }, 1);
+ok(pNo.target === 106 && pNo.auto === 'r2' && pNo.crv === 2, 'Kein Widerstand → Ziel 2× Risiko');
+ok(!MR.plan(fake, 1, { stop: 101 }).valid, 'Stop über Einstieg bei Long → ungültig');
+const z1 = MR.size(pL, { account: 1000, riskPct: 1, lev: 1 });
+ok(Math.abs(z1.qty - 10 / 3) < 1e-9 && Math.abs(z1.riskAmt - 10) < 1e-9 && z1.liq === null && !z1.tooBig, 'Positionsgröße: 10 € Risiko / 3 Abstand');
+const z2 = MR.size(MR.plan(fake, 1, { stop: 99.5 }), { account: 1000, riskPct: 2, lev: 1 });
+ok(z2.tooBig, 'Zu enger Stop ohne Hebel → größer als Konto');
+const z3 = MR.size(MR.plan(fake, 1, { stop: 80 }), { account: 1000, riskPct: 1, lev: 10 });
+ok(Math.abs(z3.liq - 90.5) < 1e-9 && z3.stopBeyondLiq, 'Hebel 10×: Liquidation ~90,5, Stop 80 dahinter erkannt');
+
+// CRV im Signal
+const longCtx = { meta: btc, news: news0, macro: quiet, fg: 50, pos: 'none', thr: 50, now };
+const anTight = Object.assign({}, up, { ind: Object.assign({}, up.ind, { res: [up.ind.price + up.ind.atr * 0.5] }) });
+ok(MR.decide(anTight, { ...longCtx, minCrv: 1.5 }).action.code === 'wait', 'Widerstand zu nah → Abwarten statt Long');
+ok(MR.decide(up, { ...longCtx, minCrv: 1.5 }).action.code === 'long', 'Genug Platz → Long prüfen');
+
+// Stichwort-Fehltreffer
+ok(MR.sentiment('Bank of America opens bitcoin desk for clients') === 0, '"ban" trifft nicht "Bank"');
+ok(MR.sentiment('India bans crypto exchanges') === -1, '"bans" wird erkannt');
+ok(MR.sentiment('Fed bulletin on payments') === 0, '"bull" trifft nicht "bulletin"');
+ok(MR.sentiment('Haltung der EZB bleibt unverändert') === 0, '"halt" trifft nicht "Haltung"');
+const eth = MR.meta('ETH');
+ok(MR.newsFor([{ title: 'AI ethics debate continues', desc: '', t: now, s: 0 }], eth, now).rel === 0, '"eth" trifft nicht "ethics"');
+ok(MR.newsFor([{ title: 'ETH ETF inflows rise', desc: '', t: now, s: 1 }], eth, now).rel === 1, '"ETH" als Wort erkannt');
+ok(MR.newsFor([{ title: 'Goldman Sachs report', desc: '', t: now, s: 0 }], MR.meta('PAXG'), now).n === 0, '"gold" trifft nicht "Goldman"');
+
+// Nachrichten wie in der ChatGPT-Version
+ok(MR.sentiment('Will Bitcoin rally to $60k?') === 0, 'Frage zählt neutral');
+ok(MR.sentiment('Bitcoin steigt nicht über 50.000') === 0, 'Verneinung zählt neutral');
+ok(MR.severe('Exchange XY hacked, withdrawals suspended'), 'Hack erkannt');
+ok(!MR.severe('Could exchange XY be hacked?'), 'Hack als Frage keine Warnung');
+const nItems = [
+  { title: 'Bitcoin rally continues', desc: '', t: now - 3600e3, s: 1, link: 'a', src: 'X' },
+  { title: 'Bitcoin rally continues', desc: '', t: now - 3500e3, s: 1, link: 'b', src: 'Y' },
+  { title: 'Lufthansa-Streik legt Flughäfen lahm', desc: '', t: now - 3600e3, s: -1, link: 'c', src: 'Z' },
+  { title: 'Solana network outage, prices drop', desc: '', t: now - 3600e3, s: -1, link: 'd', src: 'Z' },
+  { title: 'Fed signals rate cut in January', desc: '', t: now - 3600e3, s: 1, link: 'e', src: 'Z' }
+];
+const nb2 = MR.newsFor(nItems, btc, now);
+ok(nb2.n === 2 && nb2.rel === 1 && nb2.pos === 1, 'Doppelte, fremde Coins und Themenfremdes werden aussortiert; Fed-Meldung zählt neutral');
+const hackItems = [{ title: 'Major crypto exchange hacked, withdrawals suspended', desc: '', t: now - 3600e3, s: -1, link: 'h', src: 'X' }];
+const hackNews = MR.newsFor(hackItems, btc, now);
+ok(hackNews.warn && MR.decide(up, { ...{ meta: btc, macro: quiet, fg: 50, pos: 'none', thr: 50, minCrv: 1, now }, news: hackNews }).action.code === 'pause', 'Risikomeldung → Heute nicht traden');
+
+// evalAt entspricht analyze
+const kk = series(400, 0.001, 0.01, 11);
+const viaSeries = MR.evalAt(MR.series(kk), 299), direct = MR.analyze(kk.slice(0, 300));
+ok(viaSeries.bias === direct.bias && viaSeries.tech === direct.tech && Math.abs(viaSeries.ind.rsi - direct.ind.rsi) < 1e-9, 'Bewertung an Kerze i ist identisch mit Analyse der Kerzen bis i');
+
+// Backtest
+const fgMap = {};
+const kb = series(3000, 0.0004, 0.012, 21).map((x, i) => ({ ...x, t: Date.UTC(2025, 0, 1) + i * 3600e3 }));
+const bo = { meta: btc, baseMs: 3600e3, htf: [{ m: 4, label: '4 Std.' }, { m: 24, label: 'Tag' }], fg: fgMap, thr: 60, minCrv: 1.5, maxHold: 72 };
+const t0 = Date.now(); const bt = MR.backtest(kb, bo); const ms = Date.now() - t0;
+console.log('  Backtest:', bt.stats.n, 'Trades,', bt.stats.win && bt.stats.win.toFixed(0) + ' % Treffer,', bt.stats.sumR.toFixed(1), 'R,', ms, 'ms für', kb.length, 'Kerzen');
+ok(bt.stats.n > 0 && bt.trades.every(t => isFinite(t.r) && t.hold >= 1), 'Backtest liefert Trades mit Ergebnis');
+ok(bt.trades.every((t, i) => i === 0 || t.t >= bt.trades[i - 1].tOut), 'Nie zwei Trades gleichzeitig');
+ok(bt.trades.every(t => t.why !== 'stop' || t.r < 0.05), 'Stop-Ausstiege sind Verluste');
+const cut = 2000, early = MR.backtest(kb.slice(0, cut), bo).trades.filter(t => t.tOut < kb[cut - 80].t);
+const full = bt.trades.filter(t => t.tOut < kb[cut - 80].t);
+ok(early.length === full.length && early.every((t, i) => t.t === full[i].t && Math.abs(t.r - full[i].r) < 1e-9), 'Kein Blick in die Zukunft: spätere Kerzen ändern frühere Trades nicht');
+const rs = MR.resample(kb.slice(0, 48), 24, 3600e3);
+ok(rs.bars.length === 2 && rs.end[0] === 23 && rs.bars[0].h === Math.max(...kb.slice(0, 24).map(x => x.h)), 'Zusammenfassen zu Tageskerzen');
+ok(ms < 8000, 'Backtest schnell genug');
+
+// Signal-Protokoll
+const T0 = Date.UTC(2026, 11, 1), bar = (i, o, h, l, c) => ({ t: T0 + i * 3600e3, o, h, l, c, v: 1 });
+const sigE = { t: T0, dir: 1, entry: 100, stop: 97, target: 106, status: 'offen', m24: null };
+const hitT = MR.signalCheck(sigE, [bar(0, 100, 101, 99, 100), bar(1, 100, 104, 99, 103), bar(2, 103, 107, 102, 106)], T0 + 5 * 3600e3, 72 * 3600e3);
+ok(hitT.status === 'ziel' && hitT.r === 2, 'Protokoll: Ziel erreicht = +2 R');
+const hitS = MR.signalCheck(sigE, [bar(0, 100, 101, 96, 98)], T0 + 2 * 3600e3, 72 * 3600e3);
+ok(hitS.status === 'stop' && hitS.r === -1, 'Protokoll: Stop erreicht = −1 R');
+const both = MR.signalCheck(sigE, [bar(0, 100, 107, 96, 100)], T0 + 2 * 3600e3, 72 * 3600e3);
+ok(both.status === 'stop', 'Protokoll: Stop und Ziel in einer Kerze → vorsichtig als Stop');
+const ks24 = Array.from({ length: 30 }, (_, i) => bar(i, 100, 101, 99.5, 100 + i * 0.1));
+const late = MR.signalCheck(sigE, ks24, T0 + 80 * 3600e3, 72 * 3600e3);
+ok(late.status === 'zeit' && Math.abs(late.m24 - 2.4) < 1e-9, 'Protokoll: Zeitablauf und Ergebnis nach 24 Std.');
+
+// Gesamtmarkt
+const list = [{ sym: 'BTC', meta: btc, an: up, dec: dUp }, { sym: 'ETH', meta: MR.meta('ETH'), an: dn, dec: dDn }];
+const mk = MR.market(list, { macro: quiet, fg: { value: 14, cls: 'Extreme Fear' }, thr: 70, now, newsAll: nb });
+console.log('  Markt:', mk.score, mk.verdict);
+mk.bullets.forEach(b => console.log('   -', b.tone, b.text));
+ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC doppelt gewichtet');
+
+console.log(fails ? `\n${fails} Tests fehlgeschlagen` : '\nAlle Tests bestanden');
+process.exit(fails ? 1 : 0);
