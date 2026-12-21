@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-22.2">
+<meta name="mr-version" content="2026-12-22.3">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,8 +85,41 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </section>
 
+<section id="sig">
+<style>
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.sig{border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:grid;gap:8px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit}
+.sig:hover{border-color:var(--mute)}.sig.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.sig .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
+.sig .pr{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:20px;text-align:right}
+.gauge{display:block;margin:0 auto;width:100%;max-width:220px;height:auto}
+.vlabel{text-align:center;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:22px;margin-top:-6px}
+.cnt{display:flex;justify-content:center;gap:10px;font-size:12px;flex-wrap:wrap}.cnt span{white-space:nowrap}
+.gb{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12px;align-items:center}
+.gbar{position:relative;height:8px;border-radius:4px;background:var(--card);overflow:hidden}
+.gbar i{position:absolute;top:0;bottom:0;border-radius:4px}.gbar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mute)}
+.rule{font-size:12px;border-top:1px solid var(--line);padding-top:8px}
+.det{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:18px}
+.dcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ind{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}
+.ind li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 10px;align-items:start}
+.ind .val{font-variant-numeric:tabular-nums;text-align:right;font-size:13px}.ind .inf{grid-column:2/-1;font-size:12px;color:var(--mute)}
+.dg{display:flex;gap:10px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px}
+@media(max-width:860px){.dcols{grid-template-columns:1fr}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Signale</h2><p>Nach dem Vorbild der technischen Bewertung von TradingView: Rund 20 Indikatoren stimmen ab, jeder mit Kaufen (+1), Neutral (0) oder Verkaufen (−1). Daraus entsteht eine Note von −1 bis +1. Trend zählt zur Hälfte, Schwung und Bewertung &amp; Stimmung je zu einem Viertel. Über +0,1 heißt Kaufen, über +0,5 Stark kaufen. Tippe auf einen Wert für alle Indikatoren.</p></div>
+<div class="sgrid" id="sigGrid"></div>
+<div class="det" id="sigDet" hidden></div>
+<p class="small mute" id="sigMsg"></p>
+</div>
+</section>
+
 <section id="pf">
 <style>
+.pfwrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}.pfwrap:has(#pfDonut:empty){grid-template-columns:1fr}
+#pfDonut{display:flex;gap:14px;align-items:center}#pfDonut ul{list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:4px}#pfDonut li{display:flex;gap:8px;align-items:center;white-space:nowrap}#pfDonut li i{width:10px;height:10px;border-radius:2px;display:inline-block}
+@media(max-width:860px){.pfwrap{grid-template-columns:1fr}}
 .pfsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pfsum>div{background:var(--card);border-radius:12px;padding:14px}.pfsum .num{font-size:clamp(22px,3vw,28px);margin-top:4px}
 .todo{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
@@ -99,7 +132,7 @@ body[data-view=easy] .pro{display:none!important}
 </style>
 <div class="wrap">
 <div class="head"><h2>Mein Portfolio</h2><p>Trag ein, was du besitzt. Die Ampel zeigt pro Wert, was deine Regel jetzt vorsieht. Den Kaufpreis musst du nicht eintragen; mit ihm siehst du deinen Gewinn oder Verlust.</p></div>
-<div class="pfsum" id="pfSum"></div>
+<div class="pfwrap"><div id="pfDonut"></div><div class="pfsum" id="pfSum"></div></div>
 <ul class="todo" id="pfTodo"></ul>
 <div class="scroll"><table class="tbl ltc pft" id="pfTbl"></table></div>
 <form class="spf" id="pfAdd" autocomplete="off">
@@ -137,10 +170,10 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 }
 </style>
 <div class="wrap">
-<div class="head"><h2>Mein Plan</h2><p>Wie viel du jeden Monat anlegst und wie es aufgeteilt wird. Daraus rechnet die Ampel oben, was heute zu tun ist. <b>Sparplan</b>: jeden Monat kaufen, egal wie der Trend ist. <b>Trendregel</b>: nur kaufen und halten, solange der Monat über dem 10-Monats-Durchschnitt schließt, sonst Bargeld. <b>Mischung</b>: halb Sparplan, halb Trendregel.</p></div>
+<div class="head"><h2>Mein Plan</h2><p>Wie viel du jeden Monat anlegst und wie es aufgeteilt wird. Daraus rechnet die Ampel oben, was heute zu tun ist. <b>Ampel</b>: investiert, solange die Indikatoren auf Kaufen stehen, bei Verkaufen Bargeld (Neutral ändert nichts). <b>Trendregel</b>: investiert, solange der Monat über dem 10-Monats-Durchschnitt schließt. <b>Mischung</b>: halb Sparplan, halb Trendregel. <b>Sparplan</b>: jeden Monat kaufen, egal wie es steht.</p></div>
 <form class="spf" id="spf" onsubmit="return false">
 <label><span>Monatsbetrag (<span class="cu">USD</span>)</span><input id="spAmt" type="number" min="0" step="10" inputmode="decimal"></label>
-<label><span>Methode</span><select id="spMethod"><option value="dca">Sparplan</option><option value="mix">Mischung</option><option value="trend">Trendregel</option></select></label>
+<label><span>Methode</span><select id="spMethod"><option value="amp">Ampel (Indikatoren)</option><option value="trend">Trendregel (Monat)</option><option value="mix">Mischung</option><option value="dca">Sparplan</option></select></label>
 </form>
 <div class="wgrid" id="spW"></div>
 <p class="small mute" id="spWsum"></p>
@@ -153,6 +186,9 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 <h3>Langfrist-Test</h3>
 <p class="small mute" style="max-width:72ch">Was hätten Sparplan, Mischung und Trendregel früher gebracht? Gerechnet mit 100 pro Monat, Kauf und Verkauf zum Monatsschluss, 0,1 % Gebühren. „x-fach“ heißt: so viel ist aus dem eingezahlten Geld geworden. „Rückgang“ ist der tiefste Absturz des Depots unterwegs. Kryptos ab 2017 (Binance), Gold und Silber ab 1960 (Weltbank-Monatswerte, danach Binance).</p>
 <div id="ltOut"></div>
+<h3>Tages-Test: Ampel gegen Trendregel und Sparplan</h3>
+<p class="small mute" style="max-width:72ch">Mit den Tageskursen der letzten rund 5 Jahre. Die Ampel-Regel handelt erst am Tag nach dem Signal (realistisch), 100 pro Monat, 0,1 % Gebühren. „Verkäufe/Jahr“ zählt, wie oft verkauft wurde; jeder Verkauf mit Gewinn kann Steuern kosten, das ist nicht eingerechnet.</p>
+<div id="ampTest"><button type="button" id="ampGo">Tages-Test rechnen</button></div>
 <div class="btc" style="margin-top:14px"><label>Verlauf für<select id="ltSym"></select></label><label>Zeitraum<select id="ltPer"></select></label></div>
 <div class="ltleg" id="ltLeg"></div>
 <div class="btchart" id="ltChart" style="height:300px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px"></div>
@@ -449,7 +485,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="events"> 30–45 Min. vor wichtigen US-Terminen</label>
 <label class="chk"><input type="checkbox" data-n="news"> Risikomeldungen (Hacks, Pleiten, …)</label>
 <label class="chk"><input type="checkbox" data-n="results"> Ergebnis, wenn ein Signal Ziel oder Stop erreicht</label>
-<label class="chk"><input type="checkbox" data-n="lt"> Langfrist-Check am Monatsanfang: Ampel für Plan und Portfolio</label>
+<label class="chk"><input type="checkbox" data-n="lt"> Ampel-Wechsel (täglich zur Uhrzeit des Morgenberichts) und Monatscheck für Plan und Portfolio</label>
 <label class="chk"><input type="checkbox" data-n="report"> Morgenbericht um <select id="ntfHour" aria-label="Uhrzeit Morgenbericht" style="min-height:34px;padding:0 6px"></select> Uhr</label>
 </div>
 <style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
@@ -469,7 +505,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-22.2"></script>
+<script src="logic.js?v=2026-12-22.3"></script>
 
 <script>
 {
@@ -1178,6 +1214,107 @@ $('labOut').addEventListener('click', e => {
   if (w) { S.wl = w.dataset.syms.split(','); if (!S.wl.includes(S.sel)) S.sel = S.wl[0]; store.set('wl', S.wl); touched(); computeAll(); renderAll(); refreshAll(false); $('labMsg').textContent = 'Watchlist beschränkt auf: ' + S.wl.map(x => MR.meta(x).name).join(', ') + '.'; }
 });
 
+// ---------- Signale (Indikator-Ampel) ----------
+S.amp = {}; S.ampErr = {}; S.ampT = 0; S.sigSel = store.get('sigSel', 'BTC');
+async function loadDaily(sym) {
+  const a = MR.ltAsset(sym), base = a.fut ? `${FAPI}/fapi/v1/klines?symbol=${a.pair}&interval=1d&limit=1000` : `${BIN}/klines?symbol=${a.pair}&interval=1d&limit=1000`;
+  let raw = await getJSON(base, 15000);
+  if (raw.length >= 1000) { try { raw = (await getJSON(`${base}&endTime=${raw[0][0] - 1}`, 15000)).concat(raw); } catch (e) {} }
+  return raw.map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+}
+function ampCompute(sym, k) {
+  const a = MR.ltAsset(sym), lt = S.lt.data[sym], n = k.length;
+  const P = MR.ratePrep(k, { months: lt ? lt.series : [], fg: a.kind === 'Krypto' ? S.fgHist : null, crypto: a.kind === 'Krypto', pi: sym === 'BTC', sym });
+  const live = MR.rateAt(P, n - 1, { fg: a.kind === 'Krypto' && S.fg ? S.fg.value : null, funding: a.kind === 'Krypto' ? S.fund[sym] : undefined });
+  return { P, live, state: MR.rateState(P, n - 2), price: k[n - 1].c, chg24: k[n - 2] ? k[n - 1].c / k[n - 2].c - 1 : null, t: Date.now() };
+}
+async function loadAmp(force) {
+  if (!force && Date.now() - S.ampT < 5 * 60e3) return;
+  S.ampT = Date.now();
+  try { await loadFgHistory(); } catch (e) {}
+  await Promise.allSettled(ltSyms().map(async sym => {
+    try { const k = await loadDaily(sym); if (k.length < 260) throw new Error('zu wenig Tageskurse'); S.amp[sym] = ampCompute(sym, k); delete S.ampErr[sym]; }
+    catch (e) { S.ampErr[sym] = e.message; }
+  }));
+  S.ampTest = null; renderSpot();
+}
+function gaugeSvg(v) {
+  const cx = 110, cy = 100, r = 84, ang = x => Math.PI * (1 - (x + 1) / 2), pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
+  const seg = (a, b, col) => { const [x0, y0] = pt(a, r), [x1, y1] = pt(b, r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="16" fill="none"/>`; };
+  const g = Math.max(-1, Math.min(1, v)), [nx, ny] = pt(g, r - 22);
+  return `<svg class="gauge" viewBox="0 0 220 112" role="img" aria-label="Note ${MR.de(v, 2)}">${seg(-1, -0.51, '#dc2626')}${seg(-0.49, -0.11, '#f87171')}${seg(-0.09, 0.09, '#a3a3a3')}${seg(0.11, 0.49, '#4ade80')}${seg(0.51, 1, '#16a34a')}
+<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="currentColor"/>
+<text x="14" y="111" font-size="11" fill="currentColor" opacity=".6">Verkaufen</text><text x="206" y="111" font-size="11" fill="currentColor" opacity=".6" text-anchor="end">Kaufen</text></svg>`;
+}
+function sparkSvg(k, n = 90) {
+  const c = k.slice(-n).map(x => x.c); if (c.length < 2) return '';
+  const lo = Math.min(...c), hi = Math.max(...c), w = 240, h = 40, pts = c.map((v, i) => `${(i / (c.length - 1) * w).toFixed(1)},${(h - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (h - 4) - 2).toFixed(1)}`).join(' ');
+  const col = c[c.length - 1] >= c[0] ? 'var(--long)' : 'var(--short)';
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:40px" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const vcol = c => c === 'green' ? 'c-green' : c === 'red' ? 'c-red' : 'c-yellow';
+function gbar(v) { const x = Math.max(-1, Math.min(1, v)), col = x > 0.1 ? '#22c55e' : x < -0.1 ? '#ef4444' : '#a3a3a3'; return `<div class="gbar"><i style="left:${x >= 0 ? 50 : 50 + x * 50}%;width:${Math.abs(x) * 50}%;background:${col}"></i></div>`; }
+function renderSignals() {
+  const syms = MR.LT.map(a => a.sym);
+  $('sigGrid').innerHTML = syms.map(sym => {
+    const a = MR.ltAsset(sym), A = S.amp[sym];
+    if (!A) return `<button type="button" class="sig" data-sig="${sym}"><div class="top"><b>${esc(a.name)}</b><span class="small mute">${S.ampErr[sym] ? esc(S.ampErr[sym]) : 'lädt …'}</span></div></button>`;
+    const L = A.live, v = L.verdict, chg = A.chg24, stTxt = A.state.state === 1 ? `<span class="up">Ampel-Regel: investiert</span>` : `<span class="down">Ampel-Regel: Bargeld</span>`;
+    return `<button type="button" class="sig${sym === S.sigSel ? ' sel' : ''}" data-sig="${sym}" aria-label="${esc(a.name)}: ${esc(v.label)}">
+<div class="top"><span><b>${esc(a.name)}</b> <span class="small mute">${esc(a.kind)}</span></span><span class="pr">${esc(money(A.price))}</span><span></span><span class="small ${chg == null ? '' : chg >= 0 ? 'up' : 'down'}" style="text-align:right">${chg == null ? '' : esc(MR.sg(chg * 100, 1)) + ' % 24 Std.'}</span></div>
+${gaugeSvg(L.total)}<div class="vlabel ${vcol(v.c)}">${esc(v.label)}</div>
+<div class="cnt"><span class="up">▲ ${L.buy} Kaufen</span><span class="mute">● ${L.neutral} Neutral</span><span class="down">▼ ${L.sell} Verkaufen</span></div>
+<div class="gb">${L.groups.map(g => `<span>${esc(g.name)}</span>${gbar(g.score)}`).join('')}</div>
+${sparkSvg(A.P.k)}
+<div class="rule">${stTxt}${A.state.since ? ` <span class="mute">seit ${esc(new Date(A.state.since).toLocaleDateString('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }))}</span>` : ''} · <span class="mute">Note ${esc(MR.de(L.total, 2))}</span></div></button>`;
+  }).join('');
+  renderSigDetail();
+  const n = Object.keys(S.amp).length;
+  $('sigMsg').textContent = n ? `Stand: letzte Tageskerze von Binance (läuft bis 01:00 Uhr), Fear & Greed von alternative.me. Die Ampel-Regel zählt nur abgeschlossene Tage.${Object.keys(S.ampErr).length ? ' Nicht geladen: ' + Object.keys(S.ampErr).map(s => MR.ltAsset(s).name).join(', ') + '.' : ''}` : 'Tageskurse werden geladen …';
+}
+function renderSigDetail() {
+  const sym = S.sigSel, A = S.amp[sym], box = $('sigDet');
+  if (!A) { box.hidden = true; return; }
+  const a = MR.ltAsset(sym), L = A.live, dot = v => v == null ? 'grey' : v > 0 ? 'green' : v < 0 ? 'red' : 'yellow';
+  box.hidden = false;
+  box.innerHTML = `<div class="dg"><h3 style="margin:0">${esc(a.name)}: alle Indikatoren</h3><span class="${vcol(L.verdict.c)}" style="font-weight:700">${esc(L.verdict.label)} · Note ${esc(MR.de(L.total, 2))}</span></div>
+<div class="dcols">${L.groups.map(g => `<div><div class="dg" style="margin-top:12px"><b>${esc(g.name)}</b><span class="small ${vcol(g.verdict.c)}">${esc(g.verdict.label)} (${esc(MR.sg(g.score, 2))}) · zählt ${Math.round(g.w * 100)} %</span></div>
+<ul class="ind">${g.items.map(x => `<li><span class="dot ${dot(x.vote)}" style="width:12px;height:12px"></span><span>${esc(x.name)}</span><span class="val">${esc(x.value)}</span><span class="inf">${esc(x.info)}</span></li>`).join('')}</ul></div>`).join('')}</div>
+<p class="small mute" style="margin-top:14px">Grün = stimmt für Kaufen, Rot = für Verkaufen, Gelb = neutral, Grau = zu wenig Daten. Die Regeln für RSI, Stochastik, CCI, Williams %R, Momentum und Awesome Oscillator folgen der technischen Bewertung von TradingView.</p>`;
+}
+$('sigGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-sig]'); if (!b) return;
+  S.sigSel = b.dataset.sig; store.set('sigSel', S.sigSel); renderSignals();
+  $('sigDet').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+});
+function donutSvg(parts) {
+  const tot = parts.reduce((a, p) => a + p.v, 0); if (!(tot > 0)) return '';
+  const r = 52, cx = 60, cy = 60, C = 2 * Math.PI * r; let off = 0;
+  const segs = parts.map(p => { const len = p.v / tot * C, el = `<circle r="${r}" cx="${cx}" cy="${cy}" fill="none" stroke="${p.col}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`; off += len; return el; }).join('');
+  return `<svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Aufteilung">${segs}</svg><ul>${parts.map(p => `<li><i style="background:${p.col}"></i>${esc(p.name)} <span class="mute">${Math.round(p.v / tot * 100)} %</span></li>`).join('')}</ul>`;
+}
+const PAL = ['#f59e0b', '#6366f1', '#14b8a6', '#0ea5e9', '#eab308', '#d4a017', '#94a3b8', '#ec4899', '#84cc16', '#f97316'];
+async function runAmpTest() {
+  $('ampTest').innerHTML = '<p class="small mute">Rechne …</p>';
+  await new Promise(r => setTimeout(r, 30));
+  const rows = [];
+  for (const a of MR.LT) {
+    const A = S.amp[a.sym]; if (!A) continue;
+    const n = A.P.k.length, per = [['Ganze Zeit', 400], ['3 Jahre', Math.max(400, n - 1096)]].filter((x, i, arr) => n - x[1] >= 365 && (i === 0 || arr[0][1] < x[1] - 60));
+    for (const [lab, from] of per) { const R = MR.rateSim(A.P, from, 0.001, 1), yrs = Math.max(0.5, (R.dca.to - R.dca.from) / 31557600000); rows.push({ a, lab, R, yrs }); }
+    await new Promise(r => setTimeout(r, 0));
+  }
+  const cell = (x, yrs, sells) => `${MR.de(x.mult, 2)}-fach<div class="small mute">Rückgang −${MR.de(x.dd * 100, 0)} %${sells ? ` · ${MR.de(x.trades / 2 / yrs, 1)} Verkäufe/Jahr` : ''}</div>`;
+  const win = { amp: [], trend: [], dca: [] };
+  rows.forEach(r => { const b = ['dca', 'trend', 'amp'].reduce((x, m) => r.R[m].end > r.R[x].end ? m : x, 'dca'); r.best = b; });
+  MR.LT.forEach(a => { const rs = rows.filter(r => r.a === a); if (!rs.length) return; const b = rs.map(r => r.best); if (b.every(x => x === b[0])) win[b[0]].push(a.name); });
+  const li = x => x.length > 1 ? x.slice(0, -1).join(', ') + ' und ' + x[x.length - 1] : x[0];
+  const lead = [win.amp.length ? `Die Ampel-Regel lag in beiden Zeiträumen vorne bei ${li(win.amp)}.` : '', win.trend.length ? `Die Trendregel lag vorne bei ${li(win.trend)}.` : '', win.dca.length ? `Der Sparplan lag vorne bei ${li(win.dca)}.` : '', 'Bei den übrigen Werten wechselt es je nach Zeitraum.'].filter(Boolean).join(' ');
+  if (!rows.length) { $('ampTest').innerHTML = '<p class="small mute">Noch zu wenig Tageskurse für den Test.</p><button type="button" id="ampGo">Neu rechnen</button>'; return; }
+  $('ampTest').innerHTML = `<p class="lead">${esc(lead)}</p><div class="scroll"><table class="tbl lt ltc ltt"><thead><tr><th>Wert</th><th>Zeitraum</th><th class="n">Sparplan</th><th class="n">Trendregel</th><th class="n">Ampel</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i && rows[i - 1].a === r.a ? '' : `<b>${esc(r.a.name)}</b>`}</td><td>${esc(r.lab)}<span class="small mute"> · ab ${esc(monthName(r.R.dca.from))}</span></td>${['dca', 'trend', 'amp'].map(m => `<td class="n${m === r.best ? ' up' : ''}" data-l="${{ dca: 'Sparplan', trend: 'Trendregel', amp: 'Ampel' }[m]}">${m === r.best ? '<b>' : ''}${cell(r.R[m], r.yrs, m !== 'dca')}${m === r.best ? '</b>' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><button type="button" id="ampGo" style="margin-top:10px">Neu rechnen</button>`;
+}
+$('ampTest').addEventListener('click', e => { if (e.target.closest('#ampGo')) runAmpTest(); });
+
 // ---------- Spot & Langfristig ----------
 let ltCH = null;
 S.view = store.get('view', 'easy');
@@ -1189,6 +1326,7 @@ document.querySelector('.seg').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   S.view = b.dataset.view; store.set('view', S.view); applyView();
   if (S.view === 'pro') { resetCharts(); renderDetail(); drawLt(); }
+  renderSignals();
 });
 applyView();
 // Werte, für die Monatskurse geladen werden: große Werte und alles im Portfolio
@@ -1213,13 +1351,19 @@ async function loadLt(force) {
   await Promise.allSettled(ltSyms().map(sym => loadLtOne(sym, now)));
   S.lt.t = Date.now(); S.lt.cmp = null;
   renderSpot();
+  loadAmp(force);
 }
 const pctS = (x, d = 0) => x == null || !isFinite(x) ? '–' : MR.sg(x * 100, d) + ' %';
 const monthName = t => new Date(t).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const money0 = usd => { if (usd == null || !isFinite(usd)) return '–'; const cur = eurOn() ? 'EUR' : 'USD'; return toCur(usd).toLocaleString('de-AT', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
 const qf = q => q.toLocaleString('de-AT', { maximumFractionDigits: q >= 100 ? 2 : q >= 1 ? 4 : 6 });
 const unitOf = sym => { const a = MR.ltAsset(sym); return a.unit || sym; };
-function ltInfo() { const info = {}; for (const [sym, d] of Object.entries(S.lt.data)) info[sym] = { st: d.st, price: d.price != null ? d.price : d.st && !d.st.error ? d.st.price : null }; return info; }
+function ltInfo() {
+  const info = {};
+  for (const [sym, d] of Object.entries(S.lt.data)) info[sym] = { st: d.st, price: d.price != null ? d.price : d.st && !d.st.error ? d.st.price : null };
+  for (const [sym, A] of Object.entries(S.amp)) { info[sym] = info[sym] || { st: { error: 'Keine Monatskurse' } }; info[sym].amp = { live: A.live, state: A.state }; if (info[sym].price == null) info[sym].price = A.price; }
+  return info;
+}
 function closeNow() { const d = MR.LT.map(a => S.lt.data[a.sym]).find(x => x && x.st && !x.st.error && !x.old); return d ? d.st.closeT : 0; }
 function todayCtx() {
   const now = Date.now(), items = (S.news && S.news.items) || [];
@@ -1230,7 +1374,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 function renderToday() {
@@ -1244,8 +1388,8 @@ function renderToday() {
   const buys = T.rows.filter(r => r.now > 0.5), waits = T.rows.filter(r => r.wait > 0.5), nextMonth = ct ? monthName(Date.UTC(new Date(ct).getUTCFullYear(), new Date(ct).getUTCMonth() + 2, 1)) : '';
   const txt = {
     green: `Laut deiner Regel (${M}) heute insgesamt ${money0(T.now)} kaufen: ${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}.${T.toRes > 0.5 ? ` ${money0(T.toRes)} kommen in die Reserve.` : ''}`,
-    yellow: T.now > 0.5 && !waits.length ? `Laut ${M} heute ${money0(T.now)} kaufen: ${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}. Bei ${T.rows.filter(r => r.light.c !== 'green').map(nm).join(', ')} ist der Trend schwach: ${T.method === 'dca' ? 'Der Sparplan kauft trotzdem weiter.' : `Deshalb nur ein Teil, ${money0(T.toRes)} kommen in die Reserve.`}` : T.now > 0.5 ? `Heute ${money0(T.now)} kaufen (${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}). Bei ${waits.map(nm).join(', ')} lieber noch warten.` : (T.blocked ? `Heute steht ein wichtiger Termin an. ${waits.map(r => r.cond)[0] || ''} kaufen.` : `Bei ${waits.map(nm).join(', ')} ist der Trend gerade unsicher. Noch nicht kaufen.`),
-    red: `Alles in deinem Plan ist im Abwärtstrend. Laut ${M} heute nichts kaufen${T.toRes > 0.5 ? ` und ${money0(T.toRes)} als Reserve zur Seite legen` : ''}.`,
+    yellow: T.now > 0.5 && !waits.length ? `Laut ${M} heute ${money0(T.now)} kaufen: ${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}. ${T.method === 'amp' ? `Bei ${T.rows.filter(r => r.now < 0.5).map(nm).join(', ')} stehen die Indikatoren nicht auf Kaufen: dort nichts kaufen, ${money0(T.toRes)} kommen in die Reserve.` : `Bei ${T.rows.filter(r => r.light.c !== 'green').map(nm).join(', ')} ist der Trend schwach: ${T.method === 'dca' ? 'Der Sparplan kauft trotzdem weiter.' : `Deshalb nur ein Teil, ${money0(T.toRes)} kommen in die Reserve.`}`}` : T.now > 0.5 ? `Heute ${money0(T.now)} kaufen (${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}). Bei ${waits.map(nm).join(', ')} lieber noch warten.` : (T.blocked ? `Heute steht ein wichtiger Termin an. ${waits.map(r => r.cond)[0] || ''} kaufen.` : `Bei ${waits.map(nm).join(', ')} ist der Trend gerade unsicher. Noch nicht kaufen.`),
+    red: `${T.method === 'amp' ? 'Die Indikatoren stehen bei allem in deinem Plan auf Verkaufen.' : 'Alles in deinem Plan ist im Abwärtstrend.'} Laut ${M} heute nichts kaufen${T.toRes > 0.5 ? ` und ${money0(T.toRes)} als Reserve zur Seite legen` : ''}.`,
     done: `Du hast den Plan für diesen Monat schon erledigt. Nächste Käufe ab Anfang ${nextMonth}. Bis dahin musst du nichts tun.`,
     grey: !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich anlegst und wie es aufgeteilt wird.' : 'Die Monatskurse konnten noch nicht geladen werden. Bitte gleich noch einmal versuchen.'
   }[T.c];
@@ -1263,11 +1407,11 @@ function renderToday() {
     }
     return `<div class="arow"><span class="dot ${c}"></span><span><b>${esc(r.name)}</b> <span class="small c-${L.c}">${esc(L.label)}</span></span><span class="what">${what}</span><span class="why">${esc(L.why)}${r.wait > 0.5 && r.cond ? ' Kauf ' + esc(r.cond) + '.' : ''}</span></div>`;
   }).join('');
-  const others = MR.LT.filter(a => !(S.spot.w[a.sym] > 0)).map(a => { const d = S.lt.data[a.sym], L = MR.spotLight(d && d.st, { now: ctx.now }); return `<span style="white-space:nowrap"><span class="dot ${L.c}" style="width:10px;height:10px;margin:0 4px 0 0"></span>${esc(a.name)}</span>`; });
+  const others = MR.LT.filter(a => !(S.spot.w[a.sym] > 0)).map(a => { const d = S.lt.data[a.sym], L = MR.spotLight(d && d.st, { now: ctx.now, ...(T.method === 'amp' ? { amp: S.amp[a.sym] ? { live: S.amp[a.sym].live, state: S.amp[a.sym].state } : null } : {}) }); return `<span style="white-space:nowrap"><span class="dot ${L.c}" style="width:10px;height:10px;margin:0 4px 0 0"></span>${esc(a.name)}</span>`; });
   const pv = MR.pfView(S.spot, ltInfo()), reds = pv.items.filter(x => x.advice.c === 'red');
   $('tdFoot').innerHTML = [reds.length ? `<b class="c-red">Im Portfolio: ${reds.map(x => esc(x.name) + ' – ' + esc(x.advice.label)).join(', ')}.</b> Details unten.` : '',
     others.length ? `Nicht in deinem Plan: ${others.join(' · ')}` : '',
-    'Grün = Aufwärtstrend, Gelb = unsicher oder heute ein Termin, Rot = Abwärtstrend. Entscheidend ist der Monatsschluss gegen den Durchschnitt der letzten 10 Monate. Keine Anlageberatung.'].filter(Boolean).join('<br>');
+    T.method === 'amp' ? 'Grün = Indikatoren auf Kaufen, Gelb = neutral oder ein Signal kippt gerade, Rot = Ampel-Regel hält Bargeld. Die Regel zählt nur abgeschlossene Tage. Keine Anlageberatung.' : 'Grün = Aufwärtstrend, Gelb = unsicher oder heute ein Termin, Rot = Abwärtstrend. Entscheidend ist der Monatsschluss gegen den Durchschnitt der letzten 10 Monate. Keine Anlageberatung.'].filter(Boolean).join('<br>');
   const btn = $('tdDone');
   btn.hidden = T.c === 'grey';
   btn.disabled = !ctx.done && (T.blocked && T.now < 0.5);
@@ -1299,6 +1443,9 @@ function renderPf() {
   const act = document.activeElement, foc = act && act.closest && act.closest('#pfTbl') ? (act.dataset.pq ? `[data-pq="${act.dataset.pq}"]` : act.dataset.pa ? `[data-pa="${act.dataset.pa}"]` : null) : null;
   if ($('pfCash') !== act) $('pfCash').value = Math.round(fromUsd(S.spot.res));
   const V = MR.pfView(S.spot, ltInfo());
+  const parts = V.items.filter(x => x.value > 0).sort((a, b) => b.value - a.value).map((x, i) => ({ name: x.name, v: x.value, col: PAL[i % PAL.length] }));
+  if (V.cash > 0) parts.push({ name: 'Bargeld', v: V.cash, col: '#cbd5e1' });
+  $('pfDonut').innerHTML = parts.length ? donutSvg(parts) : '';
   const tile = (l, v, sub, cl = '') => `<div><div class="small mute">${l}</div><div class="num ${cl}">${v}</div><div class="small mute">${sub}</div></div>`;
   $('pfSum').innerHTML = !V.items.length && !V.cash ? '' : tile('Gesamtwert', esc(money0(V.total)), `davon Bargeld ${esc(money0(V.cash))}`)
     + tile('Gewinn / Verlust', V.plAbs == null ? '–' : esc((V.plAbs >= 0 ? '+' : '−') + money0(Math.abs(V.plAbs)).replace('-', '')), V.pl == null ? 'Kaufpreis eintragen, dann siehst du es' : `${pctS(V.pl, 1)}${V.plCount < V.items.length ? ' (nur Werte mit Kaufpreis)' : ''}`, V.plAbs == null ? '' : V.plAbs >= 0 ? 'up' : 'down')
@@ -1331,6 +1478,7 @@ $('pfAdd').addEventListener('submit', async e => {
   S.spot.pf.push({ sym, qty, avg: avg > 0 ? toUsd(avg) : 0 }); S.spot = MR.cleanSpot(S.spot);
   spotSave(`${MR.ltAsset(sym).name} eingetragen.${MR.isMeme(sym) ? ' Hinweis: Meme-Coin, sehr hohes Risiko.' : ''}`, 'pfMsg');
   $('pfSym').value = ''; $('pfQty').value = ''; $('pfAvg').value = ''; renderSpot();
+  if (!S.amp[sym]) loadDaily(sym).then(k => { if (k.length >= 260) { S.amp[sym] = ampCompute(sym, k); renderSpot(); } }).catch(() => {});
 });
 $('pfTbl').addEventListener('input', e => {
   const t = e.target, v = +t.value, it = S.spot.pf.find(x => x.sym === (t.dataset.pq || t.dataset.pa)); if (!it) return;

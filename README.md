@@ -1,6 +1,6 @@
 # Market Radar
 
-Persönliche Marktübersicht für Krypto und Gold. Ansicht „Einfach“: Ampel „Spot kaufen heute?“, Portfolio mit Ampel pro Wert und Monatsplan.
+Persönliche Marktübersicht für Krypto und Gold. Ansicht „Einfach“: Ampel „Spot kaufen heute?“, Signale mit rund 20 Indikatoren je Wert (nach dem Vorbild der technischen Bewertung von TradingView), Portfolio mit Ampel pro Wert und Monatsplan.
 Ansicht „Profi“: Trading-Score, Indikatoren über mehrere Zeitrahmen, Fear & Greed, US-Wirtschaftskalender, Nachrichten, Trade-Planer, Backtest und Strategie-Labor.
 
 Kein Trading-Bot und keine Anlageberatung – die App hilft bei der Entscheidung, die du selbst triffst.

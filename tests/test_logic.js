@@ -280,6 +280,36 @@ ok(pv.todo[0].c === 'red' && /Ethereum/.test(pv.todo[0].text), 'To-do: Rot zuers
 ok(Math.abs(pv.worst - (120 * 0.7 + 400 * 0.5 + 100 * 0.7)) < 1e-9, 'Schlimmster Fall aus den bisherigen Abstürzen');
 ok(MR.pfView({ method: 'mix', w: {}, pf: [{ sym: 'ETH', qty: 1 }] }, inf).items[0].advice.sell === 0.5 && MR.pfView({ method: 'dca', w: {}, pf: [{ sym: 'ETH', qty: 1 }] }, inf).items[0].advice.c === 'yellow', 'Mischung: Hälfte verkaufen; Sparplan: halten');
 
+// Indikator-Ampel
+const dayBars = (n, f) => Array.from({ length: n }, (_, i) => { const c = f(i), o = f(i - 1); return { t: Date.UTC(2023, 0, 1) + i * 864e5, o, h: Math.max(o, c) * 1.01, l: Math.min(o, c) * 0.99, c, v: 1 }; });
+const upK = dayBars(900, i => 100 * Math.exp(i * 0.002) * (1 + 0.03 * Math.sin(i / 9))), dnK = dayBars(900, i => 100 * Math.exp(-i * 0.002) * (1 + 0.03 * Math.sin(i / 9)));
+const Pu = MR.ratePrep(upK, { months: MR.ltFromDaily(upK, upK[899].t), crypto: false }), Pd = MR.ratePrep(dnK, { months: MR.ltFromDaily(dnK, dnK[899].t), crypto: false });
+const Ru = MR.rateAt(Pu, 899), Rd = MR.rateAt(Pd, 899);
+console.log('  Ampel steigend:', Ru.verdict.label, MR.de(Ru.total, 2), '| fallend:', Rd.verdict.label, MR.de(Rd.total, 2));
+ok(Ru.total > 0.1 && Rd.total < -0.1 && Ru.groups[0].score > 0.5 && Rd.groups[0].score < -0.5, 'Ampel: steigender Markt Kaufen, fallender Verkaufen');
+ok(Ru.buy + Ru.neutral + Ru.sell === Ru.groups.reduce((a, g) => a + g.n, 0) && Ru.groups[0].items.length === 8 && Ru.groups[1].items.length === 9, 'Ampel: alle Indikatoren gezählt (8 Trend, 9 Schwung)');
+const fastU = MR.rateAt(Pu, 899, {}, true);
+ok(Math.abs(fastU.total - Ru.total) < 1e-12 && fastU.buy === Ru.buy && fastU.verdict.code === Ru.verdict.code, 'Schnelle Bewertung = volle Bewertung');
+ok(['sbuy', 'buy', 'neutral', 'sell', 'ssell'].join() === [0.6, 0.2, 0, -0.2, -0.6].map(x => MR.verdictOf(x).code).join(), 'Stufen wie bei TradingView (±0,1 und ±0,5)');
+// gleitendes Maximum und Rang
+const rk = MR.rankPct([5, 1, 4, 2, 3, 6, 0], 1, 2);
+ok(JSON.stringify(rk) === JSON.stringify([null, 0, 0.5, 0.5, 0.5, 1, 0]), 'Rang im gleitenden Fenster');
+const st0 = MR.stoch([1, 3, 2, 5, 4, 1, 0, 2].map(x => x + 1), [1, 3, 2, 5, 4, 1, 0, 2].map(x => x), [1, 3, 2, 5, 4, 1, 0, 2].map(x => x + 0.5), 3, 1, 1);
+ok(Math.abs(st0.k[2] - (2.5 - 1) / (4 - 1) * 100) < 1e-9, 'Stochastik mit gleitendem Hoch/Tief');
+// Zustand der Regel: Neutral ändert nichts
+const flip = dayBars(900, i => i < 600 ? 100 * Math.exp(i * 0.002) : 100 * Math.exp(600 * 0.002) * Math.exp(-(i - 600) * 0.004));
+const Pf = MR.ratePrep(flip, { months: MR.ltFromDaily(flip, flip[899].t), crypto: false }), sfl = MR.rateState(Pf, 898), su = MR.rateState(Pu, 898);
+ok(su.state === 1 && sfl.state === -1 && sfl.since > flip[600].t && sfl.since < flip[898].t, 'Ampel-Regel: Signal und Beginn erkannt');
+// Test über alle Tage
+const sim = MR.rateSim(Pf, 400, 0.001, 1);
+ok(sim.dca.inv === sim.amp.inv && sim.amp.dd < sim.dca.dd && sim.amp.trades >= 2, `Tages-Test: Ampel verkauft im Abwärtstrend (Rückgang ${Math.round(sim.amp.dd * 100)} % statt ${Math.round(sim.dca.dd * 100)} %)`);
+// Plan und Portfolio mit der Ampel-Methode
+const ampI = { BTC: { st: stUp, price: 120, amp: { live: { verdict: MR.verdictOf(0.3), buy: 12, neutral: 4, sell: 3, total: 0.3 }, state: { state: 1, since: now - 5 * 864e5 } } }, ETH: { st: stUp, price: 80, amp: { live: { verdict: MR.verdictOf(-0.3), buy: 3, neutral: 4, sell: 12, total: -0.3 }, state: { state: -1, since: now - 9 * 864e5 } } } };
+const TA = MR.spotToday({ amt: 200, method: 'amp', w: { BTC: 1, ETH: 1 }, res: 50 }, ampI, { now });
+ok(TA.rows[0].now === 150 && TA.rows[1].now === 0 && TA.rows[1].toRes === 100 && TA.c === 'yellow' && TA.rows[0].light.c === 'green' && TA.rows[1].light.c === 'red', 'Ampel-Methode: Kaufen bei investiert (mit Reserve), Zurücklegen bei Bargeld');
+const PA = MR.pfView({ method: 'amp', w: {}, pf: [{ sym: 'BTC', qty: 1 }, { sym: 'ETH', qty: 1, avg: 100 }] }, ampI);
+ok(PA.items[0].advice.c === 'green' && PA.items[1].advice.c === 'red' && PA.items[1].advice.sell === 1 && /Minus/.test(PA.items[1].advice.text), 'Portfolio mit Ampel: halten bzw. Verkauf prüfen');
+
 // Gesamtmarkt
 const list = [{ sym: 'BTC', meta: btc, an: up, dec: dUp }, { sym: 'ETH', meta: MR.meta('ETH'), an: dn, dec: dDn }];
 const mk = MR.market(list, { macro: quiet, fg: { value: 14, cls: 'Extreme Fear' }, thr: 70, now, newsAll: nb });

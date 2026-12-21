@@ -450,18 +450,18 @@ const MR = (() => {
     let lo = -0.99, hi = 20; for (let k = 0; k < 80; k++) { const mid = (lo + hi) / 2; npv(mid) > 0 ? lo = mid : hi = mid; }
     return { inv, end, mult: end / inv, irr: curve.length >= 12 ? lo : null, dd, trades, curve, from: P[Math.max(from, 9)].t, to: P[P.length - 1].t, months: curve.length };
   }
-  const LT_METHODS = { dca: 'Sparplan', mix: 'Mischung', trend: 'Trendregel' };
+  const LT_METHODS = { dca: 'Sparplan', mix: 'Mischung', trend: 'Trendregel', amp: 'Ampel' };
   function ltCompare(series) {
     const n = series.filter(x => x.done).length, rows = [];
     for (const [label, back] of [['Ganze Zeit', null], ['10 Jahre', 120], ['5 Jahre', 60], ['3 Jahre', 36]]) {
       const from = back == null ? 9 : n - back;
       if (from < 9 || (back && rows.length && rows[0].res.dca.months <= back)) continue;
-      const res = {}; for (const m of Object.keys(LT_METHODS)) res[m] = ltSim(series, m, from);
+      const res = {}; for (const m of ['dca', 'mix', 'trend']) res[m] = ltSim(series, m, from);
       if (res.dca) rows.push({ label, res });
     }
     return rows;
   }
-  const DEF_SPOT = { on: false, amt: 200, method: 'mix', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, pf: [], res: 0 };
+  const DEF_SPOT = { on: false, amt: 200, method: 'amp', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, pf: [], res: 0 };
   const NAMES = { BITCOIN: 'BTC', ETHEREUM: 'ETH', ETHER: 'ETH', SOLANA: 'SOL', RIPPLE: 'XRP', BINANCECOIN: 'BNB', GOLD: 'GOLD', PAXG: 'GOLD', XAU: 'GOLD', XAUT: 'GOLD', XAUUSD: 'GOLD', SILBER: 'SILVER', SILVER: 'SILVER', XAG: 'SILVER', XAGUSD: 'SILVER', CARDANO: 'ADA', CHAINLINK: 'LINK', DOGECOIN: 'DOGE', AVALANCHE: 'AVAX', POLKADOT: 'DOT', LITECOIN: 'LTC', TRON: 'TRX', TONCOIN: 'TON', POLYGON: 'POL' };
   // Eingabe wie "Bitcoin (BTC)", "btc", "BTCUSDT", "Silber" → Kürzel
   function normSym(x) {
@@ -499,16 +499,21 @@ const MR = (() => {
   function spotPlan(cfg, info, rate = 1) {
     const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', amt = Math.max(0, +cfg.amt || 0), res0 = Math.max(0, +cfg.res || 0);
     const act = LT.filter(a => (+(cfg.w || {})[a.sym] || 0) > 0), sumW = act.reduce((a, x) => a + +cfg.w[x.sym], 0);
-    const ok = a => info[a.sym] && info[a.sym].st && !info[a.sym].st.error;
-    const upW = method === 'dca' ? 0 : act.filter(a => ok(a) && info[a.sym].st.trend === 1).reduce((a, x) => a + +cfg.w[x.sym], 0);
+    const ok = a => info[a.sym] && (method === 'amp' ? !!info[a.sym].amp : info[a.sym].st && !info[a.sym].st.error);
+    const isUp = I => method === 'amp' ? I.amp.state.state === 1 : I.st.trend === 1;
+    const upW = method === 'dca' ? 0 : act.filter(a => ok(a) && isUp(info[a.sym])).reduce((a, x) => a + +cfg.w[x.sym], 0);
     let toRes = 0, used = 0;
     const rows = act.map(a => {
       const w = +cfg.w[a.sym], share = sumW ? amt * w / sumW : 0, I = info[a.sym], q = Math.max(0, +(cfg.qty || {})[a.sym] || 0);
       const r = { sym: a.sym, name: a.name, w: sumW ? w / sumW : 0, share, buy: 0, toRes: 0, sell: 0, why: '' };
       r.value = ok(a) || (I && I.price) ? q * I.price / rate : null;
       if (!ok(a)) { r.toRes = share; r.why = 'Keine Kursdaten: Betrag vorerst zurücklegen.'; toRes += share; return r; }
-      const st = I.st, up = st.trend === 1, fromRes = up && upW ? res0 * w / upW : 0;
+      const up = method === 'dca' ? true : isUp(I), st = I.st, fromRes = up && upW ? res0 * w / upW : 0;
       if (method === 'dca') { r.buy = share; r.why = 'Sparplan: jeden Monat kaufen.'; }
+      else if (method === 'amp') {
+        if (up) { r.buy = share + fromRes; used += fromRes; r.why = fromRes > 0.5 ? 'Ampel-Regel: investiert sein, auch mit Reserve.' : 'Ampel-Regel: investiert sein.'; }
+        else { r.toRes = share; toRes += share; r.sell = q; r.why = q ? 'Ampel-Regel: Bargeld halten, Bestand verkaufen.' : 'Ampel-Regel: Bargeld halten, Betrag zurücklegen.'; }
+      }
       else if (method === 'trend') {
         if (up) { r.buy = share + fromRes; used += fromRes; r.why = fromRes > 0.5 ? 'Aufwärtstrend: kaufen, auch mit Reserve.' : 'Aufwärtstrend: kaufen.'; }
         else { r.toRes = share; toRes += share; r.sell = q; r.why = q ? 'Abwärtstrend: nicht kaufen, Bestand nach der Trendregel verkaufen.' : 'Abwärtstrend: nicht kaufen, Betrag zurücklegen.'; }
@@ -525,8 +530,233 @@ const MR = (() => {
     return { method, rows, buyTotal: rows.reduce((a, r) => a + r.buy, 0), toRes, used, resAfter, depot, sumW };
   }
 
+
+  // ---------- Indikator-Ampel ----------
+  // Vorbild: Technische Bewertung von TradingView. Jede Kennzahl stimmt mit +1 (kaufen), 0 (neutral) oder −1 (verkaufen).
+  // Gruppen werden gemittelt. Gesamt = 50 % Trend + 25 % Schwung + 25 % Bewertung & Stimmung (Trend zählt am meisten,
+  // weil Trendfolge in unseren Tests am besten abgeschnitten hat). Über +0,1 = Kaufen, über +0,5 = Stark kaufen.
+  const smaSparse = (v, n) => { const i0 = v.findIndex(x => x != null); return i0 < 0 ? v.map(() => null) : v.slice(0, i0).map(() => null).concat(sma(v.slice(i0), n)); };
+  // Gleitendes Maximum bzw. Minimum über n Werte in einem Durchlauf
+  function roll(v, n, max) {
+    const out = new Array(v.length).fill(null), q = new Int32Array(v.length); let a = 0, b = 0;
+    for (let i = 0; i < v.length; i++) {
+      while (b > a && (max ? v[q[b - 1]] <= v[i] : v[q[b - 1]] >= v[i])) b--;
+      q[b++] = i; if (q[a] <= i - n) a++;
+      if (i >= n - 1) out[i] = v[q[a]];
+    }
+    return out;
+  }
+  function stoch(h, l, c, n = 14, sk = 3, sd = 3) {
+    const H = roll(h, n, true), L = roll(l, n, false);
+    const raw = c.map((x, i) => H[i] == null ? null : H[i] > L[i] ? (x - L[i]) / (H[i] - L[i]) * 100 : 50);
+    const k = smaSparse(raw, sk); return { k, d: smaSparse(k, sd) };
+  }
+  function cci(h, l, c, n = 20) {
+    const tp = c.map((x, i) => (h[i] + l[i] + x) / 3), m = sma(tp, n);
+    return tp.map((x, i) => { if (m[i] == null) return null; let md = 0; for (let j = i - n + 1; j <= i; j++) md += Math.abs(tp[j] - m[i]); md /= n; return md ? (x - m[i]) / (0.015 * md) : 0; });
+  }
+  function willr(h, l, c, n = 14) { const H = roll(h, n, true), L = roll(l, n, false); return c.map((x, i) => H[i] == null ? null : H[i] > L[i] ? (H[i] - x) / (H[i] - L[i]) * -100 : -50); }
+  function aoOsc(h, l) { const mid = h.map((x, i) => (x + l[i]) / 2), a = sma(mid, 5), b = sma(mid, 34); return mid.map((_, i) => a[i] != null && b[i] != null ? a[i] - b[i] : null); }
+  function ichimoku(h, l) {
+    const len = h.length, mids = n => { const H = roll(h, n, true), L = roll(l, n, false); return H.map((x, i) => x == null ? null : (x + L[i]) / 2); };
+    const tk = mids(9), kj = mids(26), m52 = mids(52), A = new Array(len).fill(null), Bv = new Array(len).fill(null);
+    // Die Wolke von heute wurde vor 26 Kerzen berechnet
+    for (let i = 26; i < len; i++) { const j = i - 26; A[i] = tk[j] != null && kj[j] != null ? (tk[j] + kj[j]) / 2 : null; Bv[i] = m52[j]; }
+    return { A, B: Bv };
+  }
+  function supertrend(h, l, c, n = 10, m = 3) {
+    const a = atr(h, l, c, n), dir = new Array(c.length).fill(null), line = new Array(c.length).fill(null);
+    let fu = null, fl = null, d = 1;
+    for (let i = 1; i < c.length; i++) {
+      if (a[i] == null) continue;
+      const md = (h[i] + l[i]) / 2, bu = md + m * a[i], bl = md - m * a[i], pc = c[i - 1];
+      fu = fu == null || bu < fu || pc > fu ? bu : fu;
+      fl = fl == null || bl > fl || pc < fl ? bl : fl;
+      if (d === 1 && c[i] < fl) d = -1; else if (d === -1 && c[i] > fu) d = 1;
+      dir[i] = d; line[i] = d === 1 ? fl : fu;
+    }
+    return { dir, line };
+  }
+  // Tageskerzen zu Wochen (Montag bis Sonntag)
+  function toWeeks(k) {
+    const out = [];
+    for (let i = 0; i < k.length; i++) {
+      const b = k[i], key = Math.floor((b.t / 864e5 + 3) / 7), last = out[out.length - 1];
+      if (last && last.key === key) { last.h = Math.max(last.h, b.h); last.l = Math.min(last.l, b.l); last.c = b.c; last.end = i; }
+      else out.push({ key, t: (key * 7 - 3) * 864e5, o: b.o, h: b.h, l: b.l, c: b.c, end: i });
+    }
+    return out;
+  }
+  const pctRank = (hist, x) => hist.length ? hist.filter(v => v < x).length / hist.length : null;
+  // Alles vorbereiten, was die Bewertung an Tag i braucht (Tageskerzen k, Monatsreihe, Fear & Greed je Tag)
+  function ratePrep(k, o = {}) {
+    const c = k.map(x => x.c), h = k.map(x => x.h), l = k.map(x => x.l), n = k.length;
+    const P = { k, c, h, l, e20: ema(c, 20), s50: sma(c, 50), s200: sma(c, 200), s111: sma(c, 111), s350: sma(c, 350), ich: ichimoku(h, l), st: supertrend(h, l, c),
+      r: rsi(c), m: macd(c), sto: stoch(h, l, c), cci: cci(h, l, c), wr: willr(h, l, c), ao: aoOsc(h, l), x: adx(h, l, c), fg: o.fg || null, crypto: o.crypto !== false, pi: !!o.pi, sym: o.sym };
+    P.mom = c.map((x, i) => i >= 10 ? x - c[i - 10] : null);
+    // Wochenwerte: nur abgeschlossene Wochen zählen
+    const W = toWeeks(k), wc = W.map(w => w.c), wE21 = ema(wc, 21), wR = rsi(wc), wM = macd(wc);
+    P.wk = new Array(n).fill(-1); let wi = -1;
+    // Eine Woche zählt erst, wenn sie vorbei ist (ihr letzter Tag liegt vor Tag i)
+    for (let i = 0; i < n; i++) { while (wi + 1 < W.length && W[wi + 1].end < i) wi++; P.wk[i] = wi; }
+    P.W = { e21: wE21, r: wR, m: wM };
+    // Mayer-Multiple (Kurs / 200-Tage-Linie) und sein Rang in der eigenen Vergangenheit
+    P.mayer = c.map((x, i) => P.s200[i] ? x / P.s200[i] : null);
+    P.mayPct = rankPct(P.mayer, 180, 730);
+    // Monatsreihe: Trendregel und Abstand zur 4-Jahres-Linie (≈ 200 Wochen)
+    const M = (o.months || []).filter(x => x.done), mp = M.map(x => x.p);
+    P.mo = { t: M.map(x => x.t), p: mp, s10: mp.map((_, i) => avg10(mp, i)), s46: sma(mp, 46) };
+    P.mo.r46 = mp.map((x, j) => P.mo.s46[j] ? x / P.mo.s46[j] - 1 : null);
+    P.mi = new Array(n).fill(-1); let mi = -1;
+    const mEnd = M.map(x => { const d = new Date(x.t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); });
+    for (let i = 0; i < n; i++) { while (mi + 1 < M.length && mEnd[mi + 1] <= k[i].t) mi++; P.mi[i] = mi; }
+    return P;
+  }
+  const VOTE = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+  // Rang eines Werts unter allen früheren Werten (0 = niedrigster, 1 = höchster), schnell per Fenwick-Baum
+  // win: nur die letzten win Werte zählen (gleitendes Fenster), sonst alle früheren
+  function rankPct(vals, minHist, win = 0) {
+    const idx = []; vals.forEach((v, i) => { if (v != null) idx.push([v, i]); }); idx.sort((x, y) => x[0] - y[0]);
+    const pos = new Array(vals.length); idx.forEach((x, r) => { pos[x[1]] = r; });
+    const bit = new Float64Array(idx.length + 1), out = new Array(vals.length).fill(null), inWin = []; let cnt = 0, head = 0;
+    const upd = (r, d) => { for (let j = r + 1; j <= idx.length; j += j & -j) bit[j] += d; };
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] == null) continue;
+      if (win) while (head < inWin.length && inWin[head] < i - win) { upd(pos[inWin[head++]], -1); cnt--; }
+      const r = pos[i]; let sm = 0; for (let j = r; j > 0; j -= j & -j) sm += bit[j];
+      out[i] = cnt >= minHist ? sm / cnt : null;
+      upd(r, 1); cnt++; if (win) inWin.push(i);
+    }
+    return out;
+  }
+  // Bewertung an Tag i. fast = nur die Note (für Tests über viele Tage), ohne Texte
+  function rateAt(P, i, live = {}, fast = false) {
+    const { c } = P, px0 = c[i], f = (x, d = 2) => x == null || !isFinite(x) ? '–' : de(x, d), up = a => a[i] != null && a[i - 1] != null ? a[i] > a[i - 1] : null;
+    const T = [], Mo = [], Bw = [];
+    const add = (g, key, name, vote, val, info) => g.push(fast ? { vote: vote == null ? null : VOTE(vote) } : { key, name, vote: vote == null ? null : VOTE(vote), value: val(), info });
+    const line = (a, key, name, info) => add(T, key, name, a[i] == null ? null : px0 > a[i] ? 1 : -1, () => a[i] == null ? '–' : `${px0 > a[i] ? 'darüber' : 'darunter'} (${px(a[i])})`, info);
+    // Trend
+    line(P.e20, 'e20', '20-Tage-Linie (EMA)', 'Kurzfristiger Trend. Kurs darüber = Käufer haben die Oberhand.');
+    line(P.s50, 's50', '50-Tage-Linie', 'Mittelfristiger Trend.');
+    line(P.s200, 's200', '200-Tage-Linie', 'Die bekannteste Trendlinie: darüber Bullenmarkt, darunter Bärenmarkt.');
+    const s50 = P.s50[i], s200 = P.s200[i];
+    add(T, 'cross', 'Golden Cross (50 über 200)', s50 == null || s200 == null ? null : s50 > s200 ? 1 : -1, () => s50 == null || s200 == null ? '–' : s50 > s200 ? 'Golden Cross' : 'Death Cross', 'Liegt die 50-Tage-Linie über der 200-Tage-Linie, gilt der große Trend als steigend.');
+    const wi = P.wk[i], wE = wi >= 0 ? P.W.e21[wi] : null;
+    add(T, 'w21', '21-Wochen-Linie', wE == null ? null : px0 > wE ? 1 : -1, () => wE == null ? '–' : `${px0 > wE ? 'darüber' : 'darunter'} (${px(wE)})`, 'Die „Bull-Market-Support-Linie“: In Krypto-Bullenmärkten hält der Kurs meist darüber.');
+    const A = P.ich.A[i], Bc = P.ich.B[i], ich = A == null || Bc == null ? null : px0 > Math.max(A, Bc) ? 1 : px0 < Math.min(A, Bc) ? -1 : 0;
+    add(T, 'ichi', 'Ichimoku-Wolke', ich, () => ich == null ? '–' : ich > 0 ? 'über der Wolke' : ich < 0 ? 'unter der Wolke' : 'in der Wolke', 'Japanisches Trendsystem. Über der Wolke steigend, darunter fallend, darin unentschieden.');
+    add(T, 'super', 'Supertrend (10, 3)', P.st.dir[i], () => P.st.dir[i] == null ? '–' : `${P.st.dir[i] === 1 ? 'aufwärts' : 'abwärts'} (Linie ${px(P.st.line[i])})`, 'Trendfolger mit Schwankungspuffer. Wechselt erst bei deutlicher Gegenbewegung.');
+    const mi = P.mi[i], mo = P.mo, ms10 = mi >= 0 ? mo.s10[mi] : null;
+    add(T, 'm10', 'Trendregel (10 Monate)', ms10 == null ? null : mo.p[mi] > ms10 ? 1 : -1, () => ms10 == null ? '–' : `Monatsschluss ${mo.p[mi] > ms10 ? 'über' : 'unter'} ${px(ms10)}`, 'Die getestete Langfrist-Regel: Monatsschluss über dem Durchschnitt der letzten 10 Monate.');
+    // Schwung (Regeln wie in der technischen Bewertung von TradingView)
+    const r = P.r[i], rU = up(P.r);
+    add(Mo, 'rsi', 'RSI (14)', r == null ? null : r < 30 && rU ? 1 : r > 70 && !rU ? -1 : 0, () => r == null ? '–' : f(r, 0) + (r < 30 ? ' · überverkauft' : r > 70 ? ' · überkauft' : ''), 'Unter 30 überverkauft (oft Erholung), über 70 überkauft (oft Rücksetzer).');
+    const ml = P.m.line[i], ms = P.m.sig[i];
+    add(Mo, 'macd', 'MACD (12, 26, 9)', ml == null || ms == null ? null : ml > ms ? 1 : -1, () => ml == null || ms == null ? '–' : ml > ms ? 'über Signallinie' : 'unter Signallinie', 'Misst, ob der Schwung zu- oder abnimmt.');
+    const sk = P.sto.k[i], sd = P.sto.d[i];
+    add(Mo, 'stoch', 'Stochastik (14, 3, 3)', sk == null || sd == null ? null : sk < 20 && sk > sd ? 1 : sk > 80 && sk < sd ? -1 : 0, () => sk == null ? '–' : f(sk, 0), 'Wo der Kurs in seiner Spanne der letzten 14 Tage steht. Unter 20 tief, über 80 hoch.');
+    const cc = P.cci[i], cU = up(P.cci);
+    add(Mo, 'cci', 'CCI (20)', cc == null ? null : cc < -100 && cU ? 1 : cc > 100 && !cU ? -1 : 0, () => cc == null ? '–' : f(cc, 0), 'Abweichung vom Durchschnitt. Unter −100 stark gefallen, über +100 stark gestiegen.');
+    add(Mo, 'mom', 'Momentum (10)', P.mom[i] == null || P.mom[i - 1] == null ? null : P.mom[i] > P.mom[i - 1] ? 1 : -1, () => P.mom[i] == null ? '–' : (P.mom[i] >= 0 ? '+' : '') + f(P.mom[i] / (c[i - 10] || 1) * 100, 1) + ' % in 10 Tagen', 'Steigt der Schwung oder lässt er nach?');
+    const w = P.wr[i], wU = up(P.wr);
+    add(Mo, 'wr', 'Williams %R (14)', w == null ? null : w < -80 && wU ? 1 : w > -20 && !wU ? -1 : 0, () => w == null ? '–' : f(w, 0), 'Wie die Stochastik: unter −80 tief, über −20 hoch.');
+    const ao = P.ao[i], aU = up(P.ao);
+    add(Mo, 'ao', 'Awesome Oscillator', ao == null ? null : ao > 0 && aU ? 1 : ao < 0 && !aU ? -1 : 0, () => ao == null ? '–' : ao > 0 ? 'positiv' : 'negativ', 'Vergleicht kurzen und langen Schwung.');
+    const ax = P.x.adx[i], pd = P.x.pdi[i], md = P.x.mdi[i];
+    add(Mo, 'adx', 'ADX (14)', ax == null ? null : ax > 20 && pd > md ? 1 : ax > 20 && md > pd ? -1 : 0, () => ax == null ? '–' : `${f(ax, 0)} · ${ax < 20 ? 'kein klarer Trend' : pd > md ? 'Käufer stärker' : 'Verkäufer stärker'}`, 'Trendstärke. Über 20 gibt es einen Trend, +DI/−DI zeigen die Richtung.');
+    const wml = wi >= 0 ? P.W.m.line[wi] : null, wms = wi >= 0 ? P.W.m.sig[wi] : null;
+    add(Mo, 'wmacd', 'MACD (Woche)', wml == null || wms == null ? null : wml > wms ? 1 : -1, () => wml == null || wms == null ? '–' : wml > wms ? 'über Signallinie' : 'unter Signallinie', 'Mittelfristiger Schwung auf Wochenbasis.');
+    // Bewertung & Stimmung (gegen die Masse: billig = kaufen, überhitzt = vorsichtig)
+    const may = P.mayer[i], pr = P.mayPct[i];
+    if (may != null) add(Bw, 'mayer', 'Mayer-Multiple', pr == null ? null : pr <= 0.2 ? 1 : pr >= 0.9 ? -1 : 0, () => `${f(may, 2)}${pr == null ? '' : ` · höher als an ${Math.round(pr * 100)} % der Tage`}`, 'Kurs geteilt durch die 200-Tage-Linie, verglichen mit den letzten 2 Jahren. Im untersten Fünftel günstig, im obersten Zehntel überhitzt.');
+    const s46 = mi >= 0 ? mo.s46[mi] : null;
+    if (s46 != null) {
+      const d4 = px0 / s46 - 1, hist = mo.r46.slice(0, mi + 1).filter(x => x != null), p4 = hist.length >= 12 ? pctRank(hist, d4) : null;
+      add(Bw, 'w200', '4-Jahres-Linie (≈ 200 Wochen)', p4 == null ? null : p4 <= 0.2 ? 1 : p4 >= 0.9 ? -1 : 0, () => `${d4 >= 0 ? '+' : ''}${f(d4 * 100, 0)} % Abstand`, 'Langfristiger Boden: Nah an dieser Linie war es historisch günstig, weit darüber überhitzt.');
+    }
+    const wr2 = wi >= 0 ? P.W.r[wi] : null;
+    add(Bw, 'wrsi', 'RSI (Woche)', wr2 == null ? null : wr2 < 30 ? 1 : wr2 > 80 ? -1 : 0, () => wr2 == null ? '–' : f(wr2, 0) + (wr2 > 80 ? ' · überhitzt' : wr2 < 30 ? ' · ausverkauft' : ''), 'Über 80 auf Wochenbasis war oft nahe an Hochs, unter 30 nahe an Tiefs.');
+    if (P.crypto) {
+      const fg = live.fg != null ? live.fg : P.fg ? P.fg[Math.floor(P.k[i].t / 864e5)] : null;
+      add(Bw, 'fg', 'Fear & Greed', fg == null ? null : fg <= 25 ? 1 : fg >= 75 ? -1 : 0, () => fg == null ? '–' : `${fg} · ${fg <= 25 ? 'extreme Angst' : fg >= 75 ? 'extreme Gier' : fg < 45 ? 'Angst' : fg > 55 ? 'Gier' : 'neutral'}`, 'Stimmung am Kryptomarkt. Extreme Angst war oft eine Kaufgelegenheit, extreme Gier eher ein Warnsignal.');
+      if (live.funding != null) add(Bw, 'fund', 'Funding-Rate', live.funding > 0.0005 ? -1 : live.funding < -0.0001 ? 1 : 0, () => `${f(live.funding * 100, 3)} % je 8 Std.`, 'Was Hebel-Trader zahlen. Stark positiv = viele wetten auf steigende Kurse (überhitzt), negativ = Pessimismus.');
+    }
+    if (P.pi && P.s111[i] != null && P.s350[i] != null) { const q = P.s111[i] / (2 * P.s350[i]);
+      add(Bw, 'pi', 'Pi-Cycle-Top', q >= 1 ? -1 : 0, () => `${Math.round(q * 100)} % bis zum Signal`, 'Bitcoin-Zyklus-Indikator: Kreuzt die 111-Tage-Linie die doppelte 350-Tage-Linie, war das bisher nahe an großen Hochs.'); }
+    const groups = [{ key: 'trend', name: 'Trend', w: 0.5, items: T }, { key: 'mom', name: 'Schwung', w: 0.25, items: Mo }, { key: 'val', name: 'Bewertung & Stimmung', w: 0.25, items: Bw }];
+    let total = 0, buy = 0, sell = 0, neu = 0;
+    for (const g of groups) {
+      let sm = 0, cnt = 0;
+      for (const x of g.items) { if (x.vote == null) continue; sm += x.vote; cnt++; if (x.vote > 0) buy++; else if (x.vote < 0) sell++; else neu++; }
+      g.score = cnt ? sm / cnt : 0; g.n = cnt; total += g.w * g.score; if (!fast) g.verdict = verdictOf(g.score);
+    }
+    if (fast) return { total, verdict: verdictOf(total), buy, sell, neutral: neu };
+    return { total, verdict: verdictOf(total), groups, buy, sell, neutral: neu, price: px0, t: P.k[i].t };
+  }
+  // Seit wann gilt das aktuelle Signal der Ampel-Regel? (Neutral ändert nichts, nur ein Gegensignal)
+  function rateState(P, end) {
+    let state = 0, start = null, first = null;
+    for (let i = end, n = 0; i >= 0 && n < 500; i--, n++) {
+      const tot = rateAt(P, i, {}, true).total; if (first == null) first = tot;
+      const s = tot > 0.1 ? 1 : tot < -0.1 ? -1 : 0;
+      if (!state) { if (s) { state = s; start = i; } continue; }
+      if (s === -state) break;
+      if (s === state) start = i;
+    }
+    if (!state) { const R = rateAt(P, end); return { state: R.groups[0].score > 0 ? 1 : -1, since: null, total: R.total }; }
+    return { state, since: P.k[start].t, total: first };
+  }
+  function verdictOf(x) {
+    return x > 0.5 ? { code: 'sbuy', label: 'Stark kaufen', c: 'green' } : x > 0.1 ? { code: 'buy', label: 'Kaufen', c: 'green' } : x >= -0.1 ? { code: 'neutral', label: 'Neutral', c: 'yellow' } : x >= -0.5 ? { code: 'sell', label: 'Verkaufen', c: 'red' } : { code: 'ssell', label: 'Stark verkaufen', c: 'red' };
+  }
+  // Ampel-Regel im Test: investiert bei Kaufen/Stark kaufen, Bargeld bei Verkaufen/Stark verkaufen, bei Neutral bleibt es, wie es ist.
+  // 100 pro Monat (am ersten Tag des Monats), 0,1 % Gebühren je Kauf und Verkauf. Vergleich mit Sparplan und Trendregel auf denselben Tagen.
+  function rateSim(P, from, fee = 0.001, lag = 0) {
+    const k = P.k, res = {}, votes = [];
+    // Gesamtnote je Tag einmal berechnen; mit lag wird erst Tage später gehandelt
+    for (let i = 0; i < k.length; i++) votes[i] = i >= from - lag && i >= 0 ? rateAt(P, i, {}, true).total : null;
+    for (const m of ['dca', 'trend', 'amp']) {
+      let units = 0, cash = 0, inv = 0, shares = 0, peak = 0, dd = 0, trades = 0, inPos = false, lastMonth = -1; const curve = [], flows = [];
+      for (let i = from; i < k.length; i++) {
+        const p = k[i].c, d = new Date(k[i].t), mk = d.getUTCFullYear() * 12 + d.getUTCMonth(), val = units * p + cash;
+        if (shares) { const nav = val / shares; peak = Math.max(peak, nav); dd = Math.max(dd, 1 - nav / peak); }
+        let want = inPos;
+        if (m === 'dca') want = true;
+        else if (m === 'trend') { const mi = P.mi[Math.max(0, i - lag)]; if (mi >= 9) want = P.mo.p[mi] > P.mo.s10[mi]; }
+        else { const v = votes[i - lag]; if (v != null) { if (v > 0.1) want = true; else if (v < -0.1) want = false; } }
+        if (mk !== lastMonth) { lastMonth = mk; const nav = shares ? (units * p + cash) / shares : 1; cash += 100; inv += 100; shares += 100 / nav; flows.push([k[i].t, -100]); if (m === 'dca') { units += cash * (1 - fee) / p; cash = 0; trades++; } }
+        if (m !== 'dca') {
+          if (want && cash > 0) { units += cash * (1 - fee) / p; cash = 0; if (!inPos) trades++; inPos = true; }
+          else if (!want && units > 0) { cash += units * p * (1 - fee); units = 0; trades++; inPos = false; }
+          else inPos = want && units > 0 ? true : inPos && want;
+        }
+        if (i === k.length - 1 || new Date(k[i + 1].t).getUTCMonth() !== d.getUTCMonth()) curve.push({ t: k[i].t, v: units * p + cash, inv });
+      }
+      const end = units * k[k.length - 1].c + cash, nav1 = end / shares; peak = Math.max(peak, nav1); dd = Math.max(dd, 1 - nav1 / peak);
+      flows.push([k[k.length - 1].t, end]);
+      const t0 = flows[0][0], npv = r => flows.reduce((a, x) => a + x[1] / Math.pow(1 + r, (x[0] - t0) / 31557600000), 0);
+      let lo = -0.99, hi = 20; for (let q = 0; q < 80; q++) { const mid = (lo + hi) / 2; npv(mid) > 0 ? lo = mid : hi = mid; }
+      res[m] = { inv, end, mult: end / inv, irr: lo, dd, trades, curve, from: k[from].t, to: k[k.length - 1].t };
+    }
+    return res;
+  }
+
   // ---------- Ampel für Spot-Käufe ----------
+  const dateDe = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  function ampLight(A, o = {}) {
+    if (!A) return { c: 'grey', reason: 'nodata', label: 'Keine Daten', why: 'Tageskurse fehlen.' };
+    const v = A.live.verdict, n = A.live.buy + A.live.neutral + A.live.sell, cnt = `${A.live.buy} von ${n} Indikatoren auf Kaufen, ${A.live.sell} auf Verkaufen.`;
+    const since = A.state.since ? ` Signal seit ${dateDe(A.state.since)}.` : '';
+    let L;
+    if (A.state.state === 1 && v.c !== 'red') L = { c: v.c === 'green' ? 'green' : 'yellow', reason: 'up', label: v.c === 'green' ? v.label : 'Neutral, investiert bleiben', why: `${cnt} Ampel-Regel: investiert sein.${since}` };
+    else if (A.state.state === 1) L = { c: 'yellow', reason: 'wobble', label: `${v.label} (zählt ab Tagesschluss)`, why: `${cnt} Heute kippt es Richtung Verkaufen. Das zählt erst, wenn der Tag so schließt.${since}` };
+    else if (v.c === 'green') L = { c: 'yellow', reason: 'turn', label: `${v.label} (zählt ab Tagesschluss)`, why: `${cnt} Heute dreht es Richtung Kaufen. Das zählt erst, wenn der Tag so schließt.${since}` };
+    else L = { c: 'red', reason: 'down', label: v.c === 'red' ? v.label : 'Neutral, Bargeld bleiben', why: `${cnt} Ampel-Regel: Bargeld halten.${since}` };
+    if (L.reason === 'up' && L.c === 'green' && (o.block || o.warn)) L = { ...L, c: 'yellow', reason: 'block', label: 'Heute warten', why: o.block ? `${o.block.name} ${fmtIn(o.block.t - (o.now || Date.now()))}. Erst danach kaufen, am besten morgen.` : `Risikomeldung: „${o.warn}“. Heute lieber nicht kaufen.` };
+    return L;
+  }
   function spotLight(st, o = {}) {
+    if (o.amp !== undefined) return ampLight(o.amp, o);
     if (!st || st.error) return { c: 'grey', reason: 'nodata', label: 'Keine Daten', why: (st && st.error) || 'Kurse fehlen.' };
     const line = px(st.s10); let L;
     if (st.trend === 1 && st.liveSide === 1) L = { c: 'green', reason: 'up', label: 'Aufwärtstrend', why: `Über der 10-Monats-Linie (${line}).` };
@@ -540,11 +770,11 @@ const MR = (() => {
   function spotToday(cfg, info, ctx = {}) {
     const P = spotPlan(cfg, info); let now = 0, wait = 0;
     const rows = P.rows.map(r => {
-      const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now });
+      const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now, ...(P.method === 'amp' ? { amp: (I && I.amp) || null } : {}) });
       const x = { ...r, light: L, now: ctx.done ? 0 : r.buy, wait: 0, cond: '' };
       if (!ctx.done && r.buy > 0.5) {
         if (L.reason === 'block') { x.wait = r.buy; x.now = 0; x.cond = ctx.block ? `nach dem Termin (${ctx.block.name}), am besten morgen` : 'wenn die Risikomeldung geklärt ist'; }
-        else if (L.reason === 'wobble' && P.method !== 'dca') { const part = P.method === 'mix' ? Math.max(0, r.buy - r.share / 2) : r.buy; x.wait = part; x.now = r.buy - part; x.cond = `erst, wenn der Kurs wieder über ${px(st.s10)} liegt`; }
+        else if (L.reason === 'wobble' && P.method !== 'dca' && P.method !== 'amp') { const part = P.method === 'mix' ? Math.max(0, r.buy - r.share / 2) : r.buy; x.wait = part; x.now = r.buy - part; x.cond = `erst, wenn der Kurs wieder über ${px(st.s10)} liegt`; }
       }
       x.nowQty = x.now > 0.5 && I && I.price ? x.now / I.price : null;
       now += x.now; wait += x.wait; return x;
@@ -564,6 +794,20 @@ const MR = (() => {
   // Was sagt die Regel zu einem Wert, den ich schon habe?
   function pfAdvice(it, method) {
     const st = it.st;
+    if (method === 'amp') {
+      const A = it.amp;
+      if (!A) return { c: 'grey', label: 'Keine Daten', text: 'Für diesen Wert gibt es gerade keine Tageskurse.' };
+      const pl = it.pl == null ? '' : it.pl >= 0 ? ` Du bist ${sg(it.pl * 100, 0)} % im Plus: Ein Verkauf würde den Gewinn sichern.` : ` Du bist ${sg(it.pl * 100, 0)} % im Minus: Ein Verkauf würde den Verlust begrenzen.`;
+      const v = A.live.verdict, cnt = `Indikatoren: ${A.live.buy} Kaufen, ${A.live.neutral} Neutral, ${A.live.sell} Verkaufen.`;
+      let a;
+      if (A.state.state === 1 && v.c !== 'red') a = { c: 'green', label: 'Halten', text: `Ampel ${v.label}. ${cnt}` };
+      else if (A.state.state === 1) a = { c: 'yellow', label: 'Halten, Warnsignal', text: `Heute ${v.label}. Schließt der Tag so, sieht die Ampel-Regel einen Verkauf vor. ${cnt}` };
+      else a = { c: 'red', label: 'Verkauf prüfen', sell: 1, text: `Ampel ${v.label}${A.state.since ? ` seit ${dateDe(A.state.since)}` : ''}: Die Ampel-Regel hält in dieser Lage Bargeld. ${cnt}${pl}` };
+      if (it.over && a.c === 'green') a = { ...a, c: 'yellow', label: 'Halten, nicht nachkaufen', text: `${a.text} Der Anteil ist mit ${Math.round(it.shareInv * 100)} % deutlich größer als dein Ziel (${Math.round(it.target * 100)} %).` };
+      if (it.meme) a = { ...a, c: a.c === 'green' ? 'yellow' : a.c, text: `${a.text} Meme-Coin: sehr hohes Risiko und nicht Teil deiner Regeln.` };
+      else if (!it.big) a = { ...a, text: `${a.text} Kein großer Wert: höheres Risiko als Bitcoin oder Gold.` };
+      return a;
+    }
     if (!st || st.error) return { c: 'grey', label: 'Keine Daten', text: 'Für diesen Wert gibt es gerade keine Monatskurse.' };
     const up = st.trend === 1, live = st.liveSide === 1, line = px(st.s10);
     const pl = it.pl == null ? '' : it.pl >= 0 ? ` Du bist ${sg(it.pl * 100, 0)} % im Plus: Ein Verkauf würde den Gewinn sichern.` : ` Du bist ${sg(it.pl * 100, 0)} % im Minus: Ein Verkauf würde den Verlust begrenzen.`;
@@ -584,7 +828,7 @@ const MR = (() => {
     const items = (cfg.pf || []).map(e => {
       const I = info[e.sym] || {}, st = I.st, price = I.price != null ? I.price : st && !st.error ? st.price : null;
       const value = price != null ? e.qty * price : null, cost = e.avg > 0 ? e.qty * e.avg : null;
-      return { sym: e.sym, qty: e.qty, avg: e.avg, name: ltAsset(e.sym).name, price, value, cost, st,
+      return { sym: e.sym, qty: e.qty, avg: e.avg, name: ltAsset(e.sym).name, price, value, cost, st, amp: I.amp,
         pl: value != null && cost ? value / cost - 1 : null, plAbs: value != null && cost ? value - cost : null,
         big: LT.some(a => a.sym === e.sym), meme: isMeme(e.sym), target: sumW ? (+w[e.sym] || 0) / sumW : 0 };
     });
@@ -889,6 +1133,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

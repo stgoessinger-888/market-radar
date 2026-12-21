@@ -21,6 +21,11 @@ const MR = globalThis.MR;
   const dec = MR.decide(an, { meta: MR.meta('BTC'), news: MR.newsFor(items, MR.meta('BTC'), 1), macro: MR.macro(MR.events(), 0), fg: 50, pos: 'none', thr: 70, minCrv: 1.5, now: 0 });
   MR.market([{ sym: 'BTC', meta: MR.meta('BTC'), an, dec, chg: 1 }], { macro: MR.macro(MR.events(), 0), fg: { value: 50, cls: 'Neutral' }, thr: 70, now: 0, newsAll: MR.newsFor(items, { name: 'Krypto', keys: ['bitcoin'], crypto: true }, 1) });
   MR.signalCheck({ t: 0, dir: 1, entry: 100, stop: 98, target: 104, status: 'offen', m24: null }, k, 1e9, 1e8);
+  // Indikator-Ampel einmal auf Tageskerzen durchrechnen
+  const d = []; p = 100;
+  for (let i = 0; i < 420; i++) { const o = p; p = p * (1 + Math.sin(i / 11) * 0.02); d.push({ t: Date.UTC(2025, 0, 1) + i * 864e5, o, h: Math.max(o, p) * 1.01, l: Math.min(o, p) * 0.99, c: p, v: 1 }); }
+  const mo = MR.ltFromDaily(d, Date.UTC(2026, 3, 1)), P = MR.ratePrep(d, { months: mo, crypto: true, pi: true });
+  MR.rateAt(P, 419, {}, true); MR.rateState(P, 418); MR.ltState(mo);
 }
 
 const BIN = 'https://data-api.binance.vision/api/v3';
@@ -177,6 +182,7 @@ function statusText(st, env) {
   lines.push('');
   for (const r of st.coins) if (r.code) lines.push(`${ICON[r.code] || '•'} ${esc(r.name)}: ${esc(r.label)}${r.total != null ? ` (${r.total})` : ''} · ${usd(r.price)}`);
   if (st.strat) lines.push('', `Strategie: ${esc(st.strat)} · ${TFL[st.tf]}-Kerzen`);
+  if (st.amp && st.amp.list && st.amp.list.length) lines.push('', '🚦 Ampel (Spot): ' + st.amp.list.map(a => `${a.state === 1 ? '🟢' : '🔴'} ${esc(MR.ltAsset(a.sym).name)} ${esc(a.label)}`).join(' · '));
   if (st.macro && st.macro.length) { lines.push(''); lines.push(st.macro.slice(0, 5).map(m => `${esc(m.name)} ${de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1)}${m.unit === '%' ? ' %' : ''}`).join(' · ')); }
   lines.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a>`);
   return lines.join('\n');
@@ -247,26 +253,51 @@ async function checkTask(e, now, src) {
   return MR.signalCheck(e, ks, now, HOLD[e.tf] * TFMS[e.tf]);
 }
 // Langfrist-Check: Monatsschluss gegen 10-Monats-Linie (Binance, ersatzweise Kraken-Tageskerzen)
-async function ltTask(env, syms, now, src) {
-  const B = budget(18), out = {};
-  for (const a of syms.map(MR.ltAsset)) {
+// Langfrist je Wert: Monatsschluss gegen 10-Monats-Linie und Indikator-Ampel (Binance, ersatzweise Kraken-Tageskerzen).
+// Ein Wert pro Aufruf, damit jeder Aufruf im Rechenlimit bleibt.
+async function ltOne(sym, now, src) {
+  const B = budget(4), a = MR.ltAsset(sym), base = a.fut ? 'https://fapi.binance.com/fapi/v1/klines' : `${BIN}/klines`, out = {};
+  let months = null, days = null;
+  if (a.fut || src !== 'kraken') {
     try {
-      let months = null;
-      if (a.fut) months = MR.ltMonths(await B.json(`https://fapi.binance.com/fapi/v1/klines?symbol=${a.pair}&interval=1M&limit=40`), now);
-      else {
-        if (src !== 'kraken') { try { months = MR.ltMonths(await B.json(`${BIN}/klines?symbol=${a.pair}&interval=1M&limit=40`), now); } catch (e) { if (e.status === 451 || e.status === 403) src = 'kraken'; } }
-        if (!months) months = MR.ltFromDaily(await klines(B, { src: 'kraken', srcT: Date.now() }, a.pair.replace(/USDT$/, ''), '1d', 720), now);
-      }
-      const st = MR.ltState(months);
-      out[a.sym] = st.error ? { error: st.error } : { trend: st.trend, flip: st.flip, since: st.since, s10: st.s10, close: st.close, closeT: st.closeT, price: st.price, liveSide: st.liveSide, maxDD: st.maxDD };
-    } catch (e) { out[a.sym] = { error: e.status === 451 || e.status === 403 ? 'Börse von hier nicht erreichbar' : e.message }; }
+      const [m, d] = await Promise.all([B.json(`${base}?symbol=${a.pair}&interval=1M&limit=60`), B.json(`${base}?symbol=${a.pair}&interval=1d&limit=1000`)]);
+      months = MR.ltMonths(m, now); days = d.map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+    } catch (e) { if (a.fut) throw e; }
+  }
+  if (!days) { days = await klines(B, { src: 'kraken', srcT: Date.now() }, a.pair.replace(/USDT$/, ''), '1d', 720); months = MR.ltFromDaily(days, now); }
+  const st = MR.ltState(months);
+  out.lt = st.error ? { error: st.error } : { trend: st.trend, flip: st.flip, since: st.since, s10: st.s10, close: st.close, closeT: st.closeT, price: st.price, liveSide: st.liveSide, maxDD: st.maxDD };
+  if (days.length >= 260) {
+    const P = MR.ratePrep(days, { months, crypto: a.kind === 'Krypto', pi: sym === 'BTC', sym }), n = days.length, L = MR.rateAt(P, n - 1, {}, true);
+    out.amp = { live: { total: L.total, verdict: L.verdict, buy: L.buy, neutral: L.neutral, sell: L.sell }, state: MR.rateState(P, n - 2), price: days[n - 1].c };
   }
   return out;
 }
+async function ltTask(env, syms, now, src) {
+  const out = {};
+  for (const sym of syms) { try { out[sym] = await ltOne(sym, now, src); } catch (e) { out[sym] = { error: e.status === 451 || e.status === 403 ? 'Börse von hier nicht erreichbar' : e.message }; } }
+  return out;
+}
+const ltRes = all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v && v.lt ? v.lt : { error: (v && v.error) || 'keine Daten' }]));
+function ltInfoOf(all) {
+  return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { st: v && v.lt && !v.lt.error ? v.lt : { error: (v && (v.error || (v.lt && v.lt.error))) || 'keine Daten' }, price: v && ((v.lt && v.lt.price) || (v.amp && v.amp.price)), amp: v && v.amp ? { live: v.amp.live, state: v.amp.state } : undefined }]));
+}
+function ampText(flips, all, sp, env) {
+  const DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' }, info = ltInfoOf(all), V = MR.pfView(sp, info), lines = ['🚦 <b>Ampel-Wechsel</b>', ''];
+  for (const f of flips) {
+    const A = all[f.sym].amp, L = A.live, nm = MR.ltAsset(f.sym).name, it = V.items.find(x => x.sym === f.sym), inPlan = sp.w[f.sym] > 0;
+    lines.push(`${A.state.state === 1 ? '🟢' : '🔴'} <b>${esc(nm)}</b>: jetzt ${A.state.state === 1 ? 'Kaufen' : 'Verkaufen'} · Note ${MR.sg(L.total, 2)} (${L.buy} Kaufen, ${L.neutral} Neutral, ${L.sell} Verkaufen)`);
+    lines.push(`    → Ampel-Regel: ${A.state.state === 1 ? (inPlan ? 'wieder investieren, laut Plan kaufen' : 'investiert sein') : 'Bargeld halten, nichts nachkaufen'}${it && A.state.state === -1 ? `. Du hast ${esc(nm)} im Portfolio: Verkauf prüfen` : ''}.`);
+  }
+  const rest = Object.entries(all).filter(([k, v]) => v && v.amp && !flips.some(f => f.sym === k)).map(([k, v]) => `${DOT[v.amp.state.state === 1 ? 'green' : 'red']} ${esc(MR.ltAsset(k).name)}`);
+  if (rest.length) lines.push('', 'Unverändert: ' + rest.join(' · '));
+  lines.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
+  return lines.join('\n');
+}
 function ltText(res, sp, env, now) {
   const mon = new Date(now).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'Europe/Vienna' });
-  const any = Object.values(res).find(x => x && x.closeT), DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' };
-  const info = Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { st: v && !v.error ? v : { error: (v && v.error) || 'keine Daten' }, price: v && v.price }]));
+  const any = Object.values(res).map(x => x && x.lt).find(x => x && x.closeT), DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' };
+  const info = ltInfoOf(res);
   const lines = [`📅 <b>Langfrist-Check ${esc(mon)}</b>`];
   if (any) lines.push(`Monatsschluss ${esc(new Date(any.closeT).toLocaleDateString('de-AT', { month: 'long', timeZone: 'UTC' }))} gegen die 10-Monats-Linie.`);
   const T = MR.spotToday(sp, info, { now });
@@ -274,7 +305,7 @@ function ltText(res, sp, env, now) {
     lines.push('', `<b>Dein Plan (${esc(MR.LT_METHODS[T.method])})</b>`);
     for (const r of T.rows) {
       const L = r.light, what = L.reason === 'nodata' ? 'keine Daten' : r.now > 0.5 && r.toRes < 0.5 ? 'kaufen' : r.now > 0.5 ? 'nur einen Teil kaufen' : 'nichts kaufen, Geld zur Seite legen';
-      lines.push(`${DOT[L.c] || '⚪'} ${esc(r.name)}: ${esc(L.label)}${res[r.sym] && res[r.sym].flip ? ' (NEU)' : ''} → ${what}`);
+      lines.push(`${DOT[L.c] || '⚪'} ${esc(r.name)}: ${esc(L.label)}${res[r.sym] && res[r.sym].lt && res[r.sym].lt.flip && T.method !== 'amp' ? ' (NEU)' : ''} → ${what}`);
     }
   }
   const V = MR.pfView(sp, info);
@@ -431,7 +462,7 @@ async function run(env, now = Date.now(), ctx = null) {
     market: { score: mk.score, verdict: mk.verdict, line: mk.line, bullets: mk.bullets },
     coins: coins.map(c => ({ sym: c.sym, name: c.name, price: c.price, chg24: c.chg24, code: c.code, label: c.label, text: c.text, total: c.total, trend: c.trend })),
     codes: Object.fromEntries(coins.map(c => [c.sym, c.code])),
-    macro: cache.macro ? cache.macro.items : [], fg: cache.fg || null, newsT: cache.news ? cache.news.t : null
+    macro: cache.macro ? cache.macro.items : [], fg: cache.fg || null, newsT: cache.news ? cache.news.t : null, amp: cache.amp || null
   };
 
   // Morgenbericht
@@ -440,15 +471,25 @@ async function run(env, now = Date.now(), ctx = null) {
     cache.reportDay = vp.day;
     await tgSend(B, env, chat, reportText(state, env, log.filter(e => e.status === 'offen')));
   }
-  // Langfrist-Check am Monatsanfang (Tag 1 bis 3, ab der Uhrzeit des Morgenberichts)
+  // Langfrist: einmal am Tag ab der Uhrzeit des Morgenberichts (Ampel-Wechsel), am 1. bis 3. des Monats zusätzlich der Monatscheck
   const ym = vp.day.slice(0, 7), dom = +vp.day.slice(8, 10);
-  if (chat && N.lt && dom <= 3 && vp.hour >= N.reportHour && cache.ltMonth !== ym && B.left() > 2) {
-    try {
-      const w = st.spot.w, plan = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
-      const syms = [...new Set([...(plan.length ? plan : ['BTC', 'ETH', 'GOLD', 'SILVER']), ...st.spot.pf.map(e => e.sym)])].slice(0, 12);
-      const res = await task('lt', syms, now, cache.src);
-      if (Object.values(res).some(x => x && !x.error)) { cache.ltMonth = ym; cache.lt = { t: now, res }; await tgSend(B, env, chat, ltText(res, st.spot, env, now)); }
-    } catch (e) { errors.push('Langfrist-Check: ' + e.message); }
+  const wantMonth = dom <= 3 && cache.ltMonth !== ym, wantDay = st.spot.method === 'amp' && cache.ampDay !== vp.day;
+  if (chat && N.lt && vp.hour >= N.reportHour && (wantMonth || wantDay)) {
+    const w = st.spot.w, plan = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
+    const syms = [...new Set([...(plan.length ? plan : ['BTC', 'ETH', 'GOLD', 'SILVER']), ...st.spot.pf.map(e => e.sym)])].slice(0, 10).filter((_, i) => i < Math.max(0, B.left() - 4));
+    if (syms.length) {
+      const parts = await Promise.all(syms.map(sym => task('lt', [sym], now, cache.src).catch(e => ({ [sym]: { error: e.message } }))));
+      const all = Object.assign({}, ...parts), okAll = Object.values(all).some(x => x && !x.error);
+      if (okAll) {
+        cache.ampDay = vp.day;
+        const prevS = cache.ampState || {}, flips = [];
+        for (const [sym, v] of Object.entries(all)) if (v && v.amp) { const s0 = prevS[sym]; if (s0 != null && s0 !== v.amp.state.state) flips.push({ sym }); prevS[sym] = v.amp.state.state; }
+        cache.ampState = prevS;
+        cache.amp = { t: now, list: Object.entries(all).filter(([, v]) => v && v.amp).map(([k, v]) => ({ sym: k, label: v.amp.live.verdict.label, state: v.amp.state.state })) };
+        if (wantMonth) { cache.ltMonth = ym; await tgSend(B, env, chat, ltText(all, st.spot, env, now)); }
+        else if (flips.length && st.spot.method === 'amp') await tgSend(B, env, chat, ampText(flips, all, st.spot, env));
+      } else errors.push('Langfrist: keine Kurse erreichbar');
+    }
   }
 
   const writes = [kvPut(env, 'state', state), kvPut(env, 'cache', cache)];
@@ -513,4 +554,4 @@ export default {
   fetch: (req, env, ctx) => handle(req, env, ctx).catch(e => json(env, { error: 'Serverfehler: ' + e.message }, 500)),
   scheduled: (ev, env, ctx) => { ctx.waitUntil(run(env, ev.scheduledTime || Date.now(), ctx).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
 };
-export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, ltText };
+export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, ltText, ampText };

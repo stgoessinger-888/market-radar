@@ -98,6 +98,18 @@ console.log('  ' + (ltMsg || 'keine Langfrist-Nachricht').split('\n').join('\n  
 ok(ltMsg && /Dein Plan \(Trendregel\)/.test(ltMsg) && /Bitcoin/.test(ltMsg) && /Gold/.test(ltMsg) && !/Ethereum/.test(ltMsg) && /Dein Portfolio/.test(ltMsg), 'Langfrist-Check am Monatsanfang: Ampel für Plan und Portfolio');
 const nL2 = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
 ok(!sent.slice(nL2).some(m => /Langfrist-Check/.test(m.text)), 'Langfrist-Check nur einmal im Monat');
+// Ampel-Regel: täglicher Check, Meldung nur bei einem Wechsel
+await req('/api/settings', 'PUT', { settings: { spot: { on: false, method: 'amp', w: { BTC: 50, GOLD: 50 }, pf: [{ sym: 'BTC', qty: 0.1 }] }, updated: NOW + 3 } });
+clock = Date.UTC(2027, 1, 2, 8, 5); let nA = sent.length; await W.run(env, clock, ctx);
+let cacheKV = JSON.parse(store.get('cache'));
+ok(cacheKV.ampState && cacheKV.ampState.BTC != null && cacheKV.ampState.GOLD != null && !sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel: erster Tag merkt sich den Stand, ohne Meldung');
+cacheKV.ampState.BTC = -cacheKV.ampState.BTC; store.set('cache', JSON.stringify(cacheKV));
+clock = Date.UTC(2027, 1, 3, 8, 5); nA = sent.length; await W.run(env, clock, ctx);
+const ampMsg = sent.slice(nA).map(m => m.text).find(t => /Ampel-Wechsel/.test(t));
+console.log('  ' + (ampMsg || 'keine Ampel-Meldung').split('\n').join('\n  '));
+ok(ampMsg && /Bitcoin/.test(ampMsg) && /Note/.test(ampMsg) && !/Gold<\/b>: jetzt/.test(ampMsg), 'Ampel-Wechsel wird gemeldet, nur für den Wert, der gewechselt hat');
+nA = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
+ok(!sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel-Check nur einmal am Tag');
 r = await req('/api/state'); const s = await r.json();
 ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram.owner === 'Stefan' && s.state && Array.isArray(s.log), 'Zustand für die App abrufbar (nur von der eigenen App-Adresse)');
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');
