@@ -71,6 +71,14 @@ let r = await req('/api/settings', 'PUT', { settings: { wl: ['btc', 'eth', '<x>'
 ok(r.status === 200 && (await r.json()).settings.wl.join() === 'BTC,ETH,X', 'Einstellungen speichern und bereinigen');
 r = await req('/api/settings', 'PUT', { settings: { wl: ['SOL'], updated: NOW - 1000 } });
 ok((await r.json()).kept === 'server', 'Ältere Einstellungen überschreiben neuere nicht');
+r = await req('/api/settings', 'PUT', { settings: { tf: '4h', thr: 50, strat: { exit: 'trail', stop: 7, side: 'long', entry: 'quatsch' }, updated: NOW + 1 } });
+const cs = (await r.json()).settings.strat;
+ok(cs.exit === 'trail' && cs.stop === 1.5 && cs.side === 'long' && cs.entry === 'score', 'Strategie wird gespeichert und bereinigt');
+const nT = sent.length; st = await W.run(env, NOW + 9e5, ctx);
+const logT = JSON.parse(store.get('log')).filter(e => e.tf === '4h');
+console.log('  Strategie-Lauf:', st.strat, '| neue 4h-Signale', logT.length);
+ok(st.strat.includes('nachgezogener Stop') && logT.every(e => e.trail === 1.5 && e.target === null && e.atr > 0 && e.dir === 1), 'Server nutzt die Strategie: nur Long, nachgezogener Stop');
+ok(logT.length === 0 || sent.slice(nT).some(m => /kein festes Ziel/.test(m.text)), 'Telegram-Signal nennt den nachgezogenen Stop');
 r = await req('/api/state'); const s = await r.json();
 ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram.owner === 'Stefan' && s.state && Array.isArray(s.log), 'Zustand für die App abrufbar (nur von der eigenen App-Adresse)');
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-21.5">
+<meta name="mr-version" content="2026-12-21.6">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -181,7 +181,7 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 </form>
 <div class="risk" id="risk"></div>
 <ul class="pw" id="pWarn"></ul>
-<p class="small mute">Vorschlag: Stop 1,5× ATR vom Einstieg, Ziel am nächsten Widerstand (Long) bzw. an der nächsten Unterstützung (Short). Liquidationspreis grob geschätzt (isolierte Margin, ohne Gebühren). Maßgeblich ist der Wert deiner Börse.</p>
+<p class="small mute">Vorschlag: Stop nach deiner Strategie (Standard 1,5× ATR) vom Einstieg, Ziel am nächsten Widerstand (Long) bzw. an der nächsten Unterstützung (Short). Liquidationspreis grob geschätzt (isolierte Margin, ohne Gebühren). Maßgeblich ist der Wert deiner Börse.</p>
 </div>
 </div>
 </div>
@@ -229,6 +229,29 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 <p class="small mute" id="btMsg"></p>
 <div id="btOut"></div>
 <p class="small mute">So rechnet der Backtest: Signal am Ende einer Kerze, Einstieg zur Eröffnung der nächsten, Stop beim 1,5-Fachen der ATR, Ziel am nächsten Widerstand bzw. an der nächsten Unterstützung. Ausstieg spätestens nach einer festen Haltedauer. 0,1 % Gebühren je Seite sind abgezogen. Berühren Stop und Ziel dieselbe Kerze, zählt vorsichtig der Stop. Fear &amp; Greed fließt mit den damaligen Werten ein. Nachrichten und US-Termine der Vergangenheit sind nicht hinterlegt und zählen neutral. Vergangene Ergebnisse sind keine Garantie für die Zukunft.</p>
+</div>
+</section>
+
+<section id="lab">
+<style>
+.lab td.v{white-space:normal;min-width:220px}
+.lab tr.cur td{background:var(--card)}
+.lab .hold{font-weight:600}
+.lab button{min-height:34px;font-size:14px;padding:0 10px}
+.grp th{border-bottom:0;padding-bottom:0;font-size:12px}
+</style>
+<div class="wrap">
+<div class="head"><h2>Strategie-Labor</h2><p>Vergleicht 96 Varianten der Strategie auf allen Werten deiner Watchlist: Einstieg ab Score oder beim Rücksetzer, Stop 1,5×, 2× oder 3× ATR, festes Ziel oder nachgezogener Stop, mit oder ohne Trend- und ADX-Filter, Long und Short oder nur Long. Die beste Einstellung wird nur in der <b>ersten Hälfte</b> des Zeitraums gesucht und dann in der <b>zweiten Hälfte</b> geprüft, die sie nie gesehen hat.</p></div>
+<p id="labCur"></p>
+<form class="btc" id="labf">
+<label>Zeitraum<select id="labPer"><option value="365">1 Jahr</option><option value="730" selected>2 Jahre</option></select></label>
+<button type="submit" id="labGo">Labor starten</button>
+<button type="button" id="labReset">Strategie auf Standard</button>
+</form>
+<div class="prog" id="labProg" hidden><b></b></div>
+<p class="small mute" id="labMsg"></p>
+<div id="labOut" class="lab"></div>
+<p class="small mute">„Hält“ heißt: Auch im Prüfzeitraum mindestens 10 Trades, im Schnitt im Plus und Profit-Faktor ab 1,1. Je öfter man das Labor startet und nachjustiert, desto größer ist die Gefahr, nur zufällig gute Varianten zu finden. Auch eine Variante, die hält, ist keine Garantie.</p>
 </div>
 </section>
 
@@ -329,7 +352,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-<script src="logic.js?v=2026-12-21.5"></script>
+<script src="logic.js?v=2026-12-21.6"></script>
 
 <script>
 {
@@ -365,6 +388,8 @@ S.srv = store.get('srv', { url: '', key: '' });
 S.notifyCfg = store.get('notifyCfg', { signals: true, events: true, news: true, report: true, reportHour: 8, results: true });
 S.updated = store.get('updated', 0);
 S.remote = null;
+S.strat = MR.cleanStrat(store.get('strat', null));
+S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
 
 async function getJSON(url, ms = 12000) {
@@ -483,7 +508,7 @@ function computeAll() {
     }).filter(Boolean);
     const fresh = d.k && d.tf === S.tf && Date.now() - d.t < 5 * 60e3;
     d.an = fresh ? MR.analyze(d.k, { funding: meta.crypto ? S.fund[sym] : undefined, htf, label: TFL[S.tf] }) : { error: d.k && d.tf === S.tf ? 'Kursdaten seit über 5 Minuten nicht aktualisiert. Signale sind ausgesetzt.' : (d.err || 'Lädt …') };
-    d.dec = MR.decide(d.an, { meta, news: MR.newsFor(items, meta, now), macro: S.macro, fg: S.fg ? S.fg.value : null, pos: S.pos[sym], thr: S.thr, minCrv: S.minCrv, now });
+    d.dec = MR.decide(d.an, { meta, news: MR.newsFor(items, meta, now), macro: S.macro, fg: S.fg ? S.fg.value : null, pos: S.pos[sym], thr: S.thr, minCrv: S.minCrv, strat: S.strat, now });
   }
   const list = S.wl.map(sym => { const t = S.tick[sym + 'USDT']; return { sym, meta: MR.meta(sym), an: S.data[sym] && S.data[sym].an, dec: S.data[sym] && S.data[sym].dec, chg: t ? +t.priceChangePercent : null }; });
   S.market = MR.market(list, { macro: S.macro, fg: S.fg, thr: S.thr, now, newsAll: MR.newsFor(items, { name: 'Krypto', keys: ['bitcoin', 'crypto', 'krypto'], crypto: true }, now) });
@@ -616,7 +641,7 @@ function renderPlan() {
   const dsel = $('pDir').value, dir = dsel === 'auto' ? (an.dir || 1) : +dsel;
   const o = {};
   for (const k of ['entry', 'stop', 'target']) if (S.pl.edited[k]) o[k] = S.pl.vals[k];
-  const p = MR.plan(an, dir, o);
+  const p = MR.plan(an, dir, { ...o, stopAtr: S.strat.stop });
   const ids = { entry: 'pEntry', stop: 'pStop', target: 'pTarget' };
   for (const k in ids) if (!S.pl.edited[k]) setv(ids[k], +fromUsd(p[k]).toFixed(dp(fromUsd(p[k]))));
   $('pHint').textContent = dsel === 'auto' ? (an.dir ? `Richtung aus dem Signal: ${dir === 1 ? 'Long' : 'Short'}` : 'Kein klarer Trend: als Long gerechnet') : (an.dir === -dir ? 'Achtung: gegen den aktuellen Trend geplant' : '');
@@ -638,6 +663,7 @@ function renderPlan() {
   if (z.stopBeyondLiq) W.push('Dein Stop liegt hinter dem Liquidationspreis: Die Börse würde dich vorher zwangsschließen. Hebel senken.');
   if (p.valid && !ok) W.push(`Chance-Risiko unter deinem Minimum von 1 : ${MR.de(S.minCrv, 1)}. So lohnt sich der Trade eher nicht.`);
   if (d.dec && d.dec.action.code === 'pause') W.push('Die App rät gerade: heute nicht traden.');
+  if (S.strat.exit === 'trail') W.push(`Deine Strategie zieht den Stop nach (Abstand ${MR.de(S.strat.stop, 1)}× ATR). Das Ziel hier ist nur zur Orientierung.`);
   if (p.dir === -1 && z.lev === 1) W.push('Short geht nur über Futures oder Margin, nicht im normalen Spot-Handel. Bei 1× Hebel liegt die Liquidation erst etwa beim doppelten Kurs.');
   $('pWarn').innerHTML = W.length ? W.map(w => `<li>${esc(w)}</li>`).join('') : '<li class="ok">Rechnung passt: Größe, Risiko und Chance-Risiko liegen im Rahmen.</li>';
 }
@@ -726,7 +752,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -736,8 +762,8 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify();
   if (tfChanged && CH) CH.key = '';
@@ -804,7 +830,7 @@ function logSignals() {
     const dir = code === 'long' ? 1 : -1;
     if (S.log.some(e => e.sym === sym && e.tf === S.tf && e.dir === dir && (e.status === 'offen' || now - e.t < 12 * 3600e3))) continue;
     const p = d.dec.plan;
-    S.log.unshift({ id: now + '-' + sym, sym, tf: S.tf, t: now, dir, entry: p.entry, stop: p.stop, target: p.target, crv: p.crv, score: d.dec.total, status: 'offen', r: null, m24: null });
+    S.log.unshift({ id: now + '-' + sym, sym, tf: S.tf, t: now, dir, entry: p.entry, stop: p.stop, stop0: p.stop, target: p.target, trail: p.trail || null, atr: p.atr || null, crv: p.crv, score: d.dec.total, status: 'offen', r: null, m24: null });
     changed = true;
   }
   if (S.log.length > 300) S.log.length = 300;
@@ -831,12 +857,12 @@ function renderLog() {
   const L = fromSrv ? S.remote.log : S.log, done = L.filter(e => e.status !== 'offen'), wins = done.filter(e => e.r > 0), sum = done.reduce((a, e) => a + e.r, 0);
   const tile = (a, b, c, cl = '') => `<div><div class="small mute">${a}</div><div class="num ${cl}">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`;
   $('logKpi').innerHTML = tile('Signale', String(L.length), `${L.length - done.length} noch offen`)
-    + tile('Abgeschlossen', String(done.length), `Ziel ${done.filter(e => e.status === 'ziel').length} · Stop ${done.filter(e => e.status === 'stop').length} · Zeit ${done.filter(e => e.status === 'zeit').length}`)
+    + tile('Abgeschlossen', String(done.length), `Ziel ${done.filter(e => e.status === 'ziel' || e.status === 'trail').length} · Stop ${done.filter(e => e.status === 'stop').length} · Zeit ${done.filter(e => e.status === 'zeit').length}`)
     + tile('Trefferquote', done.length ? MR.de(wins.length / done.length * 100, 0) + ' %' : '–', 'Anteil mit Gewinn')
     + tile('Summe', done.length ? rFmt(sum) : '–', done.length ? `Ø ${rFmt(sum / done.length)} je Signal` : 'noch nichts abgeschlossen', sum > 0 ? 'up' : sum < 0 ? 'down' : '');
-  const ST = { offen: ['t-wait', 'offen'], ziel: ['t-long', 'Ziel erreicht'], stop: ['t-short', 'Stop erreicht'], zeit: ['t-pause', 'Zeit abgelaufen'] };
+  const ST = { offen: ['t-wait', 'offen'], ziel: ['t-long', 'Ziel erreicht'], stop: ['t-short', 'Stop erreicht'], trail: ['t-long', 'Nachgezogener Stop'], zeit: ['t-pause', 'Zeit abgelaufen'] };
   $('logTbl').innerHTML = L.length ? '<thead><tr><th>Zeit</th><th>Wert</th><th>Signal</th><th class="n">Score</th><th class="n">Einstieg</th><th class="n">Stop / Ziel</th><th>Status</th><th class="n">Ergebnis</th><th class="n">nach 24 Std.</th></tr></thead><tbody>'
-    + L.slice(0, 40).map(e => `<tr><td>${esc(dateTime(e.t))}</td><td>${esc(MR.meta(e.sym).name)} <span class="small mute">${esc(TFL[e.tf] || e.tf)}</span></td><td class="${e.dir === 1 ? 'up' : 'down'}">${e.dir === 1 ? 'Long' : 'Short'}</td><td class="n">${e.score}</td><td class="n">${esc(money(e.entry))}</td><td class="n">${esc(money(e.stop))} / ${esc(money(e.target))}</td><td><span class="pill ${ST[e.status][0]}" style="font-size:12px;padding:1px 8px">${ST[e.status][1]}</span></td><td class="n ${e.r > 0 ? 'up' : e.r < 0 ? 'down' : ''}">${esc(rFmt(e.r))}</td><td class="n">${e.m24 == null ? '–' : esc(MR.sg(e.m24, 1) + ' %')}</td></tr>`).join('') + '</tbody>'
+    + L.slice(0, 40).map(e => `<tr><td>${esc(dateTime(e.t))}</td><td>${esc(MR.meta(e.sym).name)} <span class="small mute">${esc(TFL[e.tf] || e.tf)}</span></td><td class="${e.dir === 1 ? 'up' : 'down'}">${e.dir === 1 ? 'Long' : 'Short'}</td><td class="n">${e.score}</td><td class="n">${esc(money(e.entry))}</td><td class="n">${esc(money(e.stop))} / ${e.target == null ? 'nachgezogen' : esc(money(e.target))}</td><td><span class="pill ${ST[e.status][0]}" style="font-size:12px;padding:1px 8px">${ST[e.status][1]}</span></td><td class="n ${e.r > 0 ? 'up' : e.r < 0 ? 'down' : ''}">${esc(rFmt(e.r))}</td><td class="n">${e.m24 == null ? '–' : esc(MR.sg(e.m24, 1) + ' %')}</td></tr>`).join('') + '</tbody>'
     : '<tbody><tr><td class="mute" style="white-space:normal">' + (fromSrv ? 'Der Server hat noch keine Signale festgehalten.' : 'Noch keine Signale.') + ' Sobald ein Wert auf „Long prüfen“ oder „Short prüfen“ springt, erscheint er hier.</td></tr></tbody>';
   $('logMsg').textContent = fromSrv ? 'Protokoll vom Server: läuft rund um die Uhr, auf allen Geräten gleich.' : (srvOn() ? '' : 'Protokoll dieses Geräts.');
 }
@@ -859,6 +885,8 @@ function renderBtSel() {
   $('btSym').value = S.wl.includes(cur) || cur === '*' ? cur : S.wl[0];
 }
 async function loadHistory(sym, tf, days, prog) {
+  const key = sym + '|' + tf + '|' + days, c = S.hist[key];
+  if (c && Date.now() - c.at < 30 * 60e3) { prog(1); return c.v; }
   const ms = TFMS[tf], want = Math.ceil(days * 864e5 / ms), need = Math.min(26000, want) + 300;
   let out = [], end = null;
   while (out.length < need) {
@@ -869,7 +897,9 @@ async function loadHistory(sym, tf, days, prog) {
     if (raw.length < 1000) break;
   }
   out = out.slice(-need); out.pop();
-  return { k: out, capped: want > 26000 };
+  const v = { k: out, capped: want > 26000 };
+  S.hist[key] = { at: Date.now(), v };
+  return v;
 }
 async function loadFgHistory() {
   if (S.fgHist) return S.fgHist;
@@ -892,7 +922,7 @@ $('btf').addEventListener('submit', async e => {
       if (h.k.length < 400) { per.push({ sym, err: 'zu wenig Kursverlauf' }); continue; }
       $('btMsg').textContent = `Rechne ${meta.name} …`;
       await new Promise(r => setTimeout(r, 20));
-      const res = MR.backtest(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], start: 300 });
+      const res = MR.backtest(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], start: 300, strat: S.strat });
       res.trades.forEach(t => { t.sym = sym; all.push(t); });
       per.push({ sym, stats: res.stats, hold: res.hold });
       if (syms.length === 1) hold = res.hold;
@@ -914,9 +944,9 @@ function renderBt(R) {
   const good = st.avgR > 0 && st.pf > 1.2, few = st.n < 30;
   const lead = `In ${per} hätte die Strategie bei ${name} ${st.n} Trades gemacht, ${MR.de(st.win, 0)} % davon mit Gewinn, zusammen ${rFmt(st.sumR)}. `
     + `Bei 1 % Risiko pro Trade wären das grob ${MR.sg(st.sumR, 1)} % aufs Konto, ohne Zinseszins. `
-    + (few ? 'Für eine verlässliche Aussage sind das aber noch zu wenige Trades.' : good ? 'In diesem Zeitraum hätte die Strategie also verdient.' : 'In diesem Zeitraum hätte die Strategie also nicht verdient. Das ist ein Hinweis, die Einstellungen anzupassen.');
+    + (few ? 'Für eine verlässliche Aussage sind das aber noch zu wenige Trades.' : good ? 'In diesem Zeitraum hätte die Strategie also verdient.' : st.avgR > 0 ? 'Das ist knapp im Plus, aber der Vorsprung ist klein (Profit-Faktor unter 1,2). Schon etwas höhere Kosten könnten ihn aufzehren.' : 'In diesem Zeitraum hätte die Strategie also nicht verdient. Das ist ein Hinweis, die Einstellungen anzupassen.');
   const tile = (a, b, c, cl = '') => `<div><div class="small mute">${a}</div><div class="num ${cl}">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`;
-  const kpi = tile('Trades', String(st.n), `Ziel ${st.byWhy.ziel} · Stop ${st.byWhy.stop} · Zeit ${st.byWhy.zeit}`)
+  const kpi = tile('Trades', String(st.n), `Ziel ${st.byWhy.ziel}${st.byWhy.trail ? ' · nachgezogen ' + st.byWhy.trail : ''} · Stop ${st.byWhy.stop} · Zeit ${st.byWhy.zeit}`)
     + tile('Trefferquote', MR.de(st.win, 0) + ' %', 'Anteil mit Gewinn')
     + tile('Ø je Trade', rFmt(st.avgR), `Haltedauer Ø ${MR.de(st.avgHold, 0)} Kerzen`, st.avgR > 0 ? 'up' : 'down')
     + tile('Summe', rFmt(st.sumR), 'über den ganzen Zeitraum', st.sumR > 0 ? 'up' : 'down')
@@ -926,8 +956,8 @@ function renderBt(R) {
     + (R.hold != null ? tile('Kaufen und halten', MR.sg(R.hold, 1) + ' %', 'zum Vergleich im selben Zeitraum', R.hold > 0 ? 'up' : 'down') : tile('Zeitrahmen', TFL[R.tf], 'Kerzen im Backtest'));
   const grp = (label, g) => `<tr><td>${label}</td><td class="n">${g.n}</td><td class="n">${g.win == null ? '–' : MR.de(g.win, 0) + ' %'}</td><td class="n ${g.sumR > 0 ? 'up' : g.sumR < 0 ? 'down' : ''}">${g.n ? esc(rFmt(g.sumR)) : '–'}</td><td class="n">${g.n ? esc(rFmt(g.avgR)) : '–'}</td></tr>`;
   const head = first => `<thead><tr><th>${first}</th><th class="n">Trades</th><th class="n">Treffer</th><th class="n">Summe</th><th class="n">Ø je Trade</th></tr></thead>`;
-  const W = { ziel: 'Ziel', stop: 'Stop', zeit: 'Zeit' };
-  $('btOut').innerHTML = `<p class="lead">${esc(lead)}</p>${R.capped ? '<p class="small mute">Für 15-Minuten-Kerzen ist der Zeitraum auf etwa 9 Monate begrenzt.</p>' : ''}
+  const W = { ziel: 'Ziel', stop: 'Stop', zeit: 'Zeit', trail: 'Nachgez. Stop' };
+  $('btOut').innerHTML = `<p class="lead">${esc(lead)}</p><p class="small mute">Strategie: ${esc(MR.stratText(S.strat))} · ${esc(TFL[R.tf])}-Kerzen · Schwelle ${S.thr} · Mindest-Chance-Risiko 1 : ${esc(MR.de(S.minCrv, 1))}</p>${R.capped ? '<p class="small mute">Für 15-Minuten-Kerzen ist der Zeitraum auf etwa 9 Monate begrenzt.</p>' : ''}
 <div class="kpi">${kpi}</div>
 <h3>Verlauf der Ergebnisse (Summe in R)</h3><div class="btchart" id="btChart"></div>
 <div class="scroll"><table class="tbl">${head('Richtung')}<tbody>${grp('Long', st.long)}${grp('Short', st.short)}</tbody></table></div>
@@ -944,6 +974,85 @@ ${R.multi ? `<div class="scroll"><table class="tbl">${head('Wert')}<tbody>${R.pe
     ser.setData(pts); btCH.timeScale().fitContent();
   }
 }
+
+// ---------- Strategie-Labor ----------
+let labBusy = false, labLast = null;
+function renderLabCur() {
+  $('labCur').innerHTML = `<b>Aktive Strategie:</b> ${esc(MR.stratText(S.strat))} <span class="mute">· ${esc(TFL[S.tf])}-Kerzen · Schwelle ${S.thr}</span>`;
+}
+function setStrat(st, msg) {
+  S.strat = MR.cleanStrat(st); store.set('strat', S.strat); touched();
+  computeAll(); renderAll(); renderLabCur();
+  $('labMsg').textContent = msg;
+}
+$('labReset').addEventListener('click', () => setStrat(null, 'Strategie auf Standard zurückgesetzt.'));
+$('labf').addEventListener('submit', async e => {
+  e.preventDefault(); if (labBusy || btBusy) return; labBusy = true;
+  const days = +$('labPer').value, tf = S.tf, syms = S.wl.slice(), bar = $('labProg').querySelector('b');
+  $('labGo').disabled = true; $('labProg').hidden = false; $('labOut').innerHTML = '';
+  try {
+    let fg = null; try { fg = await loadFgHistory(); } catch (err) {}
+    const preps = [];
+    for (let n = 0; n < syms.length; n++) {
+      const sym = syms[n], meta = MR.meta(sym);
+      $('labMsg').textContent = `Lade Kursverlauf ${meta.name} (${n + 1}/${syms.length}) …`;
+      const h = await loadHistory(sym, tf, days, f => { bar.style.width = ((n + f * 0.6) / syms.length * 85) + '%'; });
+      if (h.k.length < 600) continue;
+      $('labMsg').textContent = `Bereite ${meta.name} vor …`;
+      await new Promise(r => setTimeout(r, 15));
+      preps.push({ sym, P: MR.btPrepare(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, start: 300 }) });
+      bar.style.width = ((n + 1) / syms.length * 85) + '%';
+    }
+    if (!preps.length) throw new Error('zu wenig Kursverlauf');
+    const t0 = Math.min(...preps.map(p => p.P.k[p.P.start].t)), t1 = Math.max(...preps.map(p => p.P.k[p.P.k.length - 1].t));
+    const tSplit = Math.round((t0 + t1) / 2);
+    $('labMsg').textContent = 'Rechne 96 Varianten …';
+    await new Promise(r => setTimeout(r, 15));
+    const res = MR.labRun(preps, { thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], tSplit });
+    bar.style.width = '100%';
+    labLast = { res, tSplit, t0, t1, tf, days };
+    renderLab(); $('labMsg').textContent = '';
+  } catch (err) {
+    $('labMsg').textContent = 'Das Labor konnte nicht rechnen: ' + err.message + '. Bitte später noch einmal versuchen.';
+  } finally { labBusy = false; $('labGo').disabled = false; $('labProg').hidden = true; }
+});
+const sameStrat = (a, b) => ['entry', 'stop', 'exit', 'trend', 'adx', 'side'].every(k => a[k] === b[k]);
+const rCell = (x, d = 2) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '±') + MR.de(Math.abs(x), d);
+function renderLab() {
+  const L = labLast; if (!L) return;
+  const ranked = MR.labRank(L.res, 20), best = ranked[0], cur = L.res.find(r => sameStrat(r.strat, S.strat));
+  const d = t => new Date(t).toLocaleDateString('de-AT', { month: '2-digit', year: 'numeric' });
+  let lead;
+  if (!best) lead = 'Keine Variante kam im Suchzeitraum auf mindestens 20 Trades. Probier einen längeren Zeitraum oder einen kleineren Zeitrahmen.';
+  else if (MR.holds(best)) lead = `Die beste Variante aus dem Suchzeitraum hält auch in der Gegenprobe: ${best.oos.n} Trades, im Schnitt ${rCell(best.oos.avgR)} R, Profit-Faktor ${MR.de(best.oos.pf, 2)}. Das ist ein ernst zu nehmender Hinweis, aber noch keine Garantie.`;
+  else {
+    const anyHold = ranked.slice(0, 12).find(MR.holds);
+    lead = `Die beste Variante aus dem Suchzeitraum hält in der Gegenprobe nicht (Prüfzeitraum: ${best.oos.n} Trades, im Schnitt ${rCell(best.oos.avgR)} R). ` + (anyHold ? 'Unter den nächstbesten hält mindestens eine. Sei trotzdem vorsichtig: Das kann Zufall sein.' : 'Auch die nächstbesten halten nicht. Mit diesen Bausteinen gibt es auf diesem Zeitrahmen also keinen verlässlichen Vorsprung.');
+  }
+  const row = (r, i, mark) => `<tr class="${mark ? 'cur' : ''}"><td>${mark ? 'aktiv' : i + 1}</td><td class="v">${esc(r.text)}</td>`
+    + `<td class="n">${r.is.n}</td><td class="n">${rCell(r.is.avgR)}</td><td class="n">${r.is.pf == null ? '–' : MR.de(r.is.pf, 2)}</td>`
+    + `<td class="n">${r.oos.n}</td><td class="n ${r.oos.sumR > 0 ? 'up' : r.oos.sumR < 0 ? 'down' : ''}">${rCell(r.oos.avgR)}</td><td class="n">${r.oos.pf == null ? '–' : MR.de(r.oos.pf, 2)}</td><td class="n ${r.oos.sumR > 0 ? 'up' : 'down'}">${rCell(r.oos.sumR, 1)}</td>`
+    + `<td class="hold ${MR.holds(r) ? 'up' : 'down'}">${MR.holds(r) ? 'hält' : 'hält nicht'}</td>`
+    + `<td>${mark ? '' : `<button type="button" data-lab="${L.res.indexOf(r)}">Übernehmen</button>`} <button type="button" data-labd="${L.res.indexOf(r)}">Werte</button></td></tr>`;
+  const head = `<thead><tr class="grp"><th></th><th></th><th colspan="3">Suchzeitraum ${esc(d(L.t0))}–${esc(d(L.tSplit))}</th><th colspan="4">Prüfzeitraum ${esc(d(L.tSplit))}–${esc(d(L.t1))}</th><th></th><th></th></tr>
+<tr><th>#</th><th>Variante</th><th class="n">Trades</th><th class="n">Ø R</th><th class="n">PF</th><th class="n">Trades</th><th class="n">Ø R</th><th class="n">PF</th><th class="n">Summe R</th><th>Gegenprobe</th><th></th></tr></thead>`;
+  $('labOut').innerHTML = `<p class="lead">${esc(lead)}</p><p class="small mute">${esc(TFL[L.tf])}-Kerzen, alle Werte zusammen, 0,1 % Gebühren je Seite. Sortiert nach dem Suchzeitraum (Ø R gewichtet mit der Anzahl Trades). PF = Profit-Faktor.</p>
+<div class="scroll"><table class="tbl">${head}<tbody>${cur ? row(cur, -1, true) : ''}${ranked.slice(0, 12).map((r, i) => row(r, i, false)).join('')}</tbody></table></div><div id="labDet"></div>`;
+}
+$('labOut').addEventListener('click', e => {
+  const a = e.target.closest('[data-lab]'), b = e.target.closest('[data-labd]');
+  if (a && labLast) { const r = labLast.res[+a.dataset.lab]; setStrat(r.strat, `Übernommen: ${r.text}. App und Server nutzen ab jetzt diese Strategie.`); renderLab(); return; }
+  if (b && labLast) {
+    const r = labLast.res[+b.dataset.labd], good = r.per.filter(p => p.is.sumR > 0 && p.oos.sumR > 0).map(p => p.sym);
+    $('labDet').innerHTML = `<h3>Werte für: ${esc(r.text)}</h3><div class="scroll"><table class="tbl"><thead><tr><th>Wert</th><th class="n">Trades (Suche)</th><th class="n">Summe R (Suche)</th><th class="n">Trades (Prüfung)</th><th class="n">Summe R (Prüfung)</th><th>In beiden im Plus</th></tr></thead><tbody>`
+      + r.per.map(p => `<tr><td>${esc(MR.meta(p.sym).name)}</td><td class="n">${p.is.n}</td><td class="n ${p.is.sumR > 0 ? 'up' : 'down'}">${rCell(p.is.sumR, 1)}</td><td class="n">${p.oos.n}</td><td class="n ${p.oos.sumR > 0 ? 'up' : 'down'}">${rCell(p.oos.sumR, 1)}</td><td class="${good.includes(p.sym) ? 'up' : 'mute'}">${good.includes(p.sym) ? 'ja' : 'nein'}</td></tr>`).join('')
+      + `</tbody></table></div>` + (good.length && good.length < S.wl.length ? `<div class="row2"><button type="button" id="labWl" data-syms="${esc(good.join(','))}">Watchlist auf diese ${good.length} Werte beschränken</button><span class="small mute">Rückgängig mit „Watchlist zurücksetzen“ in den Einstellungen.</span></div>` : '');
+    $('labDet').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  const w = e.target.closest('#labWl');
+  if (w) { S.wl = w.dataset.syms.split(','); if (!S.wl.includes(S.sel)) S.sel = S.wl[0]; store.set('wl', S.wl); touched(); computeAll(); renderAll(); refreshAll(false); $('labMsg').textContent = 'Watchlist beschränkt auf: ' + S.wl.map(x => MR.meta(x).name).join(', ') + '.'; }
+});
 
 // ---------- Hinweise ----------
 function toast(title, body) {
@@ -1001,7 +1110,7 @@ async function refreshAll(full) {
 function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; }
 applyTheme();
 $('tf').value = S.tf; $('cur').value = S.cur; $('thr').value = S.thr; $('thrv').textContent = S.thr;
-$('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); touched(); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
+$('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); touched(); renderLabCur(); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
 $('cur').addEventListener('change', e => { S.cur = e.target.value; store.set('cur', S.cur); renderAll(); });
 $('refresh').addEventListener('click', () => refreshAll(true));
 $('theme').addEventListener('click', () => {
@@ -1021,7 +1130,7 @@ $('planf').addEventListener('input', e => {
   store.set('acct', S.acct); if (['pAcc', 'pRisk', 'pLev'].includes(t.id)) touched(); renderPlan();
 });
 $('pReset').addEventListener('click', () => { S.pl.edited = {}; renderPlan(); });
-$('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); touched(); computeAll(); renderAll(); });
+$('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); touched(); renderLabCur(); computeAll(); renderAll(); });
 $('cards').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]');
   if (r) { S.wl = S.wl.filter(s => s !== r.dataset.rm); store.set('wl', S.wl); touched(); if (S.sel === r.dataset.rm) S.sel = S.wl[0]; computeAll(); renderAll(); return; }
@@ -1054,7 +1163,7 @@ $('notif').addEventListener('click', async () => {
   } catch (e) { $('notifmsg').textContent = 'Hinweise gehen hier nicht. Warnungen erscheinen trotzdem unten im Fenster.'; }
 });
 
-computeAll(); renderAll(); renderLog();
+computeAll(); renderAll(); renderLog(); renderLabCur();
 refreshAll(true);
 if (srvOn()) pull(true);
 setInterval(() => { if (srvOn() && !document.hidden) pull(true); }, 120e3);

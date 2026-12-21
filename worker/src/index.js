@@ -176,6 +176,7 @@ function statusText(st, env) {
   for (const b of st.market.bullets.slice(0, 7)) lines.push('• ' + esc(b.text));
   lines.push('');
   for (const r of st.coins) if (r.code) lines.push(`${ICON[r.code] || '•'} ${esc(r.name)}: ${esc(r.label)}${r.total != null ? ` (${r.total})` : ''} · ${usd(r.price)}`);
+  if (st.strat) lines.push('', `Strategie: ${esc(st.strat)} · ${TFL[st.tf]}-Kerzen`);
   if (st.macro && st.macro.length) { lines.push(''); lines.push(st.macro.slice(0, 5).map(m => `${esc(m.name)} ${de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1)}${m.unit === '%' ? ' %' : ''}`).join(' · ')); }
   lines.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a>`);
   return lines.join('\n');
@@ -191,8 +192,8 @@ function helpText() {
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
   return [`${ICON[e.dir === 1 ? 'long' : 'short']} <b>${esc(r.name)}: ${e.dir === 1 ? 'Long' : 'Short'} prüfen</b> · Score ${e.score}`,
-    `Kurs ${usd(e.entry)} · Stop ${usd(e.stop)} · Ziel ${usd(e.target)}`,
-    `Chance-Risiko 1 : ${de(e.crv, 1)} · ${TFL[e.tf]}-Kerzen · ${p.time} Uhr`,
+    e.trail ? `Kurs ${usd(e.entry)} · Stop ${usd(e.stop)} · kein festes Ziel` : `Kurs ${usd(e.entry)} · Stop ${usd(e.stop)} · Ziel ${usd(e.target)}`,
+    e.trail ? `Stop mit dem Kurs nachziehen (Abstand ${de(e.trail, 1)}× ATR = ${usd(e.trail * e.atr)}) · ${TFL[e.tf]}-Kerzen · ${p.time} Uhr` : `Chance-Risiko 1 : ${de(e.crv, 1)} · ${TFL[e.tf]}-Kerzen · ${p.time} Uhr`,
     r.trend ? `Trend: ${esc(r.trend)}` : null, '', esc(r.text), '', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`].filter(x => x !== null).join('\n');
 }
 function reportText(st, env, open) {
@@ -211,8 +212,8 @@ function reportText(st, env, open) {
 function compactAn(an) {
   if (!an || an.error) return { error: (an && an.error) || 'Keine Daten' };
   const i = an.ind;
-  return { bias: an.bias, dir: an.dir, tech: an.tech, adj: an.adj, mtfAll: an.mtfAll,
-    ind: { price: i.price, ema50: i.ema50, sma200: i.sma200, atr: i.atr, atrRatio: i.atrRatio, res: i.res.slice(0, 6), sup: i.sup.slice(0, 6) } };
+  return { bias: an.bias, dir: an.dir, tech: an.tech, adj: an.adj, mtfAll: an.mtfAll, htfTop: an.htfTop, htfTopLabel: an.htfTopLabel,
+    ind: { price: i.price, ema50: i.ema50, sma200: i.sma200, atr: i.atr, atrRatio: i.atrRatio, adx: i.adx, pb: i.pb, pbLevel: i.pbLevel, res: i.res.slice(0, 6), sup: i.sup.slice(0, 6) } };
 }
 async function coinTask(env, a) {
   const B = budget(12), cache = { src: a.src, srcT: a.srcT }, out = { sym: a.sym, htf: {} };
@@ -262,6 +263,7 @@ function cleanSettings(s) {
   o.acct = { acc: Math.max(0, +(o.acct && o.acct.acc) || 1000), risk: Math.min(10, Math.max(0.1, +(o.acct && o.acct.risk) || 1)), lev: Math.min(125, Math.max(1, Math.round(+(o.acct && o.acct.lev) || 1))) };
   o.notify = { ...DEFAULTS.notify, ...(o.notify || {}) };
   o.notify.reportHour = Math.min(23, Math.max(0, Math.round(+o.notify.reportHour)));
+  o.strat = MR.cleanStrat(o.strat);
   o.updated = +o.updated || 0;
   return o;
 }
@@ -318,7 +320,7 @@ async function run(env, now = Date.now(), ctx = null) {
       continue;
     }
     const an = res.an;
-    const dec = MR.decide(an, { meta, news: MR.newsFor(items, meta, now), macro, fg: meta.crypto ? fg : null, pos: st.pos[res.sym] || 'none', thr: st.thr, minCrv: st.minCrv, now });
+    const dec = MR.decide(an, { meta, news: MR.newsFor(items, meta, now), macro, fg: meta.crypto ? fg : null, pos: st.pos[res.sym] || 'none', thr: st.thr, minCrv: st.minCrv, strat: st.strat, now });
     coins.push({
       sym: res.sym, name: meta.name, price: res.price, chg24: res.chg24,
       code: dec.action.code, label: dec.action.label, text: dec.action.text, total: dec.total, plan: dec.plan, dir: an.dir,
@@ -334,7 +336,7 @@ async function run(env, now = Date.now(), ctx = null) {
     if (r.code !== 'long' && r.code !== 'short') continue;
     const dir = r.code === 'long' ? 1 : -1;
     if (log.some(e => e.sym === r.sym && e.tf === st.tf && e.dir === dir && (e.status === 'offen' || now - e.t < 12 * 3600e3))) continue;
-    const e = { id: now + '-' + r.sym, sym: r.sym, tf: st.tf, t: now, dir, entry: r.plan.entry, stop: r.plan.stop, target: r.plan.target, crv: r.plan.crv, score: r.total, status: 'offen', r: null, m24: null, src: 'server' };
+    const e = { id: now + '-' + r.sym, sym: r.sym, tf: st.tf, t: now, dir, entry: r.plan.entry, stop: r.plan.stop, stop0: r.plan.stop, target: r.plan.target, trail: r.plan.trail || null, atr: r.plan.atr || null, crv: r.plan.crv, score: r.total, status: 'offen', r: null, m24: null, src: 'server' };
     log.unshift(e); fresh.push([e, r]);
   }
   if (log.length > 400) log.length = 400;
@@ -371,7 +373,7 @@ async function run(env, now = Date.now(), ctx = null) {
         await tgSend(B, env, chat, `🟠 <b>${esc(r.name)}: Ausstieg prüfen</b>\n${esc(r.text)}\nKurs ${usd(r.price)} · Trend: ${esc(r.trend)}`);
     }
     if (N.results) for (const e of done) {
-      const ok = e.r > 0, what = { ziel: 'Ziel erreicht', stop: 'Stop erreicht', zeit: 'Zeit abgelaufen' }[e.status];
+      const ok = e.r > 0, what = { ziel: 'Ziel erreicht', stop: 'Stop erreicht', trail: 'Nachgezogener Stop erreicht', zeit: 'Zeit abgelaufen' }[e.status];
       await tgSend(B, env, chat, `${ok ? '✅' : '❌'} <b>${esc(MR.meta(e.sym).name)} ${e.dir === 1 ? 'Long' : 'Short'}</b> vom ${viennaParts(e.t).label}: ${what}, ${e.r > 0 ? '+' : e.r < 0 ? '−' : '±'}${de(Math.abs(e.r), 2)} R`);
     }
   }
@@ -379,7 +381,7 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Zustand für App und /status
   const state = {
-    t: now, tf: st.tf, src: cache.src || 'binance', budget: B.n, errors: errors.slice(0, 12),
+    t: now, tf: st.tf, strat: MR.stratText(st.strat), src: cache.src || 'binance', budget: B.n, errors: errors.slice(0, 12),
     market: { score: mk.score, verdict: mk.verdict, line: mk.line, bullets: mk.bullets },
     coins: coins.map(c => ({ sym: c.sym, name: c.name, price: c.price, chg24: c.chg24, code: c.code, label: c.label, text: c.text, total: c.total, trend: c.trend })),
     codes: Object.fromEntries(coins.map(c => [c.sym, c.code])),

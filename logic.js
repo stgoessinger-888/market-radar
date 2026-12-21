@@ -86,10 +86,15 @@ const MR = (() => {
   }
   // Trade-Vorschlag: Stop 1,5× ATR, Ziel am nächsten Widerstand/Unterstützung (sonst 2× Risiko)
   function plan(an, dir, o = {}) {
-    const i = an.ind, d = dir === -1 ? -1 : 1;
+    const i = an.ind, d = dir === -1 ? -1 : 1, mult = o.stopAtr || 1.5;
     const entry = o.entry != null ? o.entry : i.price;
-    const stop = o.stop != null ? o.stop : entry - d * 1.5 * i.atr;
+    const stop = o.stop != null ? o.stop : entry - d * mult * i.atr;
     const risk = Math.abs(entry - stop);
+    if (o.trail) {
+      // Kein festes Ziel: Der Stop wird mit dem Kurs nachgezogen (höchster bzw. tiefster Kurs − Vielfaches der ATR)
+      const valid = risk > 0 && (d === 1 ? stop < entry : stop > entry);
+      return { dir: d, entry, stop, target: null, risk, crv: null, auto: 'trail', trail: mult, atr: i.atr, valid };
+    }
     let target = o.target, auto = 'manual';
     if (target == null) {
       const lv = d === 1 ? i.res : i.sup;
@@ -126,7 +131,7 @@ const MR = (() => {
   // Bewertung an Kerze i: i gilt als die laufende Kerze, Volumen nutzt die 3 Kerzen davor
   function evalAt(S, i, opts = {}) {
     if (i < 59) return { error: 'Zu wenige Kursdaten für die Indikatoren.' };
-    const { k, c, v, e20, e50, s200, r, m, a, x } = S, n = i + 1, price = c[i];
+    const { k, c, h, l, v, e20, e50, s200, r, m, a, x } = S, n = i + 1, price = c[i];
     const ind = { price, ema20: e20[i], ema50: e50[i], sma200: s200[i], rsi: r[i], macd: m.line[i], macdSig: m.sig[i], hist: m.hist[i], histPrev: m.hist[i - 1], atr: a[i], adx: x.adx[i], pdi: x.pdi[i], mdi: x.mdi[i] };
     const lv = levels(k, price, 5, i); ind.res = lv.res; ind.sup = lv.sup;
     ind.atrPct = a[i] / price * 100;
@@ -141,6 +146,10 @@ const MR = (() => {
     const win = k.slice(Math.max(0, n - 50), n);
     ind.hi50 = Math.max(...win.map(x => x.h)); ind.lo50 = Math.min(...win.map(x => x.l));
     ind.funding = opts.funding;
+    // Rücksetzer: Kerze berührt die EMA 20 und schließt wieder auf der Trendseite (live: letzte abgeschlossene Kerze)
+    const j = opts.closed ? i : i - 1;
+    ind.pb = l[j] <= e20[j] && c[j] > e20[j] && e20[j] > e50[j] ? 1 : h[j] >= e20[j] && c[j] < e20[j] && e20[j] < e50[j] ? -1 : 0;
+    ind.pbLevel = e20[i];
 
     const sig = [];
     const add = (key, name, value, pts, max, text) => sig.push({ key, name, value, pts, max, text, dir: Math.sign(pts) });
@@ -203,7 +212,7 @@ const MR = (() => {
     tech = clamp(Math.round(tech), 0, 100);
     const mtfAll = [{ label: opts.label || 'Basis', bias, dir, base: true }, ...htf];
 
-    return { bias, dir, tech, adj, sig, ind, mtfAll, series: { e20, e50, s200, rsi: r } };
+    return { bias, dir, tech, adj, sig, ind, mtfAll, htfTop: htf.length ? htf[htf.length - 1].dir : null, htfTopLabel: htf.length ? htf[htf.length - 1].label : null, series: { e20, e50, s200, rsi: r } };
   }
 
   // ---------- Nachrichten-Stimmung ----------
@@ -318,6 +327,40 @@ const MR = (() => {
     return s;
   }
 
+  // ---------- Strategie ----------
+  // entry: 'score' = Einstieg, wenn der Score die Schwelle erreicht; 'pullback' = im Trend beim Rücksetzer zur EMA 20
+  // stop: Abstand in ATR; exit: 'target' = festes Ziel, 'trail' = nachgezogener Stop
+  // trend: nur mit dem übergeordneten Trend; adx: Mindest-Trendstärke; side: 'both' oder nur 'long'
+  const DEF_STRAT = { entry: 'score', stop: 1.5, exit: 'target', trend: false, adx: 0, side: 'both' };
+  function cleanStrat(st) {
+    const o = { ...DEF_STRAT, ...(st || {}) };
+    if (!['score', 'pullback'].includes(o.entry)) o.entry = 'score';
+    o.stop = [1, 1.5, 2, 2.5, 3, 4].includes(+o.stop) ? +o.stop : 1.5;
+    if (!['target', 'trail'].includes(o.exit)) o.exit = 'target';
+    o.trend = !!o.trend; o.adx = [0, 15, 20, 25].includes(+o.adx) ? +o.adx : 0;
+    if (!['both', 'long'].includes(o.side)) o.side = 'both';
+    return o;
+  }
+  function stratText(st) {
+    const o = cleanStrat(st);
+    return [o.entry === 'pullback' ? 'Einstieg beim Rücksetzer' : 'Einstieg ab Score-Schwelle', `Stop ${de(o.stop, 1)}× ATR`, o.exit === 'trail' ? 'nachgezogener Stop' : 'festes Ziel',
+      o.trend ? 'nur mit dem großen Trend' : null, o.adx ? `ADX ab ${o.adx}` : null, o.side === 'long' ? 'nur Long' : 'Long und Short'].filter(Boolean).join(' · ');
+  }
+  // Gemeinsame Einstiegsprüfung für App, Server und Backtest
+  function entryCheck(an, total, st, thr, minCrv, pl) {
+    const o = cleanStrat(st), dir = an.dir, i = an.ind;
+    if (!dir) return { ok: false, why: 'trend' };
+    if (o.side === 'long' && dir === -1) return { ok: false, why: 'side' };
+    if (o.trend && an.htfTop != null && an.htfTop !== dir) return { ok: false, why: 'htf' };
+    if (o.adx && !(i.adx >= o.adx)) return { ok: false, why: 'adx' };
+    if (o.entry === 'pullback') { if (i.pb !== dir) return { ok: false, why: 'pb' }; if (total < 45) return { ok: false, why: 'low' }; }
+    else if (total < thr) return { ok: false, why: 'score' };
+    if (!pl.valid) return { ok: false, why: 'plan' };
+    if (o.exit !== 'trail' && (pl.crv == null || pl.crv < minCrv)) return { ok: false, why: 'crv' };
+    return { ok: true };
+  }
+  const px = v => v == null || !isFinite(v) ? '–' : de(v, v >= 1000 ? 0 : v >= 1 ? 2 : 4) + ' $';
+
   // ---------- Gesamt-Entscheidung je Wert ----------
   const LABEL = { long: 'Long prüfen', short: 'Short prüfen', hold: 'Halten', exit: 'Ausstieg prüfen', wait: 'Abwarten', pause: 'Heute nicht traden', nodata: 'Keine Daten' };
   function decide(an, ctx) {
@@ -337,8 +380,9 @@ const MR = (() => {
     ];
     parts.forEach(p => { p.pts = p.score * p.w / 100; });
     const total = Math.round(parts.reduce((a, p) => a + p.pts, 0));
-    const thr = ctx.thr, pos = ctx.pos || 'none', minCrv = ctx.minCrv || 1.5;
-    const pl = plan(an, dir || 1);
+    const thr = ctx.thr, pos = ctx.pos || 'none', minCrv = ctx.minCrv || 1.5, st = cleanStrat(ctx.strat);
+    const pl = plan(an, dir || 1, { stopAtr: st.stop, trail: st.exit === 'trail' });
+    const chk = entryCheck(an, total, st, thr, minCrv, pl);
     let code, text;
     const mNote = (m.block ? ` Achtung: ${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}, Stop prüfen.` : '') + (ns.warn ? ` Risikomeldung: „${ns.warn.title}“.` : '');
     if (pos === 'long') {
@@ -353,17 +397,27 @@ const MR = (() => {
       code = 'pause'; text = `${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}. Kurz davor und danach nicht neu einsteigen.`;
     } else if (ind.atrRatio > 2.5) {
       code = 'pause'; text = `Extreme Schwankungen (${de(ind.atrRatio, 1)}× über normal). Stops werden hier leicht abgefischt.`;
-    } else if (dir !== 0 && total >= thr && pl.crv != null && pl.crv < minCrv) {
-      code = 'wait';
-      text = `Richtung ${dw} mit Score ${total}, aber das Chance-Risiko-Verhältnis ist nur 1 : ${de(pl.crv, 1)} (dein Minimum: 1 : ${de(minCrv, 1)}). ${dir === 1 ? 'Der nächste Widerstand' : 'Die nächste Unterstützung'} liegt zu nah. Auf Ausbruch oder Rücksetzer warten.`;
-    } else if (dir !== 0 && total >= thr) {
+    } else if (chk.ok) {
       code = dir === 1 ? 'long' : 'short';
-      text = `Score ${total} liegt über deiner Schwelle von ${thr}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt${pl.crv != null ? `, Chance-Risiko 1 : ${de(pl.crv, 1)}` : ''}. Einstieg, Stop und Ziel im Trade-Planer prüfen.`;
-    } else if (total < 35) {
+      const how = st.entry === 'pullback' ? `Trend ${dw} mit Rücksetzer zur EMA 20 (Score ${total})` : `Score ${total} liegt über deiner Schwelle von ${thr}`;
+      const exitTxt = st.exit === 'trail' ? `Stop bei ${px(pl.stop)}, danach mit dem Kurs nachziehen (Abstand ${de(st.stop, 1)}× ATR)` : `Chance-Risiko 1 : ${de(pl.crv, 1)}`;
+      text = `${how}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt, ${exitTxt}. Einstieg, Stop und Ziel im Trade-Planer prüfen.`;
+    } else if (total < 35 && st.entry !== 'pullback') {
       code = 'pause'; text = `Score ${total}: zu viel spricht dagegen. Heute lieber nicht traden.`;
     } else {
       code = 'wait';
-      text = dir ? `Richtung ${dw} erkennbar, aber Score ${total} liegt unter ${thr}. Auf Bestätigung warten.` : `Kein klarer Trend (Score ${total}). Abwarten, bis sich eine Richtung zeigt.`;
+      const W = {
+        trend: `Kein klarer Trend (Score ${total}). Abwarten, bis sich eine Richtung zeigt.`,
+        side: 'Deine Strategie handelt nur Long. Short-Signale werden ignoriert.',
+        htf: `Gegen den übergeordneten Trend (${an.htfTopLabel || 'größerer Zeitrahmen'} ${ARROW[(an.htfTop || 0) + 1]}). Abwarten.`,
+        adx: `Trend zu schwach (ADX ${ind.adx == null ? '–' : de(ind.adx, 0)} unter ${st.adx}). Abwarten.`,
+        pb: `Trend ${dw} intakt. Einstieg erst beim Rücksetzer zur EMA 20 (bei etwa ${px(ind.pbLevel)}).`,
+        low: `Score ${total} ist für einen Einstieg zu schwach. Abwarten.`,
+        score: `Richtung ${dw} erkennbar, aber Score ${total} liegt unter ${thr}. Auf Bestätigung warten.`,
+        plan: 'Stop und Einstieg passen nicht zusammen. Abwarten.',
+        crv: `Richtung ${dw} mit Score ${total}, aber das Chance-Risiko-Verhältnis ist nur 1 : ${de(pl.crv || 0, 1)} (dein Minimum: 1 : ${de(minCrv, 1)}). ${dir === 1 ? 'Der nächste Widerstand' : 'Die nächste Unterstützung'} liegt zu nah. Auf Ausbruch oder Rücksetzer warten.`
+      };
+      text = W[chk.why] || W.trend;
     }
     return { total, parts, plan: pl, action: { code, label: LABEL[code], text } };
   }
@@ -440,24 +494,45 @@ const MR = (() => {
   // Spielt die Strategie auf alten Kerzen durch: Signal am Kerzenschluss, Einstieg zur nächsten Eröffnung,
   // Ausstieg an Stop, Ziel oder nach maxHold Kerzen. Ergebnisse in R (1 R = Risiko bis zum Stop).
   // Nachrichten und US-Termine sind für die Vergangenheit nicht hinterlegt und zählen neutral.
-  function backtest(k, o) {
-    const meta = o.meta, S = series(k), fee = o.fee == null ? 0.001 : o.fee;
+  // Vorbereitung: Bewertung jeder Kerze einmal berechnen (unabhängig von der Strategie)
+  function btPrepare(k, o) {
+    const meta = o.meta, S = series(k);
     const H = (o.htf || []).map(h => { const r = resample(k, h.m, o.baseMs); return { label: h.label, end: r.end, S: series(r.bars), p: -1, cache: {} }; });
     const quiet = { score: 100, block: false, why: 'Im Backtest nicht hinterlegt: neutral.' };
     const noNews = { sent: 0, pos: 0, neg: 0, n: 0, rel: 0, warn: null };
-    const trades = []; let open = null;
-    const start = Math.max(250, o.start || 0);
+    const start = Math.max(250, o.start || 0), rows = new Array(k.length).fill(null);
     for (let i = start; i < k.length - 1; i++) {
+      const htf = H.map(h => {
+        while (h.p + 1 < h.end.length && h.end[h.p + 1] <= i) h.p++;
+        if (h.p < 59) return null;
+        if (!(h.p in h.cache)) { const a = evalAt(h.S, h.p, { closed: true }); h.cache[h.p] = a.error ? null : a.dir; }
+        return h.cache[h.p] == null ? null : { label: h.label, dir: h.cache[h.p] };
+      }).filter(Boolean);
+      const an = evalAt(S, i, { htf, closed: true });
+      if (an.error || an.dir === 0) continue;
+      const day = Math.floor(k[i].t / 864e5), fg = o.fg ? o.fg[day] : null;
+      const dec = decide(an, { meta, news: noNews, macro: quiet, fg: fg == null ? null : fg, pos: 'none', thr: 101, minCrv: 0, now: k[i].t });
+      rows[i] = { an, total: dec.total, pause: an.ind.atrRatio > 2.5 };
+    }
+    return { k, rows, start, meta };
+  }
+  // Simulation einer Strategie auf vorbereiteten Kerzen
+  function btSim(P, strat, o) {
+    const k = P.k, st = cleanStrat(strat), fee = o.fee == null ? 0.001 : o.fee, trail = st.exit === 'trail';
+    const maxHold = trail ? o.maxHold * 3 : o.maxHold, trades = []; let open = null;
+    for (let i = P.start; i < k.length - 1; i++) {
       if (open) {
         const b = k[i], d = open.dir; let exit = null, why = null;
         if (d === 1) {
           if (b.o <= open.stop) { exit = b.o; why = 'stop'; } else if (b.l <= open.stop) { exit = open.stop; why = 'stop'; }
-          else if (b.o >= open.target) { exit = b.o; why = 'ziel'; } else if (b.h >= open.target) { exit = open.target; why = 'ziel'; }
+          else if (!trail && b.o >= open.target) { exit = b.o; why = 'ziel'; } else if (!trail && b.h >= open.target) { exit = open.target; why = 'ziel'; }
         } else {
           if (b.o >= open.stop) { exit = b.o; why = 'stop'; } else if (b.h >= open.stop) { exit = open.stop; why = 'stop'; }
-          else if (b.o <= open.target) { exit = b.o; why = 'ziel'; } else if (b.l <= open.target) { exit = open.target; why = 'ziel'; }
+          else if (!trail && b.o <= open.target) { exit = b.o; why = 'ziel'; } else if (!trail && b.l <= open.target) { exit = open.target; why = 'ziel'; }
         }
-        if (exit == null && i - open.e + 1 >= o.maxHold) { exit = b.c; why = 'zeit'; }
+        if (exit != null && why === 'stop' && trail && d * (open.stop - open.entry) > 0) why = 'trail';
+        if (exit == null && i - open.e + 1 >= maxHold) { exit = b.c; why = 'zeit'; }
+        if (exit == null && trail) open.stop = d === 1 ? Math.max(open.stop, b.h - st.stop * open.atr) : Math.min(open.stop, b.l + st.stop * open.atr);
         if (exit != null) {
           const r = d * (exit - open.entry) / open.risk - fee * (open.entry + exit) / open.risk;
           trades.push({ t: k[open.e].t, tOut: b.t, dir: d, entry: open.entry, exit, r, why, score: open.score, hold: i - open.e + 1 });
@@ -465,38 +540,66 @@ const MR = (() => {
         }
         continue;
       }
-      const htf = H.map(h => {
-        while (h.p + 1 < h.end.length && h.end[h.p + 1] <= i) h.p++;
-        if (h.p < 59) return null;
-        if (!(h.p in h.cache)) { const a = evalAt(h.S, h.p); h.cache[h.p] = a.error ? null : a.dir; }
-        return h.cache[h.p] == null ? null : { label: h.label, dir: h.cache[h.p] };
-      }).filter(Boolean);
-      const an = evalAt(S, i, { htf });
-      if (an.error || an.dir === 0) continue;
-      const day = Math.floor(k[i].t / 864e5), fg = o.fg ? o.fg[day] : null;
-      const dec = decide(an, { meta, news: noNews, macro: quiet, fg: fg == null ? null : fg, pos: 'none', thr: o.thr, minCrv: o.minCrv, now: k[i].t });
-      if (dec.action.code !== 'long' && dec.action.code !== 'short') continue;
-      const d = dec.action.code === 'long' ? 1 : -1, entry = k[i + 1].o;
-      const p = plan(an, d, { entry });
-      if (!p.valid || p.crv == null || p.crv < o.minCrv) continue;
-      open = { dir: d, entry, stop: p.stop, target: p.target, risk: p.risk, score: dec.total, e: i + 1 };
+      const row = P.rows[i];
+      if (!row || row.pause) continue;
+      const d = row.an.dir, entry = k[i + 1].o;
+      const p = plan(row.an, d, { entry, stopAtr: st.stop, trail });
+      if (!entryCheck(row.an, row.total, st, o.thr, o.minCrv, p).ok) continue;
+      open = { dir: d, entry, stop: p.stop, target: p.target, risk: p.risk, atr: row.an.ind.atr, score: row.total, e: i + 1 };
     }
+    return trades;
+  }
+  // Spielt die Strategie auf alten Kerzen durch: Signal am Kerzenschluss, Einstieg zur nächsten Eröffnung,
+  // Ausstieg an Stop, Ziel oder nach maxHold Kerzen. Ergebnisse in R (1 R = Risiko bis zum Stop).
+  // Nachrichten und US-Termine sind für die Vergangenheit nicht hinterlegt und zählen neutral.
+  function backtest(k, o) {
+    const P = btPrepare(k, o), trades = btSim(P, o.strat, o), start = P.start;
     return { trades, stats: btStats(trades, o.thr), from: k[start] ? k[start].t : null, to: k[k.length - 1].t,
       hold: k[start] ? (k[k.length - 1].c / k[start].c - 1) * 100 : null, candles: k.length - start };
   }
+  // Strategie-Labor: alle Varianten durchrechnen, getrennt nach Suchzeitraum (vor tSplit) und Prüfzeitraum (danach)
+  function labVariants() {
+    const out = [];
+    for (const entry of ['score', 'pullback']) for (const stop of [1.5, 2, 3]) for (const exit of ['target', 'trail'])
+      for (const trend of [false, true]) for (const adx of [0, 20]) for (const side of ['both', 'long']) out.push({ entry, stop, exit, trend, adx, side });
+    return out;
+  }
+  function quick(trades) {
+    const rs = trades.map(t => t.r), n = rs.length, sumR = rs.reduce((a, b) => a + b, 0);
+    const gw = rs.filter(r => r > 0).reduce((a, b) => a + b, 0), gl = -rs.filter(r => r <= 0).reduce((a, b) => a + b, 0);
+    let cum = 0, peak = 0, dd = 0; for (const r of rs) { cum += r; peak = Math.max(peak, cum); dd = Math.max(dd, peak - cum); }
+    return { n, sumR, avgR: n ? sumR / n : null, win: n ? rs.filter(r => r > 0).length / n * 100 : null, pf: gl > 0 ? gw / gl : (gw > 0 ? 99 : null), maxDD: dd };
+  }
+  function labRun(preps, o) {
+    return labVariants().map(strat => {
+      const per = preps.map(pp => {
+        const tr = btSim(pp.P, strat, o);
+        return { sym: pp.sym, is: quick(tr.filter(t => t.t < o.tSplit)), oos: quick(tr.filter(t => t.t >= o.tSplit)), trades: tr };
+      });
+      const all = per.flatMap(x => x.trades).sort((a, b) => a.tOut - b.tOut);
+      return { strat, text: stratText(strat), is: quick(all.filter(t => t.t < o.tSplit)), oos: quick(all.filter(t => t.t >= o.tSplit)), all: quick(all), per: per.map(x => ({ sym: x.sym, is: x.is, oos: x.oos })) };
+    });
+  }
+  // Rangfolge nach dem Suchzeitraum; die Gegenprobe entscheidet, ob eine Variante trägt
+  const holds = r => r.oos.n >= 10 && r.oos.avgR > 0 && r.oos.pf >= 1.1;
+  function labRank(res, minTrades = 20) {
+    return res.filter(r => r.is.n >= minTrades).sort((a, b) => (b.is.avgR * Math.sqrt(b.is.n)) - (a.is.avgR * Math.sqrt(a.is.n)));
+  }
+
   function btStats(trades, thr = 70) {
     const n = trades.length, rs = trades.map(t => t.r);
     const wins = rs.filter(r => r > 0), losses = rs.filter(r => r <= 0);
     const sumR = rs.reduce((a, b) => a + b, 0), gw = wins.reduce((a, b) => a + b, 0), gl = -losses.reduce((a, b) => a + b, 0);
     let cum = 0, peak = 0, dd = 0, streak = 0, maxStreak = 0;
     const curve = trades.map(t => { cum += t.r; peak = Math.max(peak, cum); dd = Math.max(dd, peak - cum); return { t: t.tOut, v: cum }; });
+    const why = w => trades.filter(t => t.why === w).length;
     for (const r of rs) { if (r <= 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else streak = 0; }
     const group = list => { const x = list.map(t => t.r), s = x.reduce((a, b) => a + b, 0); return { n: x.length, win: x.length ? x.filter(r => r > 0).length / x.length * 100 : null, sumR: s, avgR: x.length ? s / x.length : null }; };
     return {
       n, win: n ? wins.length / n * 100 : null, sumR, avgR: n ? sumR / n : null, pf: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null),
       maxDD: dd, maxStreak, curve, avgHold: n ? trades.reduce((a, t) => a + t.hold, 0) / n : null,
       long: group(trades.filter(t => t.dir === 1)), short: group(trades.filter(t => t.dir === -1)),
-      byWhy: { ziel: trades.filter(t => t.why === 'ziel').length, stop: trades.filter(t => t.why === 'stop').length, zeit: trades.filter(t => t.why === 'zeit').length },
+      byWhy: { ziel: why('ziel'), stop: why('stop'), zeit: why('zeit'), trail: why('trail') },
       buckets: [[thr, 79], [80, 89], [90, 100]].filter(b => b[1] >= thr).map(([a, b]) => ({ from: Math.max(a, thr), to: b, ...group(trades.filter(t => t.score >= Math.max(a, thr) && t.score <= b)) }))
     };
   }
@@ -505,15 +608,19 @@ const MR = (() => {
   function signalCheck(e, ks, now, maxMs) {
     const out = {};
     const after = ks.filter(b => b.t >= e.t);
-    const risk = Math.abs(e.entry - e.stop);
+    const risk = Math.abs(e.entry - (e.stop0 != null ? e.stop0 : e.stop));
     if (e.status === 'offen' && risk > 0) {
+      let stop = e.stop0 != null ? e.stop0 : e.stop;
+      const trail = e.trail && e.atr ? e.trail * e.atr : 0;
       for (const b of after) {
         if (b.t + 1 > now) break;
         let exit = null, why = null;
-        if (e.dir === 1) { if (b.l <= e.stop) { exit = Math.min(b.o, e.stop); why = 'stop'; } else if (b.h >= e.target) { exit = Math.max(b.o, e.target); why = 'ziel'; } }
-        else { if (b.h >= e.stop) { exit = Math.max(b.o, e.stop); why = 'stop'; } else if (b.l <= e.target) { exit = Math.min(b.o, e.target); why = 'ziel'; } }
-        if (exit != null) { Object.assign(out, { status: why, exit, tOut: b.t, r: e.dir * (exit - e.entry) / risk }); break; }
+        if (e.dir === 1) { if (b.l <= stop) { exit = Math.min(b.o, stop); why = 'stop'; } else if (!trail && b.h >= e.target) { exit = Math.max(b.o, e.target); why = 'ziel'; } }
+        else { if (b.h >= stop) { exit = Math.max(b.o, stop); why = 'stop'; } else if (!trail && b.l <= e.target) { exit = Math.min(b.o, e.target); why = 'ziel'; } }
+        if (exit != null) { if (trail && e.dir * (stop - e.entry) > 0) why = 'trail'; Object.assign(out, { status: why, exit, tOut: b.t, r: e.dir * (exit - e.entry) / risk }); break; }
+        if (trail) stop = e.dir === 1 ? Math.max(stop, b.h - trail) : Math.min(stop, b.l + trail);
       }
+      if (trail && !out.status && stop !== e.stop) out.stop = stop;
       if (!out.status && now - e.t > maxMs && after.length) {
         const last = after[after.length - 1];
         Object.assign(out, { status: 'zeit', exit: last.c, tOut: last.t, r: e.dir * (last.c - e.entry) / risk });
@@ -539,6 +646,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

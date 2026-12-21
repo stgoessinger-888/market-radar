@@ -12,7 +12,7 @@ Kein Trading-Bot und keine Anlageberatung – die App hilft bei der Entscheidung
 
 ## Aufbau
 - `index.html` – Oberfläche der App
-- `logic.js` – Rechenlogik: Indikatoren, Score, Entscheidungen, Signal-Protokoll und Backtest
+- `logic.js` – Rechenlogik: Indikatoren, Score, Strategie-Regeln, Entscheidungen, Signal-Protokoll, Backtest und Strategie-Labor
 - `worker/` – Server bei Cloudflare: prüft alle 15 Minuten den Markt, führt das Signal-Protokoll, sendet Telegram-Hinweise und gleicht Einstellungen zwischen Geräten ab
 - `tests/` – Tests der Rechenlogik (`node tests/test_logic.js .`) und des Servers (`node --import ./tests/register.mjs tests/test_worker.mjs "$PWD"`)
 

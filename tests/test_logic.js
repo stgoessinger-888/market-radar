@@ -172,6 +172,32 @@ const ks24 = Array.from({ length: 30 }, (_, i) => bar(i, 100, 101, 99.5, 100 + i
 const late = MR.signalCheck(sigE, ks24, T0 + 80 * 3600e3, 72 * 3600e3);
 ok(late.status === 'zeit' && Math.abs(late.m24 - 2.4) < 1e-9, 'Protokoll: Zeitablauf und Ergebnis nach 24 Std.');
 
+// Strategie-Regeln
+const okCtx = { meta: btc, news: news0, macro: quiet, fg: 50, pos: 'none', thr: 50, minCrv: 1, now };
+ok(MR.decide(dn, { ...okCtx, strat: { side: 'long' } }).action.code === 'wait' && /nur Long/.test(MR.decide(dn, { ...okCtx, strat: { side: 'long' } }).action.text), 'Nur-Long: Short-Signal wird zu Abwarten');
+const upNoPb = { ...up, ind: { ...up.ind, pb: 0 } }, upPb = { ...up, ind: { ...up.ind, pb: 1 } };
+ok(MR.decide(upNoPb, { ...okCtx, strat: { entry: 'pullback' } }).action.code === 'wait', 'Rücksetzer-Einstieg: ohne Rücksetzer abwarten');
+ok(MR.decide(upPb, { ...okCtx, strat: { entry: 'pullback', exit: 'trail' } }).action.code === 'long', 'Rücksetzer-Einstieg: mit Rücksetzer Long prüfen');
+const trailPlan = MR.decide(upPb, { ...okCtx, strat: { entry: 'pullback', exit: 'trail', stop: 3 } }).plan;
+ok(trailPlan.target === null && trailPlan.trail === 3 && Math.abs(trailPlan.risk - 3 * up.ind.atr) < 1e-9, 'Nachgezogener Stop: kein festes Ziel, Stop 3× ATR');
+ok(MR.decide({ ...up, htfTop: -1, htfTopLabel: 'Tag' }, { ...okCtx, strat: { trend: true } }).action.code === 'wait', 'Trendfilter: gegen den Tagestrend abwarten');
+ok(MR.decide({ ...up, ind: { ...up.ind, adx: 12 } }, { ...okCtx, strat: { adx: 20 } }).action.code === 'wait', 'ADX-Filter: schwacher Trend abwarten');
+const sigT = { t: T0, dir: 1, entry: 100, stop: 97, stop0: 97, trail: 1.5, atr: 2, target: null, status: 'offen', m24: null };
+const tr1 = MR.signalCheck(sigT, [bar(0, 100, 104, 99.5, 103), bar(1, 103, 108, 102, 107), bar(2, 107, 107.5, 104.5, 105)], T0 + 5 * 3600e3, 72 * 3600e3);
+ok(tr1.status === 'trail' && Math.abs(tr1.r - (105 - 100) / 3) < 1e-9, 'Protokoll: nachgezogener Stop sichert Gewinn (+1,67 R)');
+
+// Labor
+const kL = series(2400, 0.0003, 0.012, 31).map((x, i) => ({ ...x, t: Date.UTC(2025, 0, 1) + i * 144e5 }));
+const lo = { meta: btc, baseMs: 144e5, htf: [{ m: 6, label: 'Tag' }, { m: 42, label: 'Woche' }], fg: {}, thr: 60, minCrv: 1.5, maxHold: 42, start: 300 };
+let t1 = Date.now(); const P = MR.btPrepare(kL, lo); const tPrep = Date.now() - t1;
+t1 = Date.now(); const lab = MR.labRun([{ sym: 'BTC', P }, { sym: 'ETH', P }], { ...lo, tSplit: kL[1350].t }); const tLab = Date.now() - t1;
+console.log('  Labor: Vorbereitung', tPrep, 'ms, 96 Varianten × 2 Werte', tLab, 'ms');
+ok(lab.length === 96 && lab.every(v => v.is && v.oos && v.per.length === 2), 'Labor rechnet 96 Varianten mit Such- und Prüfzeitraum');
+const std = lab.find(v => v.strat.entry === 'score' && v.strat.stop === 1.5 && v.strat.exit === 'target' && !v.strat.trend && !v.strat.adx && v.strat.side === 'both');
+const direct2 = MR.backtest(kL, { ...lo });
+ok(std.all.n === 2 * direct2.stats.n, 'Standard-Variante im Labor = normaler Backtest');
+ok(MR.labRank(lab, 1).length > 0, 'Rangliste nach Suchzeitraum');
+
 // Gesamtmarkt
 const list = [{ sym: 'BTC', meta: btc, an: up, dec: dUp }, { sym: 'ETH', meta: MR.meta('ETH'), an: dn, dec: dDn }];
 const mk = MR.market(list, { macro: quiet, fg: { value: 14, cls: 'Extreme Fear' }, thr: 70, now, newsAll: nb });
