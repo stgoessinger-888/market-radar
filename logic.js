@@ -361,8 +361,152 @@ const MR = (() => {
   }
   const px = v => v == null || !isFinite(v) ? '–' : de(v, v >= 1000 ? 0 : v >= 1 ? 2 : 4) + ' $';
 
+
+  // ---------- Langfristig (Spot): Trendregel auf Monatsbasis ----------
+  // Nur große Werte, keine Meme-Coins. Edelmetalle: Weltbank-Monatswerte, danach Binance (Gold = PAXG, Silber = XAGUSDT).
+  const LT = [
+    { sym: 'BTC', name: 'Bitcoin', pair: 'BTCUSDT', kind: 'Krypto' },
+    { sym: 'ETH', name: 'Ethereum', pair: 'ETHUSDT', kind: 'Krypto' },
+    { sym: 'SOL', name: 'Solana', pair: 'SOLUSDT', kind: 'Krypto' },
+    { sym: 'XRP', name: 'XRP', pair: 'XRPUSDT', kind: 'Krypto' },
+    { sym: 'BNB', name: 'BNB', pair: 'BNBUSDT', kind: 'Krypto' },
+    { sym: 'GOLD', name: 'Gold', pair: 'PAXGUSDT', kind: 'Edelmetall', wb: 'gold', unit: 'Unzen' },
+    { sym: 'SILVER', name: 'Silber', pair: 'XAGUSDT', fut: true, kind: 'Edelmetall', wb: 'silver', unit: 'Unzen' }
+  ];
+  const MEME = ['DOGE', 'SHIB', 'PEPE', 'BONK', 'WIF', 'FLOKI', 'BOME', 'MEME', 'TRUMP', 'MELANIA', 'PENGU', 'TURBO', 'NEIRO', 'BRETT', 'POPCAT', 'MOG', 'PNUT', 'ACT', 'DOGS', 'BABYDOGE', 'SPX', 'FARTCOIN', '1000SATS', 'PEOPLE', 'MEW', 'GOAT', 'BANANA', 'CHEEMS', 'BROCCOLI', 'TST', 'MUBARAK', 'LADYS', 'WOJAK', 'ELON', 'KISHU', 'SAMO', 'COQ', 'MYRO', 'SLERF', 'BOOK'];
+  const isMeme = sym => MEME.includes(String(sym).toUpperCase().replace(/^1000+/, '').replace(/^1M/, '')) || MEME.includes(String(sym).toUpperCase());
+  const mKey = t => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+  // Binance-Monatskerzen (Rohformat) → [{t, p, h, done}]
+  function ltMonths(raw, now) {
+    return (raw || []).map(r => ({ t: +r[0], p: +r[4], h: +r[2], done: +r[6] < now }));
+  }
+  // Tageskerzen zu Monaten zusammenfassen (Server, Ersatzquelle)
+  function ltFromDaily(k, now) {
+    const out = [];
+    for (const b of k) {
+      const key = mKey(b.t), last = out[out.length - 1];
+      if (last && last.key === key) { last.p = b.c; last.h = Math.max(last.h, b.h); }
+      else out.push({ key, t: Date.UTC(Math.floor(key / 12), key % 12, 1), p: b.c, h: b.h });
+    }
+    out.forEach(m => { m.done = Date.UTC(Math.floor(m.key / 12), m.key % 12 + 1, 1) <= now; delete m.key; });
+    return out;
+  }
+  // Weltbank-Monatswerte vor den ersten Binance-Monat setzen
+  function ltMerge(wb, months) {
+    if (!wb || !wb.start) return months;
+    const [y, m] = wb.start.split('-').map(Number), first = months.length ? mKey(months[0].t) : Infinity, out = [];
+    wb.p.forEach((p, i) => { const t = Date.UTC(y, m - 1 + i, 1); if (mKey(t) < first) out.push({ t, p, done: true, wb: true }); });
+    return out.concat(months);
+  }
+  const avg10 = (p, i) => i >= 9 ? p.slice(i - 9, i + 1).reduce((a, b) => a + b, 0) / 10 : null;
+  function ltState(series, live) {
+    const done = series.filter(x => x.done), n = done.length;
+    if (n < 11) return { error: 'Zu wenig Monatsdaten' };
+    const p = done.map(x => x.p), up = i => p[i] > avg10(p, i) ? 1 : -1;
+    const s10 = avg10(p, n - 1), trend = up(n - 1);
+    let since = 1; for (let i = n - 2; i >= 9 && up(i) === trend; i--) since++;
+    const cur = series[series.length - 1], price = live != null ? live : (cur && !cur.done ? cur.p : p[n - 1]);
+    const ath = Math.max(price, ...series.map(x => x.h || x.p));
+    return { trend, flip: up(n - 2) !== trend, since, sinceMax: since >= n - 10, s10, close: p[n - 1], closeT: done[n - 1].t, price,
+      dist: price / s10 - 1, liveSide: price > s10 ? 1 : -1, ath, dd: price / ath - 1, mom12: n > 12 ? p[n - 1] / p[n - 13] - 1 : null, months: n };
+  }
+  function ltAdvice(st) {
+    if (!st || st.error) return { code: 'nodata', label: 'Keine Daten', text: (st && st.error) || 'Kursdaten fehlen.' };
+    const line = px(st.s10), mon = `${st.since}${st.sinceMax ? '+' : ''} Monat${st.since === 1 ? '' : 'en'}`;
+    if (st.trend === 1) {
+      if (st.liveSide === -1) return { code: 'warn', label: 'Trend wackelt', text: `Aufwärtstrend seit ${mon}, aber der Kurs liegt gerade unter der 10-Monats-Linie (${line}). Entscheidend ist der Monatsschluss.` };
+      return { code: 'up', label: st.flip ? 'Neu: Aufwärtstrend' : 'Aufwärtstrend', text: st.flip ? `Der letzte Monat schloss über der 10-Monats-Linie (${line}). Trendregel: wieder kaufen.` : `Seit ${mon} über der 10-Monats-Linie (${line}). Trendregel: kaufen und halten.` };
+    }
+    if (st.liveSide === 1) return { code: 'turn', label: 'Dreht vielleicht', text: `Abwärtstrend seit ${mon}, aber der Kurs liegt gerade wieder über der 10-Monats-Linie (${line}). Monatsschluss abwarten.` };
+    return { code: 'down', label: st.flip ? 'Neu: Abwärtstrend' : 'Abwärtstrend', text: st.flip ? `Der letzte Monat schloss unter der 10-Monats-Linie (${line}). Trendregel: verkaufen, Bargeld halten.` : `Seit ${mon} unter der 10-Monats-Linie (${line}). Trendregel: nicht kaufen, Bargeld halten.` };
+  }
+  // Sparplan, Mischung (halb/halb) oder Trendregel mit 100 pro Monat durchspielen.
+  // Entscheidung und Kauf zum Monatsschluss, 0,1 % Gebühren je Kauf und Verkauf.
+  function ltSim(series, method, from, fee = 0.001) {
+    const P = series.filter(x => x.done), p = P.map(x => x.p);
+    const parts = method === 'mix' ? [['dca', 50], ['trend', 50]] : [[method, 100]];
+    const B = parts.map(([m, c]) => ({ m, c, units: 0, cash: 0 }));
+    let inv = 0, shares = 0, peak = 0, dd = 0, trades = 0; const curve = [], flows = [];
+    const value = i => B.reduce((a, b) => a + b.units * p[i] + b.cash, 0);
+    for (let i = Math.max(from, 9); i < P.length; i++) {
+      const v0 = value(i), nav = shares ? v0 / shares : 1;
+      if (shares) { peak = Math.max(peak, nav); dd = Math.max(dd, 1 - nav / peak); }
+      const upNow = p[i] > avg10(p, i);
+      for (const b of B) {
+        b.cash += b.c;
+        if (b.m === 'dca') { b.units += b.cash * (1 - fee) / p[i]; b.cash = 0; trades++; }
+        else if (upNow && b.cash > 0) { b.units += b.cash * (1 - fee) / p[i]; b.cash = 0; trades++; }
+        else if (!upNow && b.units > 0) { b.cash += b.units * p[i] * (1 - fee); b.units = 0; trades++; }
+      }
+      inv += 100; shares += 100 / nav; flows.push([P[i].t, -100]);
+      curve.push({ t: P[i].t, v: value(i), inv });
+    }
+    if (!curve.length) return null;
+    const end = curve[curve.length - 1].v, nav1 = end / shares;
+    peak = Math.max(peak, nav1); dd = Math.max(dd, 1 - nav1 / peak);
+    flows.push([P[P.length - 1].t, end]);
+    const t0 = flows[0][0], npv = r => flows.reduce((a, f) => a + f[1] / Math.pow(1 + r, (f[0] - t0) / 31557600000), 0);
+    let lo = -0.99, hi = 20; for (let k = 0; k < 80; k++) { const mid = (lo + hi) / 2; npv(mid) > 0 ? lo = mid : hi = mid; }
+    return { inv, end, mult: end / inv, irr: curve.length >= 12 ? lo : null, dd, trades, curve, from: P[Math.max(from, 9)].t, to: P[P.length - 1].t, months: curve.length };
+  }
+  const LT_METHODS = { dca: 'Sparplan', mix: 'Mischung', trend: 'Trendregel' };
+  function ltCompare(series) {
+    const n = series.filter(x => x.done).length, rows = [];
+    for (const [label, back] of [['Ganze Zeit', null], ['10 Jahre', 120], ['5 Jahre', 60], ['3 Jahre', 36]]) {
+      const from = back == null ? 9 : n - back;
+      if (from < 9 || (back && rows.length && rows[0].res.dca.months <= back)) continue;
+      const res = {}; for (const m of Object.keys(LT_METHODS)) res[m] = ltSim(series, m, from);
+      if (res.dca) rows.push({ label, res });
+    }
+    return rows;
+  }
+  const DEF_SPOT = { on: false, amt: 200, method: 'mix', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, qty: {}, res: 0 };
+  function cleanSpot(x) {
+    const o = { ...DEF_SPOT, ...(x && typeof x === 'object' ? x : {}) };
+    o.on = !!o.on; o.amt = Math.min(1e7, Math.max(0, +o.amt || 0)); o.res = Math.min(1e9, Math.max(0, +o.res || 0));
+    if (!LT_METHODS[o.method]) o.method = 'mix';
+    const w = {}, q = {};
+    for (const a of LT) {
+      w[a.sym] = Math.min(100, Math.max(0, Math.round(+((o.w || {})[a.sym]) || 0)));
+      const v = +((o.qty || {})[a.sym]); if (v > 0 && isFinite(v)) q[a.sym] = Math.min(1e12, v);
+    }
+    o.w = w; o.qty = q; o.done = Math.max(0, +o.done || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0));
+    return o;
+  }
+  // Monatsplan: was diesen Monat kaufen, zurücklegen oder verkaufen?
+  // cfg: { amt, method, w: {SYM: Anteil}, qty: {SYM: Menge}, res } · info: {SYM: {st, price}} (Preise in USD, Beträge in Kontowährung, rate = USD je Einheit)
+  function spotPlan(cfg, info, rate = 1) {
+    const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', amt = Math.max(0, +cfg.amt || 0), res0 = Math.max(0, +cfg.res || 0);
+    const act = LT.filter(a => (+(cfg.w || {})[a.sym] || 0) > 0), sumW = act.reduce((a, x) => a + +cfg.w[x.sym], 0);
+    const ok = a => info[a.sym] && info[a.sym].st && !info[a.sym].st.error;
+    const upW = method === 'dca' ? 0 : act.filter(a => ok(a) && info[a.sym].st.trend === 1).reduce((a, x) => a + +cfg.w[x.sym], 0);
+    let toRes = 0, used = 0;
+    const rows = act.map(a => {
+      const w = +cfg.w[a.sym], share = sumW ? amt * w / sumW : 0, I = info[a.sym], q = Math.max(0, +(cfg.qty || {})[a.sym] || 0);
+      const r = { sym: a.sym, name: a.name, w: sumW ? w / sumW : 0, share, buy: 0, toRes: 0, sell: 0, why: '' };
+      r.value = ok(a) || (I && I.price) ? q * I.price / rate : null;
+      if (!ok(a)) { r.toRes = share; r.why = 'Keine Kursdaten: Betrag vorerst zurücklegen.'; toRes += share; return r; }
+      const st = I.st, up = st.trend === 1, fromRes = up && upW ? res0 * w / upW : 0;
+      if (method === 'dca') { r.buy = share; r.why = 'Sparplan: jeden Monat kaufen.'; }
+      else if (method === 'trend') {
+        if (up) { r.buy = share + fromRes; used += fromRes; r.why = fromRes > 0.5 ? 'Aufwärtstrend: kaufen, auch mit Reserve.' : 'Aufwärtstrend: kaufen.'; }
+        else { r.toRes = share; toRes += share; r.sell = q; r.why = q ? 'Abwärtstrend: nicht kaufen, Bestand nach der Trendregel verkaufen.' : 'Abwärtstrend: nicht kaufen, Betrag zurücklegen.'; }
+      } else {
+        if (up) { r.buy = share + fromRes; used += fromRes; r.why = fromRes > 0.5 ? 'Aufwärtstrend: voller Betrag plus Reserve.' : 'Aufwärtstrend: voller Betrag.'; }
+        else { r.buy = share / 2; r.toRes = share / 2; toRes += share / 2; r.sell = st.flip ? q / 2 : 0; r.why = st.flip && q ? 'Trend gerade nach unten gedreht: halben Betrag kaufen, die Hälfte des Bestands verkaufen.' : 'Abwärtstrend: halben Betrag kaufen, Hälfte zurücklegen.'; }
+      }
+      r.buyQty = r.buy * rate / I.price;
+      return r;
+    });
+    const resAfter = res0 - used + toRes;
+    const depot = rows.reduce((a, r) => a + (r.value || 0), 0);
+    rows.forEach(r => { r.now = depot > 0 && r.value != null ? r.value / depot : null; });
+    return { method, rows, buyTotal: rows.reduce((a, r) => a + r.buy, 0), toRes, used, resAfter, depot, sumW };
+  }
+
   // ---------- Gesamt-Entscheidung je Wert ----------
   const LABEL = { long: 'Long prüfen', short: 'Short prüfen', hold: 'Halten', exit: 'Ausstieg prüfen', wait: 'Abwarten', pause: 'Heute nicht traden', nodata: 'Keine Daten' };
+  const LABEL_SPOT = { ...LABEL, long: 'Kauf prüfen', exit: 'Verkauf prüfen' };
   function decide(an, ctx) {
     if (!an || an.error) return { total: null, parts: [], action: { code: 'nodata', label: LABEL.nodata, text: (an && an.error) || 'Kursdaten fehlen.' } };
     const { dir, tech, bias, ind } = an, meta = ctx.meta, ns = ctx.news, m = ctx.macro;
@@ -380,14 +524,16 @@ const MR = (() => {
     ];
     parts.forEach(p => { p.pts = p.score * p.w / 100; });
     const total = Math.round(parts.reduce((a, p) => a + p.pts, 0));
-    const thr = ctx.thr, pos = ctx.pos || 'none', minCrv = ctx.minCrv || 1.5, st = cleanStrat(ctx.strat);
+    const spot = !!ctx.spot, thr = ctx.thr, minCrv = ctx.minCrv || 1.5, st = cleanStrat(spot ? { ...(ctx.strat || {}), side: 'long' } : ctx.strat);
+    const pos = spot && ctx.pos === 'short' ? 'none' : (ctx.pos || 'none'), L = spot ? LABEL_SPOT : LABEL;
     const pl = plan(an, dir || 1, { stopAtr: st.stop, trail: st.exit === 'trail' });
     const chk = entryCheck(an, total, st, thr, minCrv, pl);
     let code, text;
     const mNote = (m.block ? ` Achtung: ${m.blockEvent.name} ${fmtIn(m.blockEvent.t - ctx.now)}, Stop prüfen.` : '') + (ns.warn ? ` Risikomeldung: „${ns.warn.title}“.` : '');
     if (pos === 'long') {
-      if (bias <= -25 || (ind.price < ind.ema50 && bias < 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Long-Position (Bias negativ, Kurs schwach). Stop prüfen oder Gewinne sichern.' + mNote; }
-      else { code = 'hold'; text = 'Der Trend stützt deine Long-Position weiterhin.' + mNote; }
+      const what = spot ? 'deinen Bestand' : 'deine Long-Position';
+      if (bias <= -25 || (ind.price < ind.ema50 && bias < 0)) { code = 'exit'; text = `Der Trend dreht gegen ${what} (Bias negativ, Kurs schwach). ${spot ? 'Verkauf oder Stop prüfen, Gewinne sichern.' : 'Stop prüfen oder Gewinne sichern.'}` + mNote; }
+      else { code = 'hold'; text = `Der Trend stützt ${what} weiterhin.` + mNote; }
     } else if (pos === 'short') {
       if (bias >= 25 || (ind.price > ind.ema50 && bias > 0)) { code = 'exit'; text = 'Der Trend dreht gegen deine Short-Position (Bias positiv, Kurs stark). Stop prüfen oder Gewinne sichern.' + mNote; }
       else { code = 'hold'; text = 'Der Trend stützt deine Short-Position weiterhin.' + mNote; }
@@ -401,14 +547,14 @@ const MR = (() => {
       code = dir === 1 ? 'long' : 'short';
       const how = st.entry === 'pullback' ? `Trend ${dw} mit Rücksetzer zur EMA 20 (Score ${total})` : `Score ${total} liegt über deiner Schwelle von ${thr}`;
       const exitTxt = st.exit === 'trail' ? `Stop bei ${px(pl.stop)}, danach mit dem Kurs nachziehen (Abstand ${de(st.stop, 1)}× ATR)` : `Chance-Risiko 1 : ${de(pl.crv, 1)}`;
-      text = `${how}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt, ${exitTxt}. Einstieg, Stop und Ziel im Trade-Planer prüfen.`;
+      text = `${how}. ${dir === 1 ? 'Steigende' : 'Fallende'} Kurse sind technisch bestätigt, ${exitTxt}. ${spot ? 'Kauf ohne Hebel: Menge, Stop und Ziel im Trade-Planer prüfen.' : 'Einstieg, Stop und Ziel im Trade-Planer prüfen.'}`;
     } else if (total < 35 && st.entry !== 'pullback') {
       code = 'pause'; text = `Score ${total}: zu viel spricht dagegen. Heute lieber nicht traden.`;
     } else {
       code = 'wait';
       const W = {
         trend: `Kein klarer Trend (Score ${total}). Abwarten, bis sich eine Richtung zeigt.`,
-        side: 'Deine Strategie handelt nur Long. Short-Signale werden ignoriert.',
+        side: spot ? `Abwärtstrend (Score ${total}). Im Spot nicht kaufen. Wer schon hält: Stop prüfen.` : 'Deine Strategie handelt nur Long. Short-Signale werden ignoriert.',
         htf: `Gegen den übergeordneten Trend (${an.htfTopLabel || 'größerer Zeitrahmen'} ${ARROW[(an.htfTop || 0) + 1]}). Abwarten.`,
         adx: `Trend zu schwach (ADX ${ind.adx == null ? '–' : de(ind.adx, 0)} unter ${st.adx}). Abwarten.`,
         pb: `Trend ${dw} intakt. Einstieg erst beim Rücksetzer zur EMA 20 (bei etwa ${px(ind.pbLevel)}).`,
@@ -419,7 +565,7 @@ const MR = (() => {
       };
       text = W[chk.why] || W.trend;
     }
-    return { total, parts, plan: pl, action: { code, label: LABEL[code], text } };
+    return { total, parts, plan: pl, action: { code, label: L[code], text } };
   }
 
   // ---------- Marktlage gesamt ----------
@@ -558,10 +704,10 @@ const MR = (() => {
       hold: k[start] ? (k[k.length - 1].c / k[start].c - 1) * 100 : null, candles: k.length - start };
   }
   // Strategie-Labor: alle Varianten durchrechnen, getrennt nach Suchzeitraum (vor tSplit) und Prüfzeitraum (danach)
-  function labVariants() {
+  function labVariants(spot) {
     const out = [];
     for (const entry of ['score', 'pullback']) for (const stop of [1.5, 2, 3]) for (const exit of ['target', 'trail'])
-      for (const trend of [false, true]) for (const adx of [0, 20]) for (const side of ['both', 'long']) out.push({ entry, stop, exit, trend, adx, side });
+      for (const trend of [false, true]) for (const adx of [0, 20]) for (const side of spot ? ['long'] : ['both', 'long']) out.push({ entry, stop, exit, trend, adx, side });
     return out;
   }
   function quick(trades) {
@@ -571,7 +717,7 @@ const MR = (() => {
     return { n, sumR, avgR: n ? sumR / n : null, win: n ? rs.filter(r => r > 0).length / n * 100 : null, pf: gl > 0 ? gw / gl : (gw > 0 ? 99 : null), maxDD: dd };
   }
   function labRun(preps, o) {
-    return labVariants().map(strat => {
+    return labVariants(o.spot).map(strat => {
       const per = preps.map(pp => {
         const tr = btSim(pp.P, strat, o);
         return { sym: pp.sym, is: quick(tr.filter(t => t.t < o.tSplit)), oos: quick(tr.filter(t => t.t >= o.tSplit)), trades: tr };
@@ -646,6 +792,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

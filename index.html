@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-21.6">
+<meta name="mr-version" content="2026-12-22.1">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,6 +187,59 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 </div>
 </section>
 
+<section id="spot">
+<style>
+.spf{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
+.spf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.spf input{width:150px}.spf select{color:var(--ink)}
+.sp input{width:96px;min-height:34px;padding:0 8px}
+.lt td.v{white-space:normal;min-width:260px}
+.lt .t-up{color:var(--long)}.lt .t-down{color:var(--short)}.lt .t-warn,.lt .t-turn{color:var(--wait)}
+.ltbox{background:var(--card);border-radius:12px;padding:14px 16px;margin-top:14px;max-width:72ch}
+.ltbox p{margin:4px 0}
+@media(max-width:700px){
+table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display:none}.ltc td>*{max-width:100%}
+.ltc tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ltc td{border:0!important;padding:0!important;white-space:normal!important}.ltc td.n{text-align:left!important}
+.ltc td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}
+.ltc td.v{grid-column:1/-1;min-width:0}
+.ltk td:nth-child(2),.ltp td:nth-child(5){text-align:right!important}
+.ltp td:nth-child(1){grid-area:1/1}.ltp td:nth-child(5){grid-area:1/2}.ltp td:nth-child(2){grid-area:2/1}.ltp td:nth-child(3){grid-area:2/2}.ltp td:nth-child(4){grid-column:1/-1;grid-row:3}.ltp td:nth-child(6){grid-column:1/-1;grid-row:4}
+.ltp td.nov{display:none}.sp input{width:100%}
+.ltt tr{grid-template-columns:1fr 1fr 1fr}.ltt td:nth-child(1),.ltt td:nth-child(2){grid-column:1/-1}.ltt td:nth-child(1):empty{display:none}
+}
+.ltleg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-top:8px}.ltleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+</style>
+<div class="wrap">
+<div class="head"><h2>Spot &amp; Langfristig</h2><p>Für Käufe ohne Hebel und ohne Shorts, nur mit den großen Werten: Bitcoin, Ethereum, Solana, XRP, BNB, Gold und Silber. Keine Meme-Coins. Die Grundlage ist eine einfache Trendregel: Schließt ein Wert den Monat <b>über</b> seinem Durchschnitt der letzten 10 Monate, wird gekauft und gehalten. Schließt er <b>darunter</b>, wird nicht gekauft und Bargeld gehalten. Einmal im Monat prüfen reicht.</p></div>
+<h3>Langfrist-Kompass</h3>
+<div class="scroll"><table class="tbl lt ltc ltk" id="ltTbl"></table></div>
+<p class="small mute" id="ltMsg">Lädt Monatskurse …</p>
+
+<h3>Mein Monatsplan</h3>
+<p class="small mute" style="max-width:72ch">Trag deinen Monatsbetrag und deine Aufteilung ein. Den Bestand musst du nicht eintragen, dann rechnet die App nur mit dem neuen Geld. <b>Sparplan</b>: jeden Monat kaufen, egal wie der Trend ist. <b>Trendregel</b>: nur im Aufwärtstrend kaufen, sonst Geld als Reserve zurücklegen und den Bestand verkaufen. <b>Mischung</b>: halb Sparplan, halb Trendregel.</p>
+<form class="spf" id="spf" onsubmit="return false">
+<label><span>Monatsbetrag (<span class="cu">USD</span>)</span><input id="spAmt" type="number" min="0" step="10" inputmode="decimal"></label>
+<label><span>Methode</span><select id="spMethod"><option value="dca">Sparplan</option><option value="mix">Mischung</option><option value="trend">Trendregel</option></select></label>
+<label><span>Reserve, also zurückgelegtes Geld (<span class="cu">USD</span>)</span><input id="spRes" type="number" min="0" step="10" inputmode="decimal"></label>
+</form>
+<div class="scroll"><table class="tbl sp lt ltc ltp" id="spTbl"></table></div>
+<div id="spOut"></div>
+<div class="row2"><button type="button" id="spDone">Plan erledigt: neue Reserve übernehmen</button><span class="small mute" id="spMsg"></span></div>
+
+<h3>Langfrist-Test</h3>
+<p class="small mute" style="max-width:72ch">Was hätten Sparplan, Mischung und Trendregel früher gebracht? Gerechnet mit 100 pro Monat, Kauf und Verkauf zum Monatsschluss, 0,1 % Gebühren. „x-fach“ heißt: so viel ist aus dem eingezahlten Geld geworden. „Größter Rückgang“ ist der tiefste Absturz des Depots unterwegs. Kryptos ab 2017 (Binance), Gold und Silber ab 1960 (Weltbank-Monatswerte, danach Binance).</p>
+<div id="ltOut"></div>
+<div class="btc" style="margin-top:14px"><label>Verlauf für<select id="ltSym"></select></label><label>Zeitraum<select id="ltPer"></select></label></div>
+<div class="ltleg" id="ltLeg"></div>
+<div class="btchart" id="ltChart" style="height:300px"></div>
+
+<h3>Kurzfristig im Spot</h3>
+<label class="chk"><input type="checkbox" id="spotOn"> Kurzfristige Signale nur für Spot: nur „Kauf prüfen“, keine Shorts, kein Hebel</label>
+<p class="small mute" style="max-width:72ch">Gilt für Watchlist, Trade-Planer, Signal-Protokoll, Backtest, Strategie-Labor und Telegram. Fallende Kurse heißen dann „nicht kaufen“ statt „Short“. Hast du einen Wert gekauft, stell bei ihm die Position auf „gekauft“: Dann sagt dir die App, wann ein Verkauf zu prüfen ist. Starte danach das Strategie-Labor einmal neu, es testet dann nur Kauf-Varianten.</p>
+</div>
+</section>
+
 <section id="log">
 <style>
 .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
@@ -334,6 +387,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="events"> 30–45 Min. vor wichtigen US-Terminen</label>
 <label class="chk"><input type="checkbox" data-n="news"> Risikomeldungen (Hacks, Pleiten, …)</label>
 <label class="chk"><input type="checkbox" data-n="results"> Ergebnis, wenn ein Signal Ziel oder Stop erreicht</label>
+<label class="chk"><input type="checkbox" data-n="lt"> Langfrist-Check am Monatsanfang (Trendregel und Monatsplan)</label>
 <label class="chk"><input type="checkbox" data-n="report"> Morgenbericht um <select id="ntfHour" aria-label="Uhrzeit Morgenbericht" style="min-height:34px;padding:0 6px"></select> Uhr</label>
 </div>
 <style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
@@ -352,7 +406,8 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-<script src="logic.js?v=2026-12-21.6"></script>
+<script src="metals.js?v=2026-12-22.1"></script>
+<script src="logic.js?v=2026-12-22.1"></script>
 
 <script>
 {
@@ -363,7 +418,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('mr_' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const BIN = 'https://data-api.binance.vision/api/v3', FAPI = 'https://fapi.binance.com';
-const DEFAULT_WL = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'PAXG'];
+const DEFAULT_WL = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'];
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
   { n: 'CoinDesk', u: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
@@ -385,10 +440,13 @@ if (!S.wl.length) S.wl = DEFAULT_WL.slice();
 if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
-S.notifyCfg = store.get('notifyCfg', { signals: true, events: true, news: true, report: true, reportHour: 8, results: true });
+S.notifyCfg = { lt: true, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, reportHour: 8, results: true }) };
 S.updated = store.get('updated', 0);
 S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
+S.spot = MR.cleanSpot(store.get('spot', null));
+S.lt = { data: {}, t: 0, err: {} };
+const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
 
@@ -508,7 +566,7 @@ function computeAll() {
     }).filter(Boolean);
     const fresh = d.k && d.tf === S.tf && Date.now() - d.t < 5 * 60e3;
     d.an = fresh ? MR.analyze(d.k, { funding: meta.crypto ? S.fund[sym] : undefined, htf, label: TFL[S.tf] }) : { error: d.k && d.tf === S.tf ? 'Kursdaten seit über 5 Minuten nicht aktualisiert. Signale sind ausgesetzt.' : (d.err || 'Lädt …') };
-    d.dec = MR.decide(d.an, { meta, news: MR.newsFor(items, meta, now), macro: S.macro, fg: S.fg ? S.fg.value : null, pos: S.pos[sym], thr: S.thr, minCrv: S.minCrv, strat: S.strat, now });
+    d.dec = MR.decide(d.an, { meta, news: MR.newsFor(items, meta, now), macro: S.macro, fg: S.fg ? S.fg.value : null, pos: S.pos[sym], thr: S.thr, minCrv: S.minCrv, strat: S.strat, spot: S.spot.on, now });
   }
   const list = S.wl.map(sym => { const t = S.tick[sym + 'USDT']; return { sym, meta: MR.meta(sym), an: S.data[sym] && S.data[sym].an, dec: S.data[sym] && S.data[sym].dec, chg: t ? +t.priceChangePercent : null }; });
   S.market = MR.market(list, { macro: S.macro, fg: S.fg, thr: S.thr, now, newsAll: MR.newsFor(items, { name: 'Krypto', keys: ['bitcoin', 'crypto', 'krypto'], crypto: true }, now) });
@@ -556,9 +614,9 @@ function renderCards() {
     const price = t ? +t.lastPrice : d.k ? d.k[d.k.length - 1].c : null, chg = t ? +t.priceChangePercent : null;
     const total = dec && dec.total != null ? dec.total : null, pos = S.pos[sym] || 'none';
     return `<article class="cd${sym === S.sel ? ' sel' : ''}" data-sym="${esc(sym)}">
-<button class="op" type="button" data-open="${esc(sym)}" aria-label="${esc(meta.name)} im Detail ansehen"><span><span class="nm">${esc(meta.name)}</span> <span class="small mute">${esc(sym)}${meta.gold ? ' · Token mit Goldpreis' : ''}</span></span><span class="pr">${esc(money(price))}</span><span class="small">${dec && dec.action.code !== 'nodata' ? trendLine(d.an) : `<span class="mute">${esc(d.err || 'lädt …')}</span>`}</span><span class="small ${cls(chg)}" style="text-align:right">${esc(pct(chg))} 24 Std.</span></button>
+<button class="op" type="button" data-open="${esc(sym)}" aria-label="${esc(meta.name)} im Detail ansehen"><span><span class="nm">${esc(meta.name)}</span> <span class="small mute">${esc(sym)}${meta.gold ? ' · Token mit Goldpreis' : ''}${MR.isMeme(sym) ? ' · Meme-Coin' : ''}</span></span><span class="pr">${esc(money(price))}</span><span class="small">${dec && dec.action.code !== 'nodata' ? trendLine(d.an) : `<span class="mute">${esc(d.err || 'lädt …')}</span>`}</span><span class="small ${cls(chg)}" style="text-align:right">${esc(pct(chg))} 24 Std.</span></button>
 <div class="sb"><span>Score</span><div class="tr"><b style="width:${total ?? 0}%"></b><span class="th" style="left:${S.thr}%"></span></div><b class="num">${total ?? '–'}</b></div>
-<div class="cr">${dec ? pill(dec.action) : ''}<span style="display:flex;gap:6px"><select data-pos="${esc(sym)}" aria-label="Meine Position bei ${esc(meta.name)}"><option value="none"${pos === 'none' ? ' selected' : ''}>Position: keine</option><option value="long"${pos === 'long' ? ' selected' : ''}>Position: Long</option><option value="short"${pos === 'short' ? ' selected' : ''}>Position: Short</option></select>${S.wl.length > 1 ? `<button class="rm" type="button" data-rm="${esc(sym)}" aria-label="${esc(meta.name)} entfernen">✕</button>` : ''}</span></div>
+<div class="cr">${dec ? pill(dec.action) : ''}<span style="display:flex;gap:6px"><select data-pos="${esc(sym)}" aria-label="Meine Position bei ${esc(meta.name)}"><option value="none"${pos === 'none' ? ' selected' : ''}>Position: keine</option><option value="long"${pos === 'long' ? ' selected' : ''}>Position: ${S.spot.on ? 'gekauft' : 'Long'}</option>${S.spot.on ? '' : `<option value="short"${pos === 'short' ? ' selected' : ''}>Position: Short</option>`}</select>${S.wl.length > 1 ? `<button class="rm" type="button" data-rm="${esc(sym)}" aria-label="${esc(meta.name)} entfernen">✕</button>` : ''}</span></div>
 </article>`;
   }).join('');
 }
@@ -638,14 +696,16 @@ function renderPlan() {
   if (!an || an.error) { $('risk').innerHTML = ''; $('pWarn').innerHTML = ''; $('pHint').textContent = ''; return; }
   const key = sym + S.tf + S.cur;
   if (S.pl.key !== key) { S.pl = { key, edited: {}, vals: {} }; $('pDir').value = 'auto'; }
-  const dsel = $('pDir').value, dir = dsel === 'auto' ? (an.dir || 1) : +dsel;
+  $('pLev').disabled = S.spot.on; $('pDir').querySelector('option[value="-1"]').disabled = S.spot.on;
+  if (S.spot.on && $('pDir').value === '-1') $('pDir').value = 'auto';
+  const dsel = $('pDir').value, dir = S.spot.on ? 1 : dsel === 'auto' ? (an.dir || 1) : +dsel;
   const o = {};
   for (const k of ['entry', 'stop', 'target']) if (S.pl.edited[k]) o[k] = S.pl.vals[k];
   const p = MR.plan(an, dir, { ...o, stopAtr: S.strat.stop });
   const ids = { entry: 'pEntry', stop: 'pStop', target: 'pTarget' };
   for (const k in ids) if (!S.pl.edited[k]) setv(ids[k], +fromUsd(p[k]).toFixed(dp(fromUsd(p[k]))));
-  $('pHint').textContent = dsel === 'auto' ? (an.dir ? `Richtung aus dem Signal: ${dir === 1 ? 'Long' : 'Short'}` : 'Kein klarer Trend: als Long gerechnet') : (an.dir === -dir ? 'Achtung: gegen den aktuellen Trend geplant' : '');
-  const z = MR.size(p, { account: S.acct.acc, riskPct: S.acct.risk, lev: S.acct.lev });
+  $('pHint').textContent = S.spot.on ? (an.dir === -1 ? 'Spot-Modus: als Kauf gerechnet, obwohl der Trend gerade nach unten zeigt' : 'Spot-Modus: Kauf ohne Hebel') : dsel === 'auto' ? (an.dir ? `Richtung aus dem Signal: ${dir === 1 ? 'Long' : 'Short'}` : 'Kein klarer Trend: als Long gerechnet') : (an.dir === -dir ? 'Achtung: gegen den aktuellen Trend geplant' : '');
+  const z = MR.size(p, { account: S.acct.acc, riskPct: S.acct.risk, lev: S.spot.on ? 1 : S.acct.lev });
   const ok = p.crv != null && p.crv >= S.minCrv, qd = z.qty >= 100 ? 0 : z.qty >= 1 ? 3 : 5;
   const tile = r => `<div><div class="small mute">${r[0]}</div><div class="num">${esc(r[1])}</div><div class="small mute">${esc(r[2])}</div></div>`;
   $('risk').innerHTML = `<div class="crv"><div><div class="small mute">Chance-Risiko-Verhältnis</div><div class="small ${ok ? 'up' : 'down'}">${p.crv == null ? 'Werte prüfen' : ok ? 'lohnt sich (Minimum 1 : ' + MR.de(S.minCrv, 1) + ')' : 'zu wenig (Minimum 1 : ' + MR.de(S.minCrv, 1) + ')'}</div></div><div class="num ${ok ? 'up' : 'down'}">${p.crv == null ? '–' : '1 : ' + MR.de(p.crv, 1)}</div></div>`
@@ -663,6 +723,7 @@ function renderPlan() {
   if (z.stopBeyondLiq) W.push('Dein Stop liegt hinter dem Liquidationspreis: Die Börse würde dich vorher zwangsschließen. Hebel senken.');
   if (p.valid && !ok) W.push(`Chance-Risiko unter deinem Minimum von 1 : ${MR.de(S.minCrv, 1)}. So lohnt sich der Trade eher nicht.`);
   if (d.dec && d.dec.action.code === 'pause') W.push('Die App rät gerade: heute nicht traden.');
+  if (S.spot.on && z.tooBig) W.push('Im Spot kannst du höchstens so viel kaufen, wie Geld auf dem Konto ist.');
   if (S.strat.exit === 'trail') W.push(`Deine Strategie zieht den Stop nach (Abstand ${MR.de(S.strat.stop, 1)}× ATR). Das Ziel hier ist nur zur Orientierung.`);
   if (p.dir === -1 && z.lev === 1) W.push('Short geht nur über Futures oder Margin, nicht im normalen Spot-Handel. Bei 1× Hebel liegt die Liquidation erst etwa beim doppelten Kurs.');
   $('pWarn').innerHTML = W.length ? W.map(w => `<li>${esc(w)}</li>`).join('') : '<li class="ok">Rechnung passt: Größe, Risiko und Chance-Risiko liegen im Rahmen.</li>';
@@ -752,7 +813,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -762,10 +823,10 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(r.spot) : S.spot; S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
-  $('tf').value = S.tf; renderNotify();
+  $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
   return true;
 }
@@ -922,7 +983,7 @@ $('btf').addEventListener('submit', async e => {
       if (h.k.length < 400) { per.push({ sym, err: 'zu wenig Kursverlauf' }); continue; }
       $('btMsg').textContent = `Rechne ${meta.name} …`;
       await new Promise(r => setTimeout(r, 20));
-      const res = MR.backtest(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], start: 300, strat: S.strat });
+      const res = MR.backtest(h.k, { meta, baseMs: TFMS[tf], htf: BT_HTF[tf], fg: meta.crypto ? fg : null, thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], start: 300, strat: stratNow() });
       res.trades.forEach(t => { t.sym = sym; all.push(t); });
       per.push({ sym, stats: res.stats, hold: res.hold });
       if (syms.length === 1) hold = res.hold;
@@ -957,7 +1018,7 @@ function renderBt(R) {
   const grp = (label, g) => `<tr><td>${label}</td><td class="n">${g.n}</td><td class="n">${g.win == null ? '–' : MR.de(g.win, 0) + ' %'}</td><td class="n ${g.sumR > 0 ? 'up' : g.sumR < 0 ? 'down' : ''}">${g.n ? esc(rFmt(g.sumR)) : '–'}</td><td class="n">${g.n ? esc(rFmt(g.avgR)) : '–'}</td></tr>`;
   const head = first => `<thead><tr><th>${first}</th><th class="n">Trades</th><th class="n">Treffer</th><th class="n">Summe</th><th class="n">Ø je Trade</th></tr></thead>`;
   const W = { ziel: 'Ziel', stop: 'Stop', zeit: 'Zeit', trail: 'Nachgez. Stop' };
-  $('btOut').innerHTML = `<p class="lead">${esc(lead)}</p><p class="small mute">Strategie: ${esc(MR.stratText(S.strat))} · ${esc(TFL[R.tf])}-Kerzen · Schwelle ${S.thr} · Mindest-Chance-Risiko 1 : ${esc(MR.de(S.minCrv, 1))}</p>${R.capped ? '<p class="small mute">Für 15-Minuten-Kerzen ist der Zeitraum auf etwa 9 Monate begrenzt.</p>' : ''}
+  $('btOut').innerHTML = `<p class="lead">${esc(lead)}</p><p class="small mute">Strategie: ${esc(MR.stratText(stratNow()))}${S.spot.on ? ' (Spot-Modus)' : ''} · ${esc(TFL[R.tf])}-Kerzen · Schwelle ${S.thr} · Mindest-Chance-Risiko 1 : ${esc(MR.de(S.minCrv, 1))}</p>${R.capped ? '<p class="small mute">Für 15-Minuten-Kerzen ist der Zeitraum auf etwa 9 Monate begrenzt.</p>' : ''}
 <div class="kpi">${kpi}</div>
 <h3>Verlauf der Ergebnisse (Summe in R)</h3><div class="btchart" id="btChart"></div>
 <div class="scroll"><table class="tbl">${head('Richtung')}<tbody>${grp('Long', st.long)}${grp('Short', st.short)}</tbody></table></div>
@@ -978,7 +1039,7 @@ ${R.multi ? `<div class="scroll"><table class="tbl">${head('Wert')}<tbody>${R.pe
 // ---------- Strategie-Labor ----------
 let labBusy = false, labLast = null;
 function renderLabCur() {
-  $('labCur').innerHTML = `<b>Aktive Strategie:</b> ${esc(MR.stratText(S.strat))} <span class="mute">· ${esc(TFL[S.tf])}-Kerzen · Schwelle ${S.thr}</span>`;
+  $('labCur').innerHTML = `<b>Aktive Strategie:</b> ${esc(MR.stratText(stratNow()))}${S.spot.on ? ' (Spot-Modus)' : ''} <span class="mute">· ${esc(TFL[S.tf])}-Kerzen · Schwelle ${S.thr}</span>`;
 }
 function setStrat(st, msg) {
   S.strat = MR.cleanStrat(st); store.set('strat', S.strat); touched();
@@ -1006,9 +1067,9 @@ $('labf').addEventListener('submit', async e => {
     if (!preps.length) throw new Error('zu wenig Kursverlauf');
     const t0 = Math.min(...preps.map(p => p.P.k[p.P.start].t)), t1 = Math.max(...preps.map(p => p.P.k[p.P.k.length - 1].t));
     const tSplit = Math.round((t0 + t1) / 2);
-    $('labMsg').textContent = 'Rechne 96 Varianten …';
+    $('labMsg').textContent = `Rechne ${S.spot.on ? 48 : 96} Varianten …`;
     await new Promise(r => setTimeout(r, 15));
-    const res = MR.labRun(preps, { thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], tSplit });
+    const res = MR.labRun(preps, { thr: S.thr, minCrv: S.minCrv, maxHold: HOLD[tf], tSplit, spot: S.spot.on });
     bar.style.width = '100%';
     labLast = { res, tSplit, t0, t1, tf, days };
     renderLab(); $('labMsg').textContent = '';
@@ -1017,10 +1078,11 @@ $('labf').addEventListener('submit', async e => {
   } finally { labBusy = false; $('labGo').disabled = false; $('labProg').hidden = true; }
 });
 const sameStrat = (a, b) => ['entry', 'stop', 'exit', 'trend', 'adx', 'side'].every(k => a[k] === b[k]);
+const sameNow = r => sameStrat(r.strat, stratNow());
 const rCell = (x, d = 2) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '±') + MR.de(Math.abs(x), d);
 function renderLab() {
   const L = labLast; if (!L) return;
-  const ranked = MR.labRank(L.res, 20), best = ranked[0], cur = L.res.find(r => sameStrat(r.strat, S.strat));
+  const ranked = MR.labRank(L.res, 20), best = ranked[0], cur = L.res.find(sameNow);
   const d = t => new Date(t).toLocaleDateString('de-AT', { month: '2-digit', year: 'numeric' });
   let lead;
   if (!best) lead = 'Keine Variante kam im Suchzeitraum auf mindestens 20 Trades. Probier einen längeren Zeitraum oder einen kleineren Zeitrahmen.';
@@ -1053,6 +1115,158 @@ $('labOut').addEventListener('click', e => {
   const w = e.target.closest('#labWl');
   if (w) { S.wl = w.dataset.syms.split(','); if (!S.wl.includes(S.sel)) S.sel = S.wl[0]; store.set('wl', S.wl); touched(); computeAll(); renderAll(); refreshAll(false); $('labMsg').textContent = 'Watchlist beschränkt auf: ' + S.wl.map(x => MR.meta(x).name).join(', ') + '.'; }
 });
+
+// ---------- Spot & Langfristig ----------
+let ltCH = null;
+async function loadLt(force) {
+  if (!force && Date.now() - S.lt.t < 10 * 60e3) return;
+  const now = Date.now(), M = globalThis.MR_METALS || {};
+  await Promise.allSettled(MR.LT.map(async a => {
+    try {
+      const url = a.fut ? `${FAPI}/fapi/v1/klines?symbol=${a.pair}&interval=1M&limit=1000` : `${BIN}/klines?symbol=${a.pair}&interval=1M&limit=1000`;
+      const months = MR.ltMonths(await getJSON(url, 15000), now);
+      const series = a.wb ? MR.ltMerge({ start: M.start, p: M[a.wb] || [] }, months) : months;
+      S.lt.data[a.sym] = { series, st: MR.ltState(series), price: months.length ? months[months.length - 1].p : null };
+      delete S.lt.err[a.sym];
+    } catch (e) {
+      S.lt.err[a.sym] = e.message;
+      if (a.wb && !S.lt.data[a.sym] && M[a.wb]) { const series = MR.ltMerge({ start: M.start, p: M[a.wb] }, []); S.lt.data[a.sym] = { series, st: MR.ltState(series), price: null, old: true }; }
+    }
+  }));
+  S.lt.t = Date.now(); S.lt.cmp = null;
+  renderSpot();
+}
+const pctS = (x, d = 0) => x == null || !isFinite(x) ? '–' : MR.sg(x * 100, d) + ' %';
+const monthName = t => new Date(t).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+function renderSpot() {
+  // Kompass
+  const rows = MR.LT.map(a => {
+    const d = S.lt.data[a.sym], st = d && d.st, adv = MR.ltAdvice(st);
+    if (!d || !st || st.error) return `<tr><td>${esc(a.name)}</td><td colspan="6" class="mute">${esc((st && st.error) || S.lt.err[a.sym] || 'lädt …')}</td></tr>`;
+    return `<tr><td><b>${esc(a.name)}</b><div class="small mute">${esc(a.kind)}</div></td><td class="n">${esc(money(st.price))}${d.old ? '<div class="small mute">Stand Weltbank</div>' : ''}</td>`
+      + `<td class="${st.trend === 1 ? 'up' : 'down'}">${st.trend === 1 ? '↑ darüber' : '↓ darunter'}<div class="small mute">Linie ${esc(money(st.s10))}</div></td>`
+      + `<td class="n ${st.dist >= 0 ? 'up' : 'down'}" data-l="Abstand jetzt">${esc(pctS(st.dist))}</td><td class="n" data-l="Vom Hoch">${esc(pctS(st.dd))}</td><td class="n ${cls(st.mom12)}" data-l="12 Monate">${esc(pctS(st.mom12))}</td>`
+      + `<td class="v"><b class="t-${adv.code}">${esc(adv.label)}</b><div class="small">${esc(adv.text)}</div></td></tr>`;
+  }).join('');
+  const any = MR.LT.map(a => S.lt.data[a.sym]).find(d => d && d.st && !d.st.error && !d.old);
+  $('ltTbl').innerHTML = `<thead><tr><th>Wert</th><th class="n">Kurs</th><th>Monatsschluss vs. 10-Monats-Linie</th><th class="n">Abstand jetzt</th><th class="n">Vom Hoch</th><th class="n">12 Monate</th><th>Einschätzung</th></tr></thead><tbody>${rows}</tbody>`;
+  $('ltMsg').textContent = any ? `Entscheidend ist der letzte Monatsschluss (${monthName(any.st.closeT)}). Der nächste ist am Monatsende. „Abstand jetzt“ zeigt, wo der Kurs gerade zur Linie steht.` + (Object.keys(S.lt.err).length ? ` Nicht geladen: ${Object.keys(S.lt.err).map(s => MR.LT.find(a => a.sym === s).name).join(', ')}.` : '') : (Object.keys(S.lt.err).length ? 'Monatskurse konnten nicht geladen werden. Bitte später noch einmal versuchen.' : 'Lädt Monatskurse …');
+  renderSpotPlan(); renderLtTest();
+}
+const money0 = usd => { if (usd == null || !isFinite(usd)) return '–'; const cur = eurOn() ? 'EUR' : 'USD'; return toCur(usd).toLocaleString('de-AT', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
+function spotSave(msg) { store.set('spot', S.spot); touched(); if (msg != null) $('spMsg').textContent = msg; }
+function renderSpotPlan() {
+  const act = document.activeElement, setv = (id, v) => { if ($(id) !== act) $(id).value = v; };
+  setv('spAmt', Math.round(fromUsd(S.spot.amt))); setv('spRes', Math.round(fromUsd(S.spot.res))); $('spMethod').value = S.spot.method; $('spotOn').checked = S.spot.on;
+  const info = {}; MR.LT.forEach(a => { const d = S.lt.data[a.sym]; if (d) info[a.sym] = { st: d.st, price: d.price || (d.st && d.st.price) }; });
+  const anyS = MR.LT.map(a => S.lt.data[a.sym]).find(d => d && d.st && !d.st.error), closeT = anyS ? anyS.st.closeT : 0;
+  const isDone = !!closeT && S.spot.done === closeT, planMon = closeT ? monthName(Date.UTC(new Date(closeT).getUTCFullYear(), new Date(closeT).getUTCMonth() + 1, 1)) : '';
+  const P = MR.spotPlan(isDone ? { ...S.spot, res: S.spot.prevRes } : S.spot, info), byS = Object.fromEntries(P.rows.map(r => [r.sym, r]));
+  const qf = q => q.toLocaleString('de-AT', { maximumFractionDigits: q >= 100 ? 2 : q >= 1 ? 4 : 6 });
+  const foc = act && act.closest && act.closest('#spTbl') ? (act.dataset.spw ? `[data-spw="${act.dataset.spw}"]` : act.dataset.spq ? `[data-spq="${act.dataset.spq}"]` : null) : null;
+  $('spTbl').innerHTML = `<thead><tr><th>Wert</th><th>Anteil %</th><th>Bestand (Menge)</th><th class="n">Wert jetzt</th><th>Trend</th><th>Diesen Monat</th></tr></thead><tbody>` + MR.LT.map(a => {
+    const r = byS[a.sym], d = S.lt.data[a.sym], st = d && d.st, w = S.spot.w[a.sym] || 0, q = S.spot.qty[a.sym];
+    const inW = `<input type="number" min="0" max="100" step="5" inputmode="numeric" data-spw="${a.sym}" value="${w}" aria-label="Anteil ${esc(a.name)} in Prozent">`;
+    const inQ = `<input type="number" min="0" step="any" inputmode="decimal" data-spq="${a.sym}" value="${q || ''}" placeholder="0" aria-label="Bestand ${esc(a.name)}">`;
+    const val = q && r && r.value != null ? `${esc(money0(r.value))}${r.now != null ? `<div class="small mute">${MR.de(r.now * 100, 0)} % vom Depot</div>` : ''}` : (q && d && d.price ? esc(money0(q * d.price)) : '–');
+    const tr = st && !st.error ? `<span class="${st.trend === 1 ? 'up' : 'down'}">${st.trend === 1 ? '↑ Aufwärts' : '↓ Abwärts'}</span>` : '<span class="mute">–</span>';
+    let todo = '<span class="mute">nicht im Plan</span>';
+    if (r) {
+      const parts = [];
+      if (r.buy > 0.5) parts.push(`<b class="up">Kaufen ${esc(money0(r.buy))}</b>${r.buyQty ? ` <span class="small mute">≈ ${qf(r.buyQty)} ${esc(a.unit || a.sym)}</span>` : ''}`);
+      if (r.toRes > 0.5) parts.push(`Zurücklegen ${esc(money0(r.toRes))}`);
+      if (r.sell > 0) parts.push(`<b class="down">Verkaufen ${qf(r.sell)} ${esc(a.unit || a.sym)}</b>`);
+      todo = (parts.join('<br>') || '<span class="mute">nichts</span>') + `<div class="small mute">${esc(r.why)}</div>`;
+    }
+    return `<tr><td><b>${esc(a.name)}</b></td><td data-l="Anteil %">${inW}</td><td data-l="Bestand (Menge)">${inQ}</td><td class="n${q ? '' : ' nov'}" data-l="Wert jetzt">${val}</td><td>${tr}</td><td class="v">${todo}</td></tr>`;
+  }).join('') + '</tbody>';
+  if (foc) { const el = $('spTbl').querySelector(foc); if (el) el.focus(); }
+  const L = [];
+  if (!P.sumW) L.push('Trag bei mindestens einem Wert einen Anteil ein.');
+  else {
+    if (isDone) L.push(`<b class="up">✓ Monatsplan für ${esc(planMon)} erledigt.</b> Die Reserve steht jetzt auf ${esc(money0(S.spot.res))}. Der nächste Plan kommt nach dem nächsten Monatsschluss. In der Tabelle oben siehst du zur Kontrolle, was für ${esc(planMon)} geplant war.`);
+    L.push(`<b>${isDone ? 'Geplant waren' : `Für ${esc(planMon)} kaufen`}: ${esc(money0(P.buyTotal))}</b>${P.toRes > 0.5 ? ` · zurücklegen: ${esc(money0(P.toRes))}` : ''}${P.used > 0.5 ? ` · davon aus der Reserve: ${esc(money0(P.used))}` : ''}`);
+    if (!isDone) L.push(`Reserve danach: <b>${esc(money0(P.resAfter))}</b>. Dieses Geld bleibt auf dem Konto (zum Beispiel als Euro oder USDT), bis ein Wert wieder im Aufwärtstrend ist.`);
+    if (P.depot > 0) {
+      L.push(`Dein Depot ist gerade ${esc(money0(P.depot))} wert.`);
+      const off = P.rows.filter(r => r.now != null && Math.abs(r.now - r.w) >= 0.1);
+      if (off.length) L.push('Weit weg von deiner Aufteilung: ' + off.map(r => `${r.name} ${MR.de(r.now * 100, 0)} % statt ${MR.de(r.w * 100, 0)} %`).join(', ') + '. Wer ausgleichen will, kauft mit neuem Geld eher die Werte, die zu wenig Anteil haben.');
+    }
+    if (closeT && !isDone) L.push(`<span class="small mute">Der Plan beruht auf dem Monatsschluss ${esc(monthName(closeT))} und gilt bis Monatsende. Am besten in den ersten Tagen des Monats ausführen. Gekauft wird zum Beispiel an einer Krypto-Börse (Bitcoin und Co., Gold als PAXG) oder bei einem Broker (physisch hinterlegte Gold- oder Silber-ETCs).</span>`);
+  }
+  $('spOut').innerHTML = `<div class="ltbox">${L.map(x => `<p>${x}</p>`).join('')}</div>`;
+  $('spDone').textContent = isDone ? 'Rückgängig: doch nicht erledigt' : 'Plan erledigt: neue Reserve übernehmen';
+  S.spPlan = P; S.spClose = closeT; S.spIsDone = isDone;
+}
+$('spf').addEventListener('input', e => {
+  const v = +e.target.value;
+  if (e.target.id === 'spAmt') S.spot.amt = Math.max(0, toUsd(v || 0));
+  else if (e.target.id === 'spRes') S.spot.res = Math.max(0, toUsd(v || 0));
+  else if (e.target.id === 'spMethod') S.spot.method = e.target.value;
+  S.spot = MR.cleanSpot(S.spot); spotSave(''); renderSpotPlan();
+});
+$('spf').addEventListener('change', e => { if (e.target.id === 'spMethod') { S.spot.method = e.target.value; spotSave(''); renderSpotPlan(); } });
+$('spTbl').addEventListener('input', e => {
+  const t = e.target, v = +t.value;
+  if (t.dataset.spw) S.spot.w[t.dataset.spw] = v || 0;
+  else if (t.dataset.spq) { if (v > 0) S.spot.qty[t.dataset.spq] = v; else delete S.spot.qty[t.dataset.spq]; }
+  else return;
+  S.spot = MR.cleanSpot(S.spot); spotSave('');
+});
+// Neu rechnen, wenn ein Feld verlassen wird (nicht beim Tippen, damit der Cursor bleibt)
+$('spTbl').addEventListener('change', () => setTimeout(renderSpotPlan, 0));
+$('spDone').addEventListener('click', () => {
+  if (S.spIsDone) { S.spot.res = S.spot.prevRes; S.spot.done = 0; S.spot = MR.cleanSpot(S.spot); spotSave(`Rückgängig gemacht. Reserve wieder ${money0(S.spot.res)}.`); renderSpotPlan(); return; }
+  if (!S.spPlan || !S.spPlan.sumW || !S.spClose) return;
+  S.spot.prevRes = S.spot.res; S.spot.res = Math.max(0, S.spPlan.resAfter); S.spot.done = S.spClose; S.spot = MR.cleanSpot(S.spot);
+  spotSave(`Reserve auf ${money0(S.spot.res)} gesetzt. Trag gekaufte Mengen beim Bestand nach, wenn du ihn mitführst.`); renderSpotPlan();
+});
+$('spotOn').addEventListener('change', e => {
+  S.spot.on = e.target.checked; spotSave('');
+  computeAll(); renderAll(); renderLabCur();
+  toast(S.spot.on ? 'Spot-Modus an' : 'Spot-Modus aus', S.spot.on ? 'Ab jetzt nur noch „Kauf prüfen“, keine Shorts und kein Hebel.' : 'Long und Short wieder wie in deiner Strategie.');
+});
+function renderLtTest() {
+  const avail = MR.LT.filter(a => { const d = S.lt.data[a.sym]; return d && d.series && d.series.filter(x => x.done).length >= 24; });
+  if (!avail.length) { $('ltOut').innerHTML = ''; return; }
+  if (!S.lt.cmp) S.lt.cmp = Object.fromEntries(avail.map(a => [a.sym, MR.ltCompare(S.lt.data[a.sym].series)]));
+  const C = S.lt.cmp, cell = x => x ? `${MR.de(x.mult, 2)}-fach<div class="small mute">${x.irr == null ? '' : pctS(x.irr) + '/Jahr · '}Rückgang −${MR.de(x.dd * 100, 0)} %</div>` : '–';
+  let n = 0, ddBetter = 0; const verdict = { trend: [], dca: [], mixed: [] };
+  avail.forEach(a => { const R = C[a.sym] || []; if (!R.length) return; const tw = R.filter(r => r.res.trend.end > r.res.dca.end).length; verdict[tw === R.length ? 'trend' : tw === 0 ? 'dca' : 'mixed'].push(a.name); });
+  const body = avail.map(a => (C[a.sym] || []).map((r, k) => {
+    const best = Object.keys(r.res).reduce((b, m) => r.res[m] && (!b || r.res[m].end > r.res[b].end) ? m : b, null);
+    n++; if (r.res.trend.dd < r.res.dca.dd) ddBetter++;
+    return `<tr><td>${k ? '' : `<b>${esc(a.name)}</b>`}</td><td>${esc(r.label)}<span class="small mute"> · ab ${esc(monthName(r.res.dca.from))}</span></td>` + ['dca', 'mix', 'trend'].map(m => `<td class="n${m === best ? ' up' : ''}" data-l="${MR.LT_METHODS[m]}">${m === best ? '<b>' : ''}${cell(r.res[m])}${m === best ? '</b>' : ''}</td>`).join('') + '</tr>';
+  }).join('')).join('');
+  const li = x => x.length > 1 ? x.slice(0, -1).join(', ') + ' und ' + x[x.length - 1] : x[0];
+  const lead = [verdict.trend.length ? `Die Trendregel brachte in allen Zeiträumen mehr als der Sparplan bei ${li(verdict.trend)}.` : '',
+    verdict.dca.length ? `Der Sparplan war in allen Zeiträumen besser bei ${li(verdict.dca)}.` : '',
+    verdict.mixed.length ? `Je nach Zeitraum mal so, mal so: ${li(verdict.mixed)}.` : '',
+    `Einen kleineren Rückgang als der Sparplan hatte die Trendregel in ${ddBetter} von ${n} Vergleichen. Die Mischung liegt immer dazwischen: weniger Risiko als der Sparplan, aber auch nicht ganz so viel Ertrag wie die jeweils bessere Methode.`].filter(Boolean).join(' ');
+  $('ltOut').innerHTML = `<p class="lead">${esc(lead)}</p><div class="scroll"><table class="tbl lt ltc ltt"><thead><tr><th>Wert</th><th>Zeitraum</th><th class="n">Sparplan</th><th class="n">Mischung</th><th class="n">Trendregel</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  const sel = $('ltSym'), cur = sel.value || (avail.find(a => a.sym === 'BTC') || avail[0]).sym;
+  sel.innerHTML = avail.map(a => `<option value="${a.sym}"${a.sym === cur ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
+  const rowsC = C[sel.value] || [], perSel = $('ltPer'), pcur = perSel.value;
+  perSel.innerHTML = rowsC.map((r, i) => `<option value="${i}"${String(i) === pcur ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
+  drawLt();
+}
+function drawLt() {
+  if (ltCH) { ltCH.remove(); ltCH = null; }
+  const R = (S.lt.cmp || {})[$('ltSym').value]; if (!R || !window.LightweightCharts) return;
+  const r = R[+$('ltPer').value || 0]; if (!r) return;
+  const C = { mute: colorOf('--mute'), line: colorOf('--line'), bg: colorOf('--bg'), long: colorOf('--long'), hold: colorOf('--hold'), wait: colorOf('--wait') };
+  ltCH = LightweightCharts.createChart($('ltChart'), { autoSize: true, layout: { background: { type: 'solid', color: C.bg }, textColor: C.mute, fontFamily: 'Inter, system-ui, sans-serif' }, grid: { vertLines: { color: C.line }, horzLines: { color: C.line } }, rightPriceScale: { borderColor: C.line, mode: 1 }, timeScale: { borderColor: C.line }, localization: { locale: 'de-AT', priceFormatter: p => MR.de(p, p >= 100 ? 0 : 2) } });
+  const L = [['Eingezahlt', C.mute, x => x.inv, 'inv'], ['Sparplan', C.hold, null, 'dca'], ['Mischung', C.wait, null, 'mix'], ['Trendregel', C.long, null, 'trend']];
+  for (const [name, col, f, key] of L) {
+    const src = key === 'inv' ? r.res.dca.curve : r.res[key].curve;
+    const ser = ltCH.addLineSeries({ color: col, lineWidth: key === 'inv' ? 1 : 2, lineStyle: key === 'inv' ? 2 : 0, priceLineVisible: false, lastValueVisible: false, title: '' });
+    ser.setData(src.map(x => ({ time: Math.floor(x.t / 1000), value: key === 'inv' ? x.inv : x.v })));
+  }
+  ltCH.timeScale().fitContent();
+  $('ltLeg').innerHTML = L.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '<span class="mute">Logarithmische Skala, Beträge bei 100 pro Monat</span>';
+}
+$('ltSym').addEventListener('change', () => { $('ltPer').value = '0'; renderLtTest(); });
+$('ltPer').addEventListener('change', drawLt);
 
 // ---------- Hinweise ----------
 function toast(title, body) {
@@ -1098,7 +1312,7 @@ async function refreshAll(full) {
     if (full || due('fut', 5)) jobs.push(loadFutures());
     await Promise.allSettled(jobs);
     computeAll(); renderAll(); checkAlerts(); logSignals(); renderLog();
-    stamp();
+    stamp(); loadLt(full);
   } finally { busy = false; }
   if (S.again) { S.again = false; return refreshAll(false); }
   checkLog().then(ch => { if (ch) renderLog(); }).catch(() => {});
@@ -1111,12 +1325,12 @@ function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.
 applyTheme();
 $('tf').value = S.tf; $('cur').value = S.cur; $('thr').value = S.thr; $('thrv').textContent = S.thr;
 $('tf').addEventListener('change', e => { S.tf = e.target.value; store.set('tf', S.tf); touched(); renderLabCur(); CH && (CH.key = ''); computeAll(); renderAll(); refreshAll(false); });
-$('cur').addEventListener('change', e => { S.cur = e.target.value; store.set('cur', S.cur); renderAll(); });
+$('cur').addEventListener('change', e => { S.cur = e.target.value; store.set('cur', S.cur); renderAll(); renderSpot(); });
 $('refresh').addEventListener('click', () => refreshAll(true));
 $('theme').addEventListener('click', () => {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const cur = S.theme || (dark ? 'dark' : 'light');
-  S.theme = cur === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); applyTheme(); resetCharts(); renderDetail();
+  S.theme = cur === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); applyTheme(); resetCharts(); renderDetail(); drawLt();
 });
 $('crv').addEventListener('input', e => { S.minCrv = +e.target.value; $('crvv').textContent = MR.de(S.minCrv, 1); store.set('minCrv', S.minCrv); touched(); computeAll(); renderAll(); });
 $('planf').addEventListener('submit', e => e.preventDefault());
@@ -1145,6 +1359,7 @@ $('addf').addEventListener('submit', async e => {
   const sym = $('addsym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/USDT$/, '');
   if (!sym) return;
   if (S.wl.includes(sym)) { $('addmsg').textContent = `${sym} ist schon drin.`; return; }
+  if (MR.isMeme(sym)) { $('addmsg').textContent = `${sym} ist ein Meme-Coin. Die sind hier bewusst ausgeschlossen.`; return; }
   $('addmsg').textContent = 'Prüfe …';
   try {
     await getJSON(`${BIN}/ticker/price?symbol=${sym}USDT`);
@@ -1163,8 +1378,9 @@ $('notif').addEventListener('click', async () => {
   } catch (e) { $('notifmsg').textContent = 'Hinweise gehen hier nicht. Warnungen erscheinen trotzdem unten im Fenster.'; }
 });
 
-computeAll(); renderAll(); renderLog(); renderLabCur();
+computeAll(); renderAll(); renderLog(); renderLabCur(); renderSpot();
 refreshAll(true);
+loadLt(true);
 if (srvOn()) pull(true);
 setInterval(() => { if (srvOn() && !document.hidden) pull(true); }, 120e3);
 setInterval(() => refreshAll(false), 60e3);

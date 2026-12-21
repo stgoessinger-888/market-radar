@@ -198,6 +198,56 @@ const direct2 = MR.backtest(kL, { ...lo });
 ok(std.all.n === 2 * direct2.stats.n, 'Standard-Variante im Labor = normaler Backtest');
 ok(MR.labRank(lab, 1).length > 0, 'Rangliste nach Suchzeitraum');
 
+// Spot-Modus
+const spotCtx = { ...okCtx, spot: true };
+ok(MR.decide(up, spotCtx).action.label === 'Kauf prüfen', 'Spot: Kaufsignal heißt „Kauf prüfen“');
+ok(MR.decide(dn, spotCtx).action.code === 'wait' && /Im Spot nicht kaufen/.test(MR.decide(dn, spotCtx).action.text), 'Spot: Abwärtstrend wird zu „nicht kaufen“');
+ok(MR.decide(dn, { ...spotCtx, pos: 'short' }).action.code !== 'hold', 'Spot: Short-Position wird ignoriert');
+ok(MR.decide(dn, { ...spotCtx, pos: 'long' }).action.label === 'Verkauf prüfen', 'Spot: gekaufter Wert im Abwärtstrend → „Verkauf prüfen“');
+ok(MR.labVariants(true).length === 48 && MR.labVariants(true).every(v => v.side === 'long') && MR.labVariants().length === 96, 'Labor im Spot-Modus: nur 48 Kauf-Varianten');
+ok(MR.isMeme('DOGE') && MR.isMeme('1000PEPE') && MR.isMeme('shib') && !MR.isMeme('BTC') && !MR.isMeme('LINK'), 'Meme-Coins werden erkannt');
+
+// Langfristig: Trendregel auf Monatsbasis
+const mon = (vals, y = 2020) => vals.map((p, i) => ({ t: Date.UTC(y, i, 1), p, done: true }));
+const rising = mon(Array.from({ length: 30 }, (_, i) => 100 + i * 5));
+let ls = MR.ltState(rising);
+ok(ls.trend === 1 && !ls.flip && ls.since >= 19 && Math.abs(ls.s10 - (100 + 24.5 * 5)) < 1e-9, 'Trendregel: Aufwärtstrend und 10-Monats-Linie richtig');
+const turned = mon([...Array.from({ length: 20 }, (_, i) => 100 + i * 5), 150]);
+ls = MR.ltState(turned);
+ok(ls.trend === -1 && ls.flip && ls.since === 1 && MR.ltAdvice(ls).label === 'Neu: Abwärtstrend', 'Trendregel: Monatsschluss unter der Linie → neu Abwärtstrend');
+ok(MR.ltAdvice(MR.ltState(turned, 200)).code === 'turn', 'Kurs jetzt wieder über der Linie → „Dreht vielleicht“');
+ok(MR.ltState(mon([1, 2, 3])).error, 'Zu wenig Monate → keine Aussage');
+const partial = [...rising, { t: Date.UTC(2022, 6, 1), p: 50, h: 300, done: false }];
+ls = MR.ltState(partial);
+ok(ls.close === rising[29].p && ls.price === 50 && ls.liveSide === -1 && ls.ath === 300 && MR.ltAdvice(ls).code === 'warn', 'Laufender Monat zählt nur als „Trend wackelt“, nicht als Entscheidung');
+// Zusammenfassung von Tageskerzen und Weltbank-Anschluss
+const dk = []; for (let d = 0; d < 70; d++) dk.push({ t: Date.UTC(2026, 0, 1) + d * 864e5, o: 1, h: 2 + d, l: 0.5, c: 1 + d });
+const fm = MR.ltFromDaily(dk, Date.UTC(2026, 2, 12));
+ok(fm.length === 3 && fm[0].p === 31 && fm[0].h === 32 && fm[0].done && !fm[2].done, 'Tageskerzen zu Monaten (Schlusskurs und Hoch)');
+const mg = MR.ltMerge({ start: '2025-10', p: [1, 2, 3, 4] }, [{ t: Date.UTC(2025, 11, 1), p: 9, done: true }]);
+ok(mg.length === 3 && mg[1].p === 2 && mg[2].p === 9, 'Weltbank-Monate nur vor dem ersten Binance-Monat');
+// Simulation: Sparplan zahlt jeden Monat ein, Trendregel steigt bei Abwärtstrend aus
+const crash = mon([...Array.from({ length: 24 }, (_, i) => 100 + i * 4), ...Array.from({ length: 12 }, (_, i) => 190 - i * 10), ...Array.from({ length: 12 }, (_, i) => 80 + i * 8)]);
+const sd = MR.ltSim(crash, 'dca', 9), stt = MR.ltSim(crash, 'trend', 9), sm = MR.ltSim(crash, 'mix', 9);
+ok(sd.inv === 100 * (crash.length - 9) && sd.trades === crash.length - 9, 'Sparplan: jeden Monat 100 eingezahlt und gekauft');
+ok(stt.dd < sd.dd && sm.dd < sd.dd && sm.dd > stt.dd, `Trendregel dämpft den Absturz (Rückgang ${Math.round(stt.dd * 100)} % statt ${Math.round(sd.dd * 100)} %), Mischung dazwischen`);
+ok(Math.abs(sm.end - (MR.ltSim(crash, 'dca', 9).end + stt.end) / 2) < 1e-6, 'Mischung = halber Sparplan + halbe Trendregel');
+const flatM = mon(Array.from({ length: 40 }, () => 100)), sf = MR.ltSim(flatM, 'dca', 9);
+ok(Math.abs(sf.mult - 0.999) < 1e-9 && Math.abs(sf.irr) < 0.01, 'Gleichbleibender Kurs: nur Gebühren weg, Rendite etwa 0');
+ok(MR.ltCompare(crash).map(r => r.label).join() === 'Ganze Zeit,3 Jahre', 'Vergleichszeiträume nur, wenn genug Monate da sind');
+// Monatsplan
+const upI = { st: { trend: 1, flip: false }, price: 100 }, dnI = { st: { trend: -1, flip: true }, price: 50 };
+let sp = MR.spotPlan({ amt: 300, method: 'dca', w: { BTC: 2, GOLD: 1 }, res: 0 }, { BTC: upI, GOLD: dnI });
+ok(Math.abs(sp.rows[0].buy - 200) < 1e-9 && Math.abs(sp.rows[1].buy - 100) < 1e-9 && sp.resAfter === 0, 'Sparplan: Betrag nach Anteilen aufgeteilt');
+sp = MR.spotPlan({ amt: 300, method: 'trend', w: { BTC: 2, GOLD: 1 }, qty: { GOLD: 3 }, res: 90 }, { BTC: upI, GOLD: dnI });
+ok(Math.abs(sp.rows[0].buy - 290) < 1e-9 && sp.rows[1].buy === 0 && sp.rows[1].sell === 3 && Math.abs(sp.resAfter - 100) < 1e-9 && Math.abs(sp.rows[0].buyQty - 2.9) < 1e-9, 'Trendregel: nur Aufwärtstrend kaufen (mit Reserve), sonst zurücklegen und verkaufen');
+sp = MR.spotPlan({ amt: 300, method: 'mix', w: { BTC: 2, GOLD: 1 }, qty: { GOLD: 4 }, res: 0 }, { BTC: upI, GOLD: dnI });
+ok(sp.rows[1].buy === 50 && sp.rows[1].toRes === 50 && sp.rows[1].sell === 2 && Math.abs(sp.depot - 200) < 1e-9, 'Mischung: halb kaufen, halb zurücklegen; beim Trendwechsel halben Bestand verkaufen');
+sp = MR.spotPlan({ amt: 100, method: 'trend', w: { BTC: 1 }, res: 0 }, {});
+ok(sp.rows[0].toRes === 100 && /Keine Kursdaten/.test(sp.rows[0].why), 'Ohne Kursdaten wird nichts gekauft');
+const cs = MR.cleanSpot({ on: 1, amt: -5, method: 'x', w: { BTC: 150, DOGE: 50 }, qty: { ETH: 'abc', GOLD: 2 } });
+ok(cs.on === true && cs.amt === 0 && cs.method === 'mix' && cs.w.BTC === 100 && !('DOGE' in cs.w) && cs.qty.GOLD === 2 && !('ETH' in cs.qty), 'Spot-Einstellungen werden bereinigt');
+
 // Gesamtmarkt
 const list = [{ sym: 'BTC', meta: btc, an: up, dec: dUp }, { sym: 'ETH', meta: MR.meta('ETH'), an: dn, dec: dDn }];
 const mk = MR.market(list, { macro: quiet, fg: { value: 14, cls: 'Extreme Fear' }, thr: 70, now, newsAll: nb });

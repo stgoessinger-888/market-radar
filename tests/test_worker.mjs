@@ -8,16 +8,22 @@ let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 function kl(n, step, drift, start) { let p = start; const out = []; const t0 = Math.floor(NOW / step) * step - (n - 1) * step;
   for (let i = 0; i < n; i++) { const o = p; p = p * (1 + drift + 0.008 * rnd()); out.push([t0 + i * step, String(o), String(Math.max(o, p) * 1.002), String(Math.min(o, p) * 0.998), String(p), String(1000 + 500 * rnd())]); } return out; }
 const STEP = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5, '1w': 6048e5 };
-const sent = []; let calls = 0, binanceBlocked = false;
+const sent = []; let calls = 0, binanceBlocked = false, clock = NOW;
+function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
+  for (let i = lim - 1; i >= 0; i--) { const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1), ct = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i + 1, 1) - 1, o = p;
+    p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
+  return rows; }
 globalThis.fetch = async (url, init = {}) => {
   calls++; const u = new URL(url);
   const res = (body, status = 200, type = 'application/json') => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': type } });
   if (u.hostname === 'data-api.binance.vision') {
     if (binanceBlocked) return res({ msg: 'restricted location' }, 451);
     const sym = u.searchParams.get('symbol').replace('USDT', ''), tf = u.searchParams.get('interval'), lim = +u.searchParams.get('limit');
+    if (tf === '1M') return res(monthly(sym, lim));
     if (sym === 'NOPE') return res({ msg: 'Invalid symbol' }, 400);
     return res(kl(Math.min(lim, 300), STEP[tf], sym === 'SOL' ? 0.003 : -0.0005, 100));
   }
+  if (u.hostname === 'fapi.binance.com' && u.pathname.endsWith('/klines')) return res(monthly(u.searchParams.get('symbol'), +u.searchParams.get('limit')));
   if (u.hostname === 'api.kraken.com') { const iv = +u.searchParams.get('interval'); return res({ error: [], result: { XXBTZUSD: kl(720, iv * 60e3, 0.001, 100).map(r => [r[0] / 1000, r[1], r[2], r[3], r[4], r[4], r[5], 10]), last: 1 } }); }
   if (u.hostname === 'api.alternative.me') return res({ data: [{ value: '40', value_classification: 'Fear', timestamp: String(NOW / 1000) }] });
   if (u.hostname === 'fred.stlouisfed.org') { const id = u.searchParams.get('id'); let csv = 'observation_date,' + id + '\n'; for (let m = 0; m < 14; m++) csv += `2025-${String((m % 12) + 1).padStart(2, '0')}-01,${(100 + m).toFixed(2)}\n`.replace('2025-01', m >= 12 ? '2026-01' : '2025-01').replace('2025-02', m >= 12 ? '2026-02' : '2025-02'); return res(csv, 200, 'text/csv'); }
@@ -36,8 +42,8 @@ let pass = 0; const ok = (c, m) => { assert.ok(c, m); pass++; console.log('ok  '
 // 1. Erster Durchlauf
 const ctx = { exports: { Task: new W.Task({}, env) } };
 let c0 = process.cpuUsage(); let st = await W.run(env, NOW, ctx); let cpu = process.cpuUsage(c0);
-console.log('  CPU erster Durchlauf:', ((cpu.user + cpu.system) / 1000).toFixed(1), 'ms, Anfragen', st.budget, '| Fehler', st.errors);
-ok(st.coins.length === 9 && st.coins.every(c => c.code), 'Alle 9 Werte bewertet');
+console.log('  CPU erster Durchlauf:', ((cpu.user + cpu.system) / 1000).toFixed(1), 'ms, Anfragen', st.budget, '| Fehler', st.errors, st.coins.filter(c => c.code === 'nodata').map(c => c.text));
+ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet (ohne Meme-Coin)');
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
@@ -79,6 +85,19 @@ const logT = JSON.parse(store.get('log')).filter(e => e.tf === '4h');
 console.log('  Strategie-Lauf:', st.strat, '| neue 4h-Signale', logT.length);
 ok(st.strat.includes('nachgezogener Stop') && logT.every(e => e.trail === 1.5 && e.target === null && e.atr > 0 && e.dir === 1), 'Server nutzt die Strategie: nur Long, nachgezogener Stop');
 ok(logT.length === 0 || sent.slice(nT).some(m => /kein festes Ziel/.test(m.text)), 'Telegram-Signal nennt den nachgezogenen Stop');
+// Spot-Modus und Langfrist-Check am Monatsanfang
+r = await req('/api/settings', 'PUT', { settings: { tf: '4h', thr: 50, strat: { exit: 'target' }, spot: { on: true, method: 'trend', w: { BTC: 50, ETH: 0, GOLD: 50, SILVER: 0 }, qty: { BTC: 0.1, DOGE: 5 } }, updated: NOW + 2 } });
+const sp = (await r.json()).settings.spot;
+ok(sp.on && sp.w.BTC === 50 && sp.w.SOL === 0 && sp.qty.BTC === 0.1 && !('DOGE' in sp.qty), 'Spot-Einstellungen gespeichert und bereinigt');
+clock = Date.UTC(2027, 1, 1, 8, 5); const nL = sent.length; st = await W.run(env, clock, ctx);
+const newMsgs = sent.slice(nL).map(m => m.text), ltMsg = newMsgs.find(t => /Langfrist-Check/.test(t));
+console.log('  Spot-Lauf:', st.coins.map(c => c.sym + ':' + c.code).join(' '), '| Fehler:', st.errors.join('; ') || 'keine');
+ok(!st.coins.some(c => c.code === 'short') && st.coins.every(c => c.label !== 'Long prüfen'), 'Spot-Modus: keine Shorts, Käufe heißen „Kauf prüfen“');
+ok(!newMsgs.some(t => /Short prüfen|Long prüfen/.test(t)), 'Telegram im Spot-Modus ohne Long/Short-Signale');
+console.log('  ' + (ltMsg || 'keine Langfrist-Nachricht').split('\n').join('\n  '));
+ok(ltMsg && /Bitcoin/.test(ltMsg) && /Gold/.test(ltMsg) && !/Ethereum/.test(ltMsg) && /Trendregel/.test(ltMsg), 'Langfrist-Check am Monatsanfang für die Werte im Plan');
+const nL2 = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
+ok(!sent.slice(nL2).some(m => /Langfrist-Check/.test(m.text)), 'Langfrist-Check nur einmal im Monat');
 r = await req('/api/state'); const s = await r.json();
 ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram.owner === 'Stefan' && s.state && Array.isArray(s.log), 'Zustand für die App abrufbar (nur von der eigenen App-Adresse)');
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');

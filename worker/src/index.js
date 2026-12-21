@@ -32,8 +32,8 @@ const HTF_TTL = { '1h': 15, '4h': 30, '1d': 120, '1w': 720 }; // Minuten
 const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
 const DEFAULTS = {
-  wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
-  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, results: true }, updated: 0
+  wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
+  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, results: true, lt: true }, updated: 0
 };
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
@@ -184,14 +184,16 @@ function statusText(st, env) {
 function helpText() {
   return ['ℹ️ <b>So funktioniert Market Radar</b>', '',
     '🟢 Long prüfen / 🔴 Short prüfen: Der Score liegt über deiner Schwelle und das Chance-Risiko passt. Einstieg, Stop und Ziel selbst prüfen.',
-    '🟠 Ausstieg prüfen: Der Trend dreht gegen deine eingetragene Position.',
+    '🟢 Kauf prüfen: dasselbe im Spot-Modus, nur Käufe ohne Hebel.',
+    '🟠 Ausstieg prüfen / Verkauf prüfen: Der Trend dreht gegen deine eingetragene Position.',
+    '📅 Langfrist-Check: am Monatsanfang die Trendregel für deine Spot-Werte.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
     '', '/status – aktuelle Lage', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
 }
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
-  return [`${ICON[e.dir === 1 ? 'long' : 'short']} <b>${esc(r.name)}: ${e.dir === 1 ? 'Long' : 'Short'} prüfen</b> · Score ${e.score}`,
+  return [`${ICON[e.dir === 1 ? 'long' : 'short']} <b>${esc(r.name)}: ${esc(r.label || (e.dir === 1 ? 'Long prüfen' : 'Short prüfen'))}</b> · Score ${e.score}`,
     e.trail ? `Kurs ${usd(e.entry)} · Stop ${usd(e.stop)} · kein festes Ziel` : `Kurs ${usd(e.entry)} · Stop ${usd(e.stop)} · Ziel ${usd(e.target)}`,
     e.trail ? `Stop mit dem Kurs nachziehen (Abstand ${de(e.trail, 1)}× ATR = ${usd(e.trail * e.atr)}) · ${TFL[e.tf]}-Kerzen · ${p.time} Uhr` : `Chance-Risiko 1 : ${de(e.crv, 1)} · ${TFL[e.tf]}-Kerzen · ${p.time} Uhr`,
     r.trend ? `Trend: ${esc(r.trend)}` : null, '', esc(r.text), '', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`].filter(x => x !== null).join('\n');
@@ -244,11 +246,45 @@ async function checkTask(e, now, src) {
   const ks = (await klines(B, cache, e.sym, iv, 1000, e.t)).filter(b => b.t + TFMS[iv] <= now);
   return MR.signalCheck(e, ks, now, HOLD[e.tf] * TFMS[e.tf]);
 }
+// Langfrist-Check: Monatsschluss gegen 10-Monats-Linie (Binance, ersatzweise Kraken-Tageskerzen)
+async function ltTask(env, syms, now, src) {
+  const B = budget(18), out = {};
+  for (const a of MR.LT.filter(x => syms.includes(x.sym))) {
+    try {
+      let months = null;
+      if (a.fut) months = MR.ltMonths(await B.json(`https://fapi.binance.com/fapi/v1/klines?symbol=${a.pair}&interval=1M&limit=40`), now);
+      else {
+        if (src !== 'kraken') { try { months = MR.ltMonths(await B.json(`${BIN}/klines?symbol=${a.pair}&interval=1M&limit=40`), now); } catch (e) { if (e.status === 451 || e.status === 403) src = 'kraken'; } }
+        if (!months) months = MR.ltFromDaily(await klines(B, { src: 'kraken', srcT: Date.now() }, a.pair.replace(/USDT$/, ''), '1d', 720), now);
+      }
+      const st = MR.ltState(months);
+      out[a.sym] = st.error ? { error: st.error } : { trend: st.trend, flip: st.flip, since: st.since, s10: st.s10, close: st.close, closeT: st.closeT, price: st.price };
+    } catch (e) { out[a.sym] = { error: e.status === 451 || e.status === 403 ? 'Börse von hier nicht erreichbar' : e.message }; }
+  }
+  return out;
+}
+function ltText(res, sp, env, now) {
+  const mon = new Date(now).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'Europe/Vienna' });
+  const any = Object.values(res).find(x => x && x.closeT);
+  const lines = [`📅 <b>Langfrist-Check ${esc(mon)}</b>`];
+  if (any) lines.push(`Monatsschluss ${esc(new Date(any.closeT).toLocaleDateString('de-AT', { month: 'long', timeZone: 'UTC' }))} gegen die 10-Monats-Linie:`);
+  lines.push('');
+  for (const a of MR.LT) {
+    const x = res[a.sym]; if (!x) continue;
+    if (x.error) { lines.push(`⚪ ${esc(a.name)}: keine Daten (${esc(x.error)})`); continue; }
+    const up = x.trend === 1;
+    lines.push(`${x.flip ? '🔄' : up ? '🟢' : '🔴'} <b>${esc(a.name)}</b>: ${x.flip ? 'NEU ' : ''}${up ? 'Aufwärtstrend' : 'Abwärtstrend'}${x.flip ? '' : ` seit ${x.since} Mon.`} · Linie ${usd(x.s10)}`
+      + `\n    → ${up ? (x.flip ? 'Trendregel: wieder kaufen' : 'kaufen und halten') : (x.flip ? 'Trendregel: verkaufen, Bargeld halten' : 'nicht kaufen, Bargeld halten')}`);
+  }
+  lines.push('', `Deine Methode: ${esc(MR.LT_METHODS[sp.method])}. Beträge und Mengen stehen im Monatsplan der App.`, `<a href="${esc(env.APP_URL)}#spot">Monatsplan öffnen</a> · Keine Anlageberatung.`);
+  return lines.join('\n');
+}
 export class Task extends WorkerEntrypoint {
   coin(a) { return coinTask(this.env, a); }
   news(f, now) { return newsTask(f, now); }
   macro(now, old) { return loadMacro(budget(10), now, old); }
   check(e, now, src) { return checkTask(e, now, src); }
+  lt(syms, now, src) { return ltTask(this.env, syms, now, src); }
 }
 
 // ---------- Einstellungen ----------
@@ -264,6 +300,7 @@ function cleanSettings(s) {
   o.notify = { ...DEFAULTS.notify, ...(o.notify || {}) };
   o.notify.reportHour = Math.min(23, Math.max(0, Math.round(+o.notify.reportHour)));
   o.strat = MR.cleanStrat(o.strat);
+  o.spot = MR.cleanSpot(o.spot);
   o.updated = +o.updated || 0;
   return o;
 }
@@ -277,7 +314,7 @@ async function run(env, now = Date.now(), ctx = null) {
     if (B.n >= B.max) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', [])]);
   const st = cleanSettings(settings), errors = [];
@@ -320,7 +357,7 @@ async function run(env, now = Date.now(), ctx = null) {
       continue;
     }
     const an = res.an;
-    const dec = MR.decide(an, { meta, news: MR.newsFor(items, meta, now), macro, fg: meta.crypto ? fg : null, pos: st.pos[res.sym] || 'none', thr: st.thr, minCrv: st.minCrv, strat: st.strat, now });
+    const dec = MR.decide(an, { meta, news: MR.newsFor(items, meta, now), macro, fg: meta.crypto ? fg : null, pos: st.pos[res.sym] || 'none', thr: st.thr, minCrv: st.minCrv, strat: st.strat, spot: st.spot.on, now });
     coins.push({
       sym: res.sym, name: meta.name, price: res.price, chg24: res.chg24,
       code: dec.action.code, label: dec.action.label, text: dec.action.text, total: dec.total, plan: dec.plan, dir: an.dir,
@@ -336,7 +373,7 @@ async function run(env, now = Date.now(), ctx = null) {
     if (r.code !== 'long' && r.code !== 'short') continue;
     const dir = r.code === 'long' ? 1 : -1;
     if (log.some(e => e.sym === r.sym && e.tf === st.tf && e.dir === dir && (e.status === 'offen' || now - e.t < 12 * 3600e3))) continue;
-    const e = { id: now + '-' + r.sym, sym: r.sym, tf: st.tf, t: now, dir, entry: r.plan.entry, stop: r.plan.stop, stop0: r.plan.stop, target: r.plan.target, trail: r.plan.trail || null, atr: r.plan.atr || null, crv: r.plan.crv, score: r.total, status: 'offen', r: null, m24: null, src: 'server' };
+    const e = { id: now + '-' + r.sym, sym: r.sym, tf: st.tf, t: now, dir, entry: r.plan.entry, stop: r.plan.stop, stop0: r.plan.stop, target: r.plan.target, trail: r.plan.trail || null, atr: r.plan.atr || null, crv: r.plan.crv, score: r.total, status: 'offen', r: null, m24: null, src: 'server', spot: st.spot.on || undefined };
     log.unshift(e); fresh.push([e, r]);
   }
   if (log.length > 400) log.length = 400;
@@ -370,11 +407,11 @@ async function run(env, now = Date.now(), ctx = null) {
     if (N.signals) for (const [e, r] of fresh) await tgSend(B, env, chat, signalText(e, r, env));
     for (const r of coins) {
       if (r.code === 'exit' && prevCodes[r.sym] && prevCodes[r.sym] !== 'exit' && N.signals)
-        await tgSend(B, env, chat, `🟠 <b>${esc(r.name)}: Ausstieg prüfen</b>\n${esc(r.text)}\nKurs ${usd(r.price)} · Trend: ${esc(r.trend)}`);
+        await tgSend(B, env, chat, `🟠 <b>${esc(r.name)}: ${esc(r.label)}</b>\n${esc(r.text)}\nKurs ${usd(r.price)} · Trend: ${esc(r.trend)}`);
     }
     if (N.results) for (const e of done) {
       const ok = e.r > 0, what = { ziel: 'Ziel erreicht', stop: 'Stop erreicht', trail: 'Nachgezogener Stop erreicht', zeit: 'Zeit abgelaufen' }[e.status];
-      await tgSend(B, env, chat, `${ok ? '✅' : '❌'} <b>${esc(MR.meta(e.sym).name)} ${e.dir === 1 ? 'Long' : 'Short'}</b> vom ${viennaParts(e.t).label}: ${what}, ${e.r > 0 ? '+' : e.r < 0 ? '−' : '±'}${de(Math.abs(e.r), 2)} R`);
+      await tgSend(B, env, chat, `${ok ? '✅' : '❌'} <b>${esc(MR.meta(e.sym).name)} ${e.dir === 1 ? (e.spot ? 'Kauf' : 'Long') : 'Short'}</b> vom ${viennaParts(e.t).label}: ${what}, ${e.r > 0 ? '+' : e.r < 0 ? '−' : '±'}${de(Math.abs(e.r), 2)} R`);
     }
   }
   for (const [k, t] of Object.entries(cache.warned)) if (now - t > 14 * 864e5) delete cache.warned[k];
@@ -393,6 +430,15 @@ async function run(env, now = Date.now(), ctx = null) {
   if (chat && N.report && vp.hour === N.reportHour && cache.reportDay !== vp.day) {
     cache.reportDay = vp.day;
     await tgSend(B, env, chat, reportText(state, env, log.filter(e => e.status === 'offen')));
+  }
+  // Langfrist-Check am Monatsanfang (Tag 1 bis 3, ab der Uhrzeit des Morgenberichts)
+  const ym = vp.day.slice(0, 7), dom = +vp.day.slice(8, 10);
+  if (chat && N.lt && dom <= 3 && vp.hour >= N.reportHour && cache.ltMonth !== ym && B.left() > 2) {
+    try {
+      const w = st.spot.w, syms = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
+      const res = await task('lt', syms.length ? syms : ['BTC', 'ETH', 'GOLD', 'SILVER'], now, cache.src);
+      if (Object.values(res).some(x => x && !x.error)) { cache.ltMonth = ym; cache.lt = { t: now, res }; await tgSend(B, env, chat, ltText(res, st.spot, env, now)); }
+    } catch (e) { errors.push('Langfrist-Check: ' + e.message); }
   }
 
   const writes = [kvPut(env, 'state', state), kvPut(env, 'cache', cache)];
@@ -457,4 +503,4 @@ export default {
   fetch: (req, env, ctx) => handle(req, env, ctx).catch(e => json(env, { error: 'Serverfehler: ' + e.message }, 500)),
   scheduled: (ev, env, ctx) => { ctx.waitUntil(run(env, ev.scheduledTime || Date.now(), ctx).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
 };
-export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask };
+export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, ltText };
