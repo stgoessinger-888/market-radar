@@ -349,5 +349,19 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   ok(own.method === 'zone' && own.w.BTC === 60 && own.w.ETH === 20 && MR.cleanSpot(MR.migrateSpot({ ...own, method: 'trend' })).method === 'trend', 'Eigene Aufteilung bleibt, Umstellung auf Kaufzone nur einmal');
   const zhist = MR.zoneHist(bear, { btc: true }); ok(zhist.last === bear[1799].t && zhist.days365 > 100, 'Letzte Kaufzone wird gefunden');
 }
+// ---------- Trend-Trades ----------
+{
+  const day = 864e5, T0 = Date.UTC(2025, 0, 1), now = T0 + 400 * day, bars = f => Array.from({ length: 401 }, (_, i) => { const p = f(i); return { t: T0 + i * day, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1 }; });
+  const up = bars(i => i < 340 ? 100 + Math.sin(i / 5) : 100 + (i - 339) * 1.5), flat = bars(i => 100 + 3 * Math.sin(i / 8)), brk = bars(i => i < 399 ? 100 + Math.sin(i / 5) : 104), end = bars(i => i < 340 ? 100 + Math.sin(i / 5) : i < 399 ? 100 + (i - 339) * 1.5 : 120);
+  const R = MR.btcRegime(up), a = MR.trendTrade(up, { btc: R, now });
+  ok(R.s.endsWith('1') && a.code === 'in' && a.e < 104 && a.stop > a.s0 && a.r > 5, 'Trend-Trade: Ausbruch gekauft, Stop wandert mit');
+  ok(MR.trendTrade(brk, { gold: true, now }).code === 'entry' && MR.trendTrade(brk, { btc: MR.btcRegime(bars(i => 200 - i * 0.2)), now }).code === 'out', 'Neuer Ausbruch heute; Coins nur, wenn Bitcoin über der 200-Tage-Linie ist');
+  ok(MR.trendTrade(end, { gold: true, now }).code === 'exit' && MR.trendTrade(flat, { gold: true, now }).code !== 'entry', 'Trendbruch = schließen');
+  const live = bars(i => i < 400 ? 100 + Math.sin(i / 5) : 130); ok(MR.trendTrade(live, { gold: true, now }).code === 'out', 'Laufender Tag zählt noch nicht');
+  const z = MR.trendSize(100, 90, { acc: 1000, risk: 1 }), z2 = MR.trendSize(100, 99, { acc: 1000, risk: 1 });
+  ok(Math.abs(z.loss - 10) < 1e-9 && Math.abs(z.value - 100) < 1e-9 && z2.value === 250, 'Größe: 1 % Risiko, höchstens 25 % des Kontos');
+  const res = Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LINK'].map((x, i) => [x, { code: i < 4 ? 'in' : 'entry', since: i, strength: i, btcUp: true, up200: true, dist: 0 }])), P = MR.trendPlan(res);
+  ok(P.open.length === 4 && P.entry.length === 1 && P.entry[0].sym === 'LINK' && P.skip.length === 1, 'Höchstens 5 Trend-Trades gleichzeitig, der stärkste zuerst');
+}
 console.log(fails ? `\n${fails} Tests fehlgeschlagen` : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);

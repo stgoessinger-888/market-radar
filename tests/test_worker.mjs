@@ -74,11 +74,11 @@ await W.run(env, Date.UTC(2027, 0, 13, 13, 5));
 console.log('  CPI-Hinweise:', sent.filter(m => /US-Inflation \(CPI\) in/.test(m.text)).map(m => m.text.split('\n')[0])); ok(sent.filter(m => /^⏰ <b>US-Inflation/.test(m.text)).length === 1, 'Hinweis vor US-Inflationsdaten genau einmal');
 
 // 4. Binance gesperrt → Kraken
-binanceBlocked = true; store.delete('cache');
+binanceBlocked = true; store.delete('cache'); store.set('settings', JSON.stringify({ wl: ['BTC', 'ETH', 'QQQ'], updated: 1 }));
 st = await W.run(env, NOW + 3 * 3600e3);
 ok(st.src === 'kraken' && st.coins.find(c => c.sym === 'BTC').code !== 'nodata', 'Binance gesperrt: weiter mit Kraken');
-ok(st.coins.find(c => c.sym === 'BNB').code === 'nodata', 'Wert ohne Kraken-Paar wird ehrlich als „Keine Daten“ gezeigt');
-binanceBlocked = false;
+ok(st.coins.find(c => c.sym === 'QQQ').code === 'nodata', 'Wert ohne Kraken-Paar wird ehrlich als „Keine Daten“ gezeigt');
+binanceBlocked = false; store.delete('settings');
 
 // 5. Schnittstelle für die App
 const req = (path, method = 'GET', body, key = env.SYNC_KEY) => W.handle(new Request('https://x.workers.dev' + path, { method, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), env, {});
@@ -144,6 +144,12 @@ dayDown = false; bear = false; cmDown = false;
 cacheKV = JSON.parse(store.get('cache')); cacheKV.zone = { t: clock - 5 * 3600e3, zone: 'normal', buyN: 1, buyMax: 6, need: 3 }; cacheKV.reportDay = '2027-02-08'; cacheKV.src = 'binance'; store.set('cache', JSON.stringify(cacheKV));
 bear = true; clock = Date.UTC(2027, 1, 8, 14, 0); nA = sent.length; await W.run(env, clock, ctx); await W.run(env, clock + 5 * 3600e3, ctx);
 ok(sent.slice(nA).filter(m => /jetzt in der Kaufzone/.test(m.text)).length === 1, 'Sofort-Hinweis beim Eintritt in die Kaufzone, nur einmal');
+// Trend-Trades im Daily Update: eröffnen mit Stop und Größe, schließen, offene mit Stop
+cacheKV = JSON.parse(store.get('cache')); clock = Date.UTC(2027, 1, 9, 6, 0);
+cacheKV.trend = { day: '2027-02-09', t: clock - 3 * 3600e3, res: { PAXG: { code: 'entry', e: 4200, s0: 4000, price: 4210, strength: 1.1, dist: 0.01, btcUp: null, up200: true }, ETH: { code: 'exit', last: { r: 1.2 }, btcUp: false }, SOL: { code: 'in', since: clock - 9e8, r: 2.1, stop: 100, btcUp: false }, ADA: { code: 'nodata' } } };
+store.set('cache', JSON.stringify(cacheKV)); nA = sent.length; await W.run(env, clock, ctx);
+const tMsg = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t)); console.log('  ' + tMsg.split('\n').slice(2, 12).join('\n  '));
+ok(/Trend-Trade eröffnen: Gold Long/.test(tMsg) && /Stop 4\D?000 \$/.test(tMsg) && /1,0 % Risiko/.test(tMsg) && /schließen: Ethereum/.test(tMsg) && /Offen laut Trend-Regel, Stop nachziehen: Solana \+2,1 R/.test(tMsg), 'Trend-Trades stehen mit Einstieg, Stop und Größe im Daily Update');
 const home = await (await W.handle(new Request('https://x.workers.dev/'), env, {})).text(); console.log('  ' + home.split('\n').join('\n  '));
 ok(/Version/.test(home) && /Kaufzone geprüft/.test(home) && !/42|Stefan|Portfolio/.test(home), 'Startseite zeigt nur Version und Zeiten, nichts Privates');
 bear = false;
