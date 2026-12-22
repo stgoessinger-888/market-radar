@@ -32,7 +32,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-22.8';
+const VERSION = '2026-12-22.9';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -153,10 +153,13 @@ async function loadMacro(B, now, old) {
 // ---------- Telegram ----------
 async function tgSend(B, env, chat, text) {
   if (!env.TELEGRAM_TOKEN || !chat) return false;
-  try {
-    const j = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }) });
-    return !!j.ok;
-  } catch (e) { return false; }
+  const post = body => B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, disable_web_page_preview: true, ...body }) });
+  try { return !!(await post({ text, parse_mode: 'HTML' })).ok; }
+  catch (e) {
+    if (e.status !== 400) return false;
+    // Telegram mag die Formatierung nicht: als einfachen Text noch einmal senden
+    try { return !!(await post({ text: text.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') })).ok; } catch (e2) { return false; }
+  }
 }
 async function tgPoll(B, env, tg, state) {
   if (!env.TELEGRAM_TOKEN) return { changed: false, error: 'Kein Telegram-Schlüssel hinterlegt' };
@@ -604,7 +607,9 @@ async function run(env, now = Date.now(), ctx = null) {
     const month = N.lt !== false && cache.ltMonth !== vp.day.slice(0, 7); cache.ltMonth = vp.day.slice(0, 7);
     try { text = dailyText({ state, all, sp: st.spot, log, cache, flips, env, now, coins, eur, month, acct: st.acct }); }
     catch (e) { errors.push('Daily Update Text: ' + e.message); text = reportText(state, env, log.filter(x => x.status === 'offen')); }
-    await tgSend(B, env, chat, text);
+    cache.dailySent = await tgSend(B, env, chat, text);
+    // Zustellung fehlgeschlagen: beim nächsten Durchlauf noch einmal (höchstens dreimal)
+    if (!cache.dailySent) { errors.push('Daily Update: Telegram hat die Nachricht nicht angenommen'); const f = cache.dailyFail && cache.dailyFail.day === vp.day ? cache.dailyFail.n + 1 : 1; cache.dailyFail = { day: vp.day, n: f }; if (f < 3) cache.reportDay = null; }
     state.zone = cache.zone || null; state.amp = cache.amp || null;
     }
     state.errors = errors.slice(0, 12); state.budget = B.n;
@@ -634,7 +639,7 @@ async function handle(req, env, ctx) {
   if (path === '/') {
     const st = await kvGet(env, 'state', null), c = await kvGet(env, 'cache', {}), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
-      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}`];
+      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);

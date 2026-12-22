@@ -347,7 +347,7 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   ok(old.method === 'zone' && old.w.BTC === 70 && !('GOLD' in old.w), 'Unveränderte alte Beispiel-Aufteilung wird durch die neue ersetzt');
   const own = MR.cleanSpot(MR.migrateSpot({ method: 'trend', amt: 200, w: { BTC: 60, ETH: 20, SOL: 0, XRP: 0, BNB: 0, GOLD: 20, SILVER: 0 } }));
   ok(own.method === 'zone' && own.w.BTC === 60 && own.w.ETH === 20 && MR.cleanSpot(MR.migrateSpot({ ...own, method: 'trend' })).method === 'trend', 'Eigene Aufteilung bleibt, Umstellung auf Kaufzone nur einmal');
-  const zhist = MR.zoneHist(bear, { btc: true }); ok(zhist.last === bear[1799].t && zhist.days365 > 100, 'Letzte Kaufzone wird gefunden');
+  const zhist = MR.zoneHist(bear, { btc: true }); ok(zhist.last === bear[1799].t && zhist.days365 > 100 && zhist.cur && zhist.cur.since > bear[1500].t && zhist.cur.chg < 0 && !MR.zoneHist(bull, { btc: true }).cur, 'Laufende Kaufzone: Beginn und Kursänderung seither');
 }
 // ---------- Trend-Trades ----------
 {

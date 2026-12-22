@@ -14,7 +14,7 @@ function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
     p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
   return rows; }
 // Bärenmarkt für den Test der Kaufzone: 2000 Tage seitwärts, dann 200 Tage deutlich gefallen
-let bear = false, cmDown = false, dayDown = false;
+let bear = false, cmDown = false, dayDown = false, tgBad = 0;
 function bearBars(end, lim) { const out = [], day = 864e5, last = Math.floor(clock / day) * day; for (let i = lim - 1; i >= 0; i--) { const t = Math.min(last, Math.floor(end / day) * day) - i * day, ago = (last - t) / day, p = ago > 200 ? 90000 + 4000 * Math.sin(ago / 9) : 52000 + 38000 * (ago / 200) ** 1.6; out.push([t, String(p * 1.001), String(p * 1.01), String(p * 0.99), String(p), '1000']); } return out; }
 globalThis.fetch = async (url, init = {}) => {
   calls++; const u = new URL(url);
@@ -38,7 +38,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === 'api.telegram.org') {
     if (u.pathname.endsWith('/getUpdates')) return res({ ok: true, result: calls < 5 ? [{ update_id: 7, message: { chat: { id: 42, type: 'private' }, from: { first_name: 'Stefan' }, text: '/start' } }] : [] });
     if (u.pathname.endsWith('/getMe')) return res({ ok: true, result: { username: 'stefan_radar_bot' } });
-    if (u.pathname.endsWith('/sendMessage')) { sent.push(JSON.parse(init.body)); return res({ ok: true }); }
+    if (u.pathname.endsWith('/sendMessage')) { const m = JSON.parse(init.body); if (tgBad && (tgBad === 2 || m.parse_mode)) return res({ ok: false, description: 'Bad Request' }, 400); sent.push(m); return res({ ok: true }); }
   }
   const t = new Date(NOW - 3600e3).toUTCString();
   return res(`<rss><item><title>Bitcoin rally continues</title><link>https://x.example/a</link><pubDate>${t}</pubDate></item></rss>`, 200, 'application/xml');
@@ -150,6 +150,11 @@ cacheKV.trend = { day: '2027-02-09', t: clock - 3 * 3600e3, res: { PAXG: { code:
 store.set('cache', JSON.stringify(cacheKV)); nA = sent.length; await W.run(env, clock, ctx);
 const tMsg = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t)); console.log('  ' + tMsg.split('\n').slice(2, 12).join('\n  '));
 ok(/Trend-Trade eröffnen: Gold Long/.test(tMsg) && /Stop 4\D?000 \$/.test(tMsg) && /1,0 % Risiko/.test(tMsg) && /schließen: Ethereum/.test(tMsg) && /Offen laut Trend-Regel, Stop nachziehen: Solana \+2,1 R/.test(tMsg), 'Trend-Trades stehen mit Einstieg, Stop und Größe im Daily Update');
+// Telegram lehnt die Formatierung ab: als einfacher Text; lehnt es alles ab: beim nächsten Durchlauf neu
+tgBad = 1; clock = Date.UTC(2027, 1, 10, 6, 0); nA = sent.length; await W.run(env, clock, ctx);
+ok(sent.slice(nA).some(m => /Daily Update/.test(m.text) && !m.parse_mode && !/<b>/.test(m.text)), 'Telegram lehnt Formatierung ab: Daily Update kommt als einfacher Text');
+tgBad = 2; clock = Date.UTC(2027, 1, 11, 6, 0); nA = sent.length; await W.run(env, clock, ctx); tgBad = 0; await W.run(env, clock + 9e5, ctx);
+ok(sent.slice(nA).filter(m => /Daily Update/.test(m.text)).length === 1, 'Zustellung fehlgeschlagen: 15 Minuten später noch einmal');
 const home = await (await W.handle(new Request('https://x.workers.dev/'), env, {})).text(); console.log('  ' + home.split('\n').join('\n  '));
 ok(/Version/.test(home) && /Kaufzone geprüft/.test(home) && !/42|Stefan|Portfolio/.test(home), 'Startseite zeigt nur Version und Zeiten, nichts Privates');
 bear = false;

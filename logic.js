@@ -866,13 +866,14 @@ const MR = (() => {
     const n = k.length, c = k.map(x => x.c), s200 = sma(c, 200), g200 = sma(c.map(Math.log), 200), s1400 = sma(c, 1400);
     const W = toWeeks(k), wR = rsi(W.map(w => w.c)), wAt = new Array(n).fill(null); let wi = -1;
     for (let i = 0; i < n; i++) { while (wi + 1 < W.length && W[wi + 1].end < i) wi++; wAt[i] = wi >= 0 ? wR[wi] : null; }
-    let last = null, days = 0;
+    let last = null, days = 0, ph = null; // ph: laufende Phase, Lücken bis 30 Tage zählen dazu
     for (let i = 199; i < n; i++) {
       const age = (k[i].t - GENESIS) / 864e5, ahr = o.btc ? (c[i] / Math.exp(g200[i])) * (c[i] / Math.pow(10, 5.84 * Math.log10(age) - 17.01)) : null;
       const sig = [ahr != null ? ahr < 0.45 : null, c[i] / s200[i] < 0.8, s1400[i] ? c[i] < s1400[i] * 1.1 : null, wAt[i] != null ? wAt[i] < 35 : null].filter(x => x != null);
-      if (sig.filter(Boolean).length >= Math.max(2, Math.ceil(sig.length / 2))) { last = k[i].t; if (i >= n - 365) days++; }
+      if (sig.filter(Boolean).length >= Math.max(2, Math.ceil(sig.length / 2))) { last = k[i].t; if (i >= n - 365) days++; ph = ph && i - ph.b <= 30 ? { ...ph, b: i } : { a: i, b: i }; }
     }
-    return { last, days365: days };
+    const cur = ph && n - 1 - ph.b <= 1 ? { since: k[ph.a].t, price: c[ph.a], chg: c[n - 1] / c[ph.a] - 1 } : null;
+    return { last, days365: days, cur };
   }
   // MVRV und Puell aus Coin-Metrics-Tagesdaten ([{CapMVRVCur, IssTotUSD}], ältester zuerst)
   function cmMetrics(rows) {

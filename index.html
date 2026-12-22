@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-22.8">
+<meta name="mr-version" content="2026-12-22.9">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -140,7 +140,7 @@ body[data-view=easy] .pro{display:none!important}
 @media(max-width:860px){.dcols{grid-template-columns:1fr}}
 </style>
 <div class="wrap">
-<div class="head"><h2>Signale</h2><p>Nach dem Vorbild der technischen Bewertung von TradingView: Rund 20 Indikatoren stimmen ab, jeder mit Kaufen (+1), Neutral (0) oder Verkaufen (−1). Daraus entsteht eine Note von −1 bis +1. Trend zählt zur Hälfte, Schwung und Bewertung &amp; Stimmung je zu einem Viertel. Über +0,1 heißt Kaufen, über +0,5 Stark kaufen. Tippe auf einen Wert für alle Indikatoren.</p></div>
+<div class="head"><h2>Signale</h2><p>Nach dem Vorbild der technischen Bewertung von TradingView: Rund 20 Indikatoren stimmen ab, jeder mit Kaufen (+1), Neutral (0) oder Verkaufen (−1). Daraus entsteht eine Note von −1 bis +1. Trend zählt zur Hälfte, Schwung und Bewertung &amp; Stimmung je zu einem Viertel. Über +0,1 heißt Kaufen, über +0,5 Stark kaufen. Tippe auf einen Wert für alle Indikatoren. <b>Wichtig:</b> Die Signale zeigen den Trend und passen zum Trading. Die Kaufzone oben zeigt, ob der Preis für Spot günstig ist. In einem Bärenmarkt widersprechen sich beide oft: günstig, aber noch im Abwärtstrend.</p></div>
 <div class="sgrid" id="sigGrid"></div>
 <div class="det" id="sigDet" hidden></div>
 <p class="small mute" id="sigMsg"></p>
@@ -537,7 +537,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-22.8"></script>
+<script src="logic.js?v=2026-12-22.9"></script>
 
 <script>
 {
@@ -1480,7 +1480,7 @@ function zoneText(T, ctx) {
   if (T.c === 'grey') return !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich zur Seite legen kannst und wie es aufgeteilt wird.' : 'Die Tageskurse werden noch geladen.';
   if (T.done) return `Du hast diese Woche schon nachgekauft. Der nächste Kauf ist frühestens am ${fmt(S.spot.doneT + 7 * 864e5)} dran, falls die Kaufzone dann noch da ist.`;
   const buys = T.rows.filter(r => r.now > 0.5);
-  if (buys.length) return `${buys.map(r => `${r.name} für ${money0(r.now)}`).join(', ')} kaufen, dann erst wieder in einer Woche. Das ist nur ein Teil deiner Kasse (${money0(T.pot)}), damit Geld übrig bleibt, falls es noch billiger wird.`;
+  if (buys.length) return `${buys.map(r => `${r.name} für ${money0(r.now)}`).join(', ')} kaufen, dann erst wieder in einer Woche. ${T.now < T.pot - 0.5 ? `Das ist nur ein Teil deiner Kasse (${money0(T.pot)}), damit Geld übrig bleibt, falls es noch billiger wird.` : 'Das ist dein ganzer Monatsbetrag. Liegt mehr Bargeld für Nachkäufe bereit, trag es unten bei „Kasse“ ein, dann teilt die App es auf mehrere Wochen auf.'}`;
   if (/kein Geld/.test(T.title)) return 'Gerade ist Kaufzone, aber in deiner Kasse steht 0. Trag unten bei „Mein Portfolio“ ein, wie viel Bargeld für Nachkäufe bereitliegt.';
   if (T.c === 'red') return 'Mehrere Hoch-Signale sind an. Nicht nachkaufen, sondern höchstens einmal pro Woche 10 % verkaufen und das Geld für die nächste Kaufzone zur Seite legen.';
   return z && !z.error ? `Bitcoin hat ${z.buyN} von ${z.buyMax} Boden-Signalen, gekauft wird ab ${z.need}. Geld liegen lassen und warten. In der Kasse: ${money0(T.pot)}. Sobald eine Kaufzone da ist, steht es hier und im Daily Update auf Telegram.` : 'Bitte warten, die Tageskurse werden geladen.';
@@ -1493,13 +1493,14 @@ function renderZone() {
   box.innerHTML = `<div class="znh"><b>Bitcoin-Kaufzone</b><span class="${hot ? 'c-red' : z.zone === 'normal' ? 'mute' : 'c-green'}" style="font-weight:600">${hot ? `Überhitzt: ${z.hotN} von ${z.hotMax} Hoch-Signalen` : `${z.buyN} von ${z.buyMax} Boden-Signalen${z.zone === 'normal' ? `, Kauf ab ${z.need}` : ` · ${esc(z.label)}`}`}</span></div>
 <div class="znm" aria-hidden="true">${seg(z.buyN, z.buyMax)}</div>
 <div class="znk" aria-hidden="true">${Array.from({ length: z.buyMax }, (_, i) => `<span style="text-align:center">${i + 1 === z.need ? 'ab hier kaufen' : i === z.need ? 'sehr günstig' : ''}</span>`).join('')}</div>
+${H && H.cur && z.zone !== 'normal' && !hot ? `<p class="small" style="margin:0 0 6px"><b>Diese Kaufzone läuft seit ${esc(new Date(H.cur.since).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', timeZone: 'UTC' }))}.</b> Damals stand Bitcoin bei ${esc(money(H.cur.price))}, seither ${esc(MR.sg(H.cur.chg * 100, 0))} %. Günstig heißt nicht, dass es nicht noch günstiger wird. Deshalb in Teilen kaufen, höchstens einmal pro Woche.</p>` : ''}
 <ul class="znl">${z.buy.map(x => `<li class="${x.on ? 'on' : ''}"><i>${x.on ? '✓' : '–'}</i><span>${esc(x.name)}</span><span class="val">${esc(x.value)}</span><span class="inf">Signal ${esc(x.thr)}. ${esc(x.info)}</span></li>`).join('')}</ul>
-<p class="small mute" style="margin:12px 0 0">Hoch-Signale: ${z.hotN} von ${z.hotMax}${z.hotN ? ` (${esc(z.hot.filter(x => x.on).map(x => x.name).join(', '))})` : ''}, ab 2 heißt es „Teilgewinn mitnehmen“.${H && H.last ? ` Zuletzt in der Kaufzone: ${esc(new Date(H.last).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, in den letzten 12 Monaten an ${H.days365} Tagen (nur Kurs-Signale).` : ''}${z.onchain ? '' : ' MVRV und Puell sind gerade nicht erreichbar, deshalb zählen nur die Kurs-Signale.'}</p>
+<p class="small mute" style="margin:12px 0 0">Hoch-Signale: ${z.hotN} von ${z.hotMax}${z.hotN ? ` (${esc(z.hot.filter(x => x.on).map(x => x.name).join(', '))})` : ''}, ab 2 heißt es „Teilgewinn mitnehmen“.${H && H.last && !H.cur ? ` Zuletzt in der Kaufzone: ${esc(new Date(H.last).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, in den letzten 12 Monaten an ${H.days365} Tagen (nur Kurs-Signale).` : ''}${z.onchain ? '' : ' MVRV und Puell sind gerade nicht erreichbar, deshalb zählen nur die Kurs-Signale.'}</p>
 <details${open ? ' open' : ''}><summary>Wie gut war das bisher?</summary>
 <p class="small" style="margin-top:0">Geprüft mit Bitcoin-Tageskursen von 2013 bis Mai 2026. So stand Bitcoin ein Jahr später:</p>
 <div class="znt small"><span></span><b>Nach Kaufzonen-Tagen</b><b>Nach Tagen ohne Signal</b><span>Im Plus</span><span class="up">99 % der Tage</span><span>67 % der Tage</span><span>In der Mitte</span><span class="up">+93 %</span><span>+67 %</span><span>Schlechtester Fall</span><span>−27 %</span><span class="down">−84 %</span></div>
 <p class="small">100 pro Monat seit 2018, nur in der Kaufzone gekauft und bei Überhitzung Teilgewinne mitgenommen: 8,9-fach, tiefster Rückgang 53 %. Zum Vergleich der Sparplan: 4,9-fach, Rückgang 81 %. Seit 2022 lag der Sparplan knapp vorne (1,9-fach gegen 1,7-fach), aber mit 67 % statt 36 % Rückgang.</p>
-<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
+<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Der Test endet im Mai 2026. Seither ist Bitcoin weiter gefallen, die laufende Kaufzone steckt in diesen Zahlen noch nicht drin. Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
 }
 function renderToday() {
   const ctx = todayCtx(), T = MR.spotToday(S.spot, ltInfo(), ctx), ct = closeNow();
