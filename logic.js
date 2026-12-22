@@ -368,7 +368,10 @@ const MR = (() => {
     { sym: 'BTC', name: 'Bitcoin', pair: 'BTCUSDT', kind: 'Krypto' },
     { sym: 'ETH', name: 'Ethereum', pair: 'ETHUSDT', kind: 'Krypto' },
     { sym: 'SOL', name: 'Solana', pair: 'SOLUSDT', kind: 'Krypto' },
-    { sym: 'XRP', name: 'XRP', pair: 'XRPUSDT', kind: 'Krypto' },
+    { sym: 'XRP', name: 'XRP', pair: 'XRPUSDT', kind: 'Krypto' }
+  ];
+  // Weitere bekannte Werte (Portfolio, Trading), nicht im Spot-Plan
+  const EXTRA = [
     { sym: 'BNB', name: 'BNB', pair: 'BNBUSDT', kind: 'Krypto' },
     { sym: 'GOLD', name: 'Gold', pair: 'PAXGUSDT', kind: 'Edelmetall', wb: 'gold', unit: 'Unzen' },
     { sym: 'SILVER', name: 'Silber', pair: 'XAGUSDT', fut: true, kind: 'Edelmetall', wb: 'silver', unit: 'Unzen' }
@@ -450,7 +453,7 @@ const MR = (() => {
     let lo = -0.99, hi = 20; for (let k = 0; k < 80; k++) { const mid = (lo + hi) / 2; npv(mid) > 0 ? lo = mid : hi = mid; }
     return { inv, end, mult: end / inv, irr: curve.length >= 12 ? lo : null, dd, trades, curve, from: P[Math.max(from, 9)].t, to: P[P.length - 1].t, months: curve.length };
   }
-  const LT_METHODS = { dca: 'Sparplan', mix: 'Mischung', trend: 'Trendregel', amp: 'Ampel' };
+  const LT_METHODS = { dca: 'Sparplan', mix: 'Mischung', trend: 'Trendregel', amp: 'Ampel', zone: 'Kaufzone' };
   function ltCompare(series) {
     const n = series.filter(x => x.done).length, rows = [];
     for (const [label, back] of [['Ganze Zeit', null], ['10 Jahre', 120], ['5 Jahre', 60], ['3 Jahre', 36]]) {
@@ -461,7 +464,8 @@ const MR = (() => {
     }
     return rows;
   }
-  const DEF_SPOT = { on: false, amt: 200, method: 'amp', w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 }, pf: [], res: 0 };
+  const DEF_SPOT = { on: false, amt: 200, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, pf: [], res: 0, v: 2 };
+  const OLD_W = JSON.stringify({ BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 });
   const NAMES = { BITCOIN: 'BTC', ETHEREUM: 'ETH', ETHER: 'ETH', SOLANA: 'SOL', RIPPLE: 'XRP', BINANCECOIN: 'BNB', GOLD: 'GOLD', PAXG: 'GOLD', XAU: 'GOLD', XAUT: 'GOLD', XAUUSD: 'GOLD', SILBER: 'SILVER', SILVER: 'SILVER', XAG: 'SILVER', XAGUSD: 'SILVER', CARDANO: 'ADA', CHAINLINK: 'LINK', DOGECOIN: 'DOGE', AVALANCHE: 'AVAX', POLKADOT: 'DOT', LITECOIN: 'LTC', TRON: 'TRX', TONCOIN: 'TON', POLYGON: 'POL' };
   // Eingabe wie "Bitcoin (BTC)", "btc", "BTCUSDT", "Silber" → Kürzel
   function normSym(x) {
@@ -470,7 +474,7 @@ const MR = (() => {
     if (sym.length > 4 && /USDT$/.test(sym)) sym = sym.slice(0, -4);
     return NAMES[sym] || sym.slice(0, 12);
   }
-  const ltAsset = sym => LT.find(a => a.sym === sym) || { sym, name: meta(sym).name || sym, pair: sym + 'USDT', kind: 'Krypto', other: true };
+  const ltAsset = sym => LT.find(a => a.sym === sym) || EXTRA.find(a => a.sym === sym) || { sym, name: meta(sym).name || sym, pair: sym + 'USDT', kind: 'Krypto', other: true };
   function cleanPf(list) {
     const pf = [];
     for (const e of Array.isArray(list) ? list : []) {
@@ -482,6 +486,14 @@ const MR = (() => {
     }
     return pf;
   }
+  // Einmalige Umstellung älterer Pläne: Methode Kaufzone, Aufteilung nur noch Bitcoin, Ethereum, Solana, XRP.
+  // Die alte, nie geänderte Beispiel-Aufteilung wird ersetzt, eigene Anteile bleiben. Danach (v = 2) gilt, was eingestellt ist.
+  function migrateSpot(x) {
+    if (!x || typeof x !== 'object' || x.v === 2) return x;
+    const w = x.w || {}, untouched = JSON.stringify(Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'GOLD', 'SILVER'].map(k => [k, +w[k] || 0]))) === OLD_W;
+    const own = LT.reduce((a, l) => a + (+w[l.sym] || 0), 0);
+    return { ...x, v: 2, method: 'zone', w: untouched || !own ? { ...DEF_SPOT.w } : w };
+  }
   function cleanSpot(x) {
     const src = x && typeof x === 'object' ? x : {}, o = { ...DEF_SPOT, ...src };
     o.on = !!o.on; o.amt = Math.min(1e7, Math.max(0, +o.amt || 0)); o.res = Math.min(1e9, Math.max(0, +o.res || 0));
@@ -491,15 +503,46 @@ const MR = (() => {
     // ältere Version: Bestand stand in qty
     o.pf = cleanPf(Array.isArray(src.pf) && src.pf.length ? src.pf : Object.entries(src.qty || {}).map(([sym, qty]) => ({ sym, qty })));
     o.qty = Object.fromEntries(o.pf.filter(e => LT.some(a => a.sym === e.sym)).map(e => [e.sym, e.qty]));
-    o.done = Math.max(0, +o.done || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0)); o.prevPf = cleanPf(o.prevPf);
+    o.done = Math.max(0, +o.done || 0); o.doneT = Math.max(0, +o.doneT || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0)); o.prevPf = cleanPf(o.prevPf);
+    o.accM = /^\d{4}-\d{2}$/.test(o.accM || '') ? o.accM : ''; o.prevAcc = /^\d{4}-\d{2}$/.test(o.prevAcc || '') ? o.prevAcc : '';
+    o.hotT = Object.fromEntries(Object.entries(o.hotT && typeof o.hotT === 'object' ? o.hotT : {}).filter(([k, v]) => /^[A-Z0-9]{2,12}$/.test(k) && +v > 0).slice(0, 40).map(([k, v]) => [k, +v]));
     return o;
   }
+  // Kasse für die Kaufzone: Reserve plus die Monatsbeträge seit dem letzten Eintrag (accM = letzter verbuchter Monat)
+  const monthKey = t => { const d = new Date(t); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
+  function spotPot(cfg, now = Date.now()) {
+    const amt = Math.max(0, +cfg.amt || 0), res = Math.max(0, +cfg.res || 0), k = monthKey(now);
+    let m = 1;
+    if (cfg.accM) { const [y, mo] = cfg.accM.split('-').map(Number), [y2, mo2] = k.split('-').map(Number); m = Math.min(24, Math.max(0, (y2 - y) * 12 + (mo2 - mo))); }
+    return { pot: res + amt * m, months: m, res, amt, key: k };
+  }
+  const WEEK7 = 6.5 * 864e5; // „höchstens einmal pro Woche"
   // Monatsplan: was diesen Monat kaufen, zurücklegen oder verkaufen?
   // cfg: { amt, method, w: {SYM: Anteil}, qty: {SYM: Menge}, res } · info: {SYM: {st, price}} (Preise in USD, Beträge in Kontowährung, rate = USD je Einheit)
-  function spotPlan(cfg, info, rate = 1) {
+  function spotPlan(cfg, info, rate = 1, now = Date.now()) {
     const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', amt = Math.max(0, +cfg.amt || 0), res0 = Math.max(0, +cfg.res || 0);
     const act = LT.filter(a => (+(cfg.w || {})[a.sym] || 0) > 0), sumW = act.reduce((a, x) => a + +cfg.w[x.sym], 0);
-    const ok = a => info[a.sym] && (method === 'amp' ? !!info[a.sym].amp : info[a.sym].st && !info[a.sym].st.error);
+    const ok = a => info[a.sym] && (method === 'amp' ? !!info[a.sym].amp : method === 'zone' ? !!info[a.sym].zone && !info[a.sym].zone.error : info[a.sym].st && !info[a.sym].st.error);
+    // Kaufzone: Geld sammeln und nur an günstigen Tagen einsetzen. Je Wert höchstens einmal pro Woche
+    // 25 % seines Anteils an der Kasse (sehr günstig: 50 %), mindestens sein Monatsanteil. Überhitzt: 10 % verkaufen.
+    if (method === 'zone') {
+      const K = spotPot(cfg, now); let spent = 0;
+      const rows = act.map(a => {
+        const w = +cfg.w[a.sym], share = sumW ? amt * w / sumW : 0, mine = sumW ? K.pot * w / sumW : 0, I = info[a.sym], q = Math.max(0, +(cfg.qty || {})[a.sym] || 0);
+        const r = { sym: a.sym, name: a.name, w: sumW ? w / sumW : 0, share, pot: mine, buy: 0, toRes: 0, sell: 0, why: '' };
+        r.value = I && I.price ? q * I.price / rate : null;
+        if (!ok(a)) { r.why = 'Keine Kursdaten.'; return r; }
+        const Z = I.zone;
+        if (Z.zone === 'buy' || Z.zone === 'strong') { r.buy = Math.min(mine, Math.max(share, mine * (Z.zone === 'strong' ? 0.5 : 0.25))); spent += r.buy; r.why = `${Z.label} (${Z.buyN} von ${Z.buyMax} Boden-Signalen).`; }
+        else if (Z.zone === 'hot') { r.sell = q * 0.1; r.why = `Überhitzt (${Z.hotN} von ${Z.hotMax} Hoch-Signalen): 10 % Teilgewinn mitnehmen.`; }
+        else r.why = `Kein Nachkauf (${Z.buyN} von ${Z.buyMax} Boden-Signalen, nötig sind ${Z.need}).`;
+        r.buyQty = r.buy && I.price ? r.buy * rate / I.price : null;
+        return r;
+      });
+      const depot = rows.reduce((x, r) => x + (r.value || 0), 0);
+      rows.forEach(r => { r.now = depot > 0 && r.value != null ? r.value / depot : null; });
+      return { method, rows, buyTotal: spent, toRes: 0, used: spent, resAfter: K.pot - spent, depot, sumW, pot: K.pot, potMonths: K.months, potKey: K.key };
+    }
     const isUp = I => method === 'amp' ? I.amp.state.state === 1 : I.st.trend === 1;
     const upW = method === 'dca' ? 0 : act.filter(a => ok(a) && isUp(info[a.sym])).reduce((a, x) => a + +cfg.w[x.sym], 0);
     let toRes = 0, used = 0;
@@ -741,6 +784,64 @@ const MR = (() => {
     return res;
   }
 
+
+  // ---------- Kaufzone: seltene, günstige Nachkäufe, und Überhitzung ----------
+  // Boden-Signale (bekannte Schwellen): AHR999 < 0,45 · MVRV < 1 · Puell < 0,5 · Mayer < 0,8 · Kurs höchstens 10 % über der 200-Wochen-Linie · Wochen-RSI < 35.
+  // Kaufzone, wenn mindestens die Hälfte der verfügbaren Signale an ist (6 → 3, 4 → 2, 3 → 2). Sehr günstig ab einem Signal mehr.
+  // Altcoins haben nur drei Kurs-Signale: Mayer, 200-Wochen-Linie, Wochen-RSI.
+  // Hoch-Signale: AHR999 > 4 · MVRV > 3,5 · Puell > 4 · Mayer > 2,4 · Wochen-RSI > 85. Überhitzt ab 2.
+  // Test mit Bitcoin-Kursen 2013–2026: Nach Kaufzonen-Tagen (3 von 6) war Bitcoin ein Jahr später in 98–100 % der Fälle im Plus.
+  const GENESIS = Date.UTC(2009, 0, 3);
+  function zoneParts(k, i, o = {}) {
+    const c = k.map(x => x.c), price = c[i], btc = !!o.btc;
+    if (i < 199) return null;
+    let s = 0, sl = 0; for (let j = i - 199; j <= i; j++) { s += c[j]; sl += Math.log(c[j]); }
+    const s200 = s / 200, g200 = Math.exp(sl / 200);
+    let s1400 = null; if (i >= 1399) { let t = 0; for (let j = i - 1399; j <= i; j++) t += c[j]; s1400 = t / 1400; }
+    const age = (k[i].t - GENESIS) / 864e5, ahr = btc ? (price / g200) * (price / Math.pow(10, 5.84 * Math.log10(age) - 17.01)) : null;
+    return { price, s200, mayer: price / s200, s1400, ahr };
+  }
+  function zoneCalc(k, o = {}) {
+    const n = k.length; if (n < 210) return { error: 'Zu wenig Tageskurse' };
+    const z = zoneParts(k, n - 1, o), W = toWeeks(k).slice(0, -1).map(w => w.c), wr = W.length > 15 ? rsi(W)[W.length - 1] : null;
+    const mv = o.mvrv != null && isFinite(o.mvrv) ? +o.mvrv : null, pu = o.puell != null && isFinite(o.puell) ? +o.puell : null, f2 = x => de(x, 2);
+    const B = [], H = [], it = (arr, key, name, value, on, thr, info) => arr.push({ key, name, value, on: !!on, thr, info });
+    if (z.ahr != null) it(B, 'ahr', 'AHR999', f2(z.ahr), z.ahr < 0.45, 'unter 0,45', 'Kurs gegen 200-Tage-Durchschnittskosten und langfristige Wachstumskurve. Unter 0,45 war historisch eine Bodenzone.');
+    if (mv != null) it(B, 'mvrv', 'MVRV', f2(mv), mv < 1, 'unter 1', 'Marktwert geteilt durch den Einkaufswert aller Coins. Unter 1 liegen die Halter im Schnitt im Verlust, das war selten und meist nahe am Boden.');
+    if (pu != null) it(B, 'puell', 'Puell-Multiple', f2(pu), pu < 0.5, 'unter 0,5', 'Einnahmen der Miner gegen ihren Jahresdurchschnitt. Unter 0,5 stehen die Miner unter Druck, oft nahe am Boden.');
+    it(B, 'mayer', 'Mayer-Multiple', f2(z.mayer), z.mayer < 0.8, 'unter 0,8', 'Kurs geteilt durch die 200-Tage-Linie. Unter 0,8 ist der Kurs weit unter seinem Durchschnitt.');
+    if (z.s1400) it(B, 'w200', '200-Wochen-Linie', `${sg((z.price / z.s1400 - 1) * 100, 0)} % (${px(z.s1400)})`, z.price < z.s1400 * 1.1, 'höchstens 10 % darüber', 'Die langfristigste Durchschnittslinie. In der Nähe lagen historisch die großen Tiefs.');
+    if (wr != null) it(B, 'wrsi', 'RSI (Woche)', de(wr, 0), wr < 35, 'unter 35', 'Schwung auf Wochenbasis. Unter 35 ist der Markt stark ausverkauft.');
+    if (z.ahr != null) it(H, 'ahr', 'AHR999', f2(z.ahr), z.ahr > 4, 'über 4', '');
+    if (mv != null) it(H, 'mvrv', 'MVRV', f2(mv), mv > 3.5, 'über 3,5', '');
+    if (pu != null) it(H, 'puell', 'Puell-Multiple', f2(pu), pu > 4, 'über 4', '');
+    it(H, 'mayer', 'Mayer-Multiple', f2(z.mayer), z.mayer > 2.4, 'über 2,4', '');
+    if (wr != null) it(H, 'wrsi', 'RSI (Woche)', de(wr, 0), wr > 85, 'über 85', '');
+    const buyN = B.filter(x => x.on).length, hotN = H.filter(x => x.on).length, need = Math.max(2, Math.ceil(B.length / 2)), strong = need + 1;
+    const zone = hotN >= 2 ? 'hot' : buyN >= strong ? 'strong' : buyN >= need ? 'buy' : 'normal';
+    const L = { strong: { c: 'green', label: 'Sehr günstig' }, buy: { c: 'green', label: 'Kaufzone' }, normal: { c: 'grey', label: 'Kein Nachkauf' }, hot: { c: 'red', label: 'Überhitzt' } }[zone];
+    return { price: z.price, buy: B, hot: H, buyN, buyMax: B.length, hotN, hotMax: H.length, need, zone, ...L, ahr: z.ahr, mayer: z.mayer, mvrv: mv, puell: pu, wr, onchain: mv != null || pu != null };
+  }
+  // Wann war zuletzt Kaufzone (nur Kurs-Signale, damit es über die ganze Geschichte geht)?
+  function zoneHist(k, o = {}) {
+    const n = k.length, c = k.map(x => x.c), s200 = sma(c, 200), g200 = sma(c.map(Math.log), 200), s1400 = sma(c, 1400);
+    const W = toWeeks(k), wR = rsi(W.map(w => w.c)), wAt = new Array(n).fill(null); let wi = -1;
+    for (let i = 0; i < n; i++) { while (wi + 1 < W.length && W[wi + 1].end < i) wi++; wAt[i] = wi >= 0 ? wR[wi] : null; }
+    let last = null, days = 0;
+    for (let i = 199; i < n; i++) {
+      const age = (k[i].t - GENESIS) / 864e5, ahr = o.btc ? (c[i] / Math.exp(g200[i])) * (c[i] / Math.pow(10, 5.84 * Math.log10(age) - 17.01)) : null;
+      const sig = [ahr != null ? ahr < 0.45 : null, c[i] / s200[i] < 0.8, s1400[i] ? c[i] < s1400[i] * 1.1 : null, wAt[i] != null ? wAt[i] < 35 : null].filter(x => x != null);
+      if (sig.filter(Boolean).length >= Math.max(2, Math.ceil(sig.length / 2))) { last = k[i].t; if (i >= n - 365) days++; }
+    }
+    return { last, days365: days };
+  }
+  // MVRV und Puell aus Coin-Metrics-Tagesdaten ([{CapMVRVCur, IssTotUSD}], ältester zuerst)
+  function cmMetrics(rows) {
+    const v = (rows || []).filter(r => r && r.CapMVRVCur != null), iss = (rows || []).map(r => r && r.IssTotUSD != null ? +r.IssTotUSD : null).filter(x => x != null && isFinite(x));
+    const mvrv = v.length ? +v[v.length - 1].CapMVRVCur : null, puell = iss.length >= 300 ? iss[iss.length - 1] / avg(iss.slice(-365)) : null;
+    return { mvrv: isFinite(mvrv) ? mvrv : null, puell: isFinite(puell) ? puell : null, t: rows && rows.length ? Date.parse(rows[rows.length - 1].time) : null };
+  }
+
   // ---------- Ampel für Spot-Käufe ----------
   const dateDe = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   function ampLight(A, o = {}) {
@@ -755,7 +856,15 @@ const MR = (() => {
     if (L.reason === 'up' && L.c === 'green' && (o.block || o.warn)) L = { ...L, c: 'yellow', reason: 'block', label: 'Heute warten', why: o.block ? `${o.block.name} ${fmtIn(o.block.t - (o.now || Date.now()))}. Erst danach kaufen, am besten morgen.` : `Risikomeldung: „${o.warn}“. Heute lieber nicht kaufen.` };
     return L;
   }
+  function zoneLight(Z) {
+    if (!Z || Z.error) return { c: 'grey', reason: 'nodata', label: 'Keine Daten', why: (Z && Z.error) || 'Tageskurse fehlen.' };
+    const why = `${Z.buyN} von ${Z.buyMax} Boden-Signalen${Z.hotN ? `, ${Z.hotN} von ${Z.hotMax} Hoch-Signalen` : ''}.`;
+    if (Z.zone === 'strong' || Z.zone === 'buy') return { c: 'green', reason: 'up', label: Z.label, why: `${why} Historisch gute Nachkauf-Tage.` };
+    if (Z.zone === 'hot') return { c: 'red', reason: 'down', label: Z.label, why: `${why} Teilgewinne mitnehmen, nicht nachkaufen.` };
+    return { c: 'yellow', reason: 'wait', label: 'Kein Nachkauf', why: `${why} Nötig sind ${Z.need}. Geld liegen lassen.` };
+  }
   function spotLight(st, o = {}) {
+    if (o.zone !== undefined) return zoneLight(o.zone);
     if (o.amp !== undefined) return ampLight(o.amp, o);
     if (!st || st.error) return { c: 'grey', reason: 'nodata', label: 'Keine Daten', why: (st && st.error) || 'Kurse fehlen.' };
     const line = px(st.s10); let L;
@@ -768,9 +877,11 @@ const MR = (() => {
   }
   // Antwort auf „Spot kaufen heute?“: Monatsplan nach Methode, dazu Ampel und Tageshinweise
   function spotToday(cfg, info, ctx = {}) {
-    const P = spotPlan(cfg, info); let now = 0, wait = 0;
+    const P = spotPlan(cfg, info, 1, ctx.now || Date.now()); let now = 0, wait = 0;
+    // Kaufzone: höchstens ein Nachkauf pro Woche
+    if (P.method === 'zone') ctx = { ...ctx, done: !!cfg.doneT && (ctx.now || Date.now()) - cfg.doneT < WEEK7 };
     const rows = P.rows.map(r => {
-      const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now, ...(P.method === 'amp' ? { amp: (I && I.amp) || null } : {}) });
+      const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now, ...(P.method === 'amp' ? { amp: (I && I.amp) || null } : P.method === 'zone' ? { zone: (I && I.zone) || null } : {}) });
       const x = { ...r, light: L, now: ctx.done ? 0 : r.buy, wait: 0, cond: '' };
       if (!ctx.done && r.buy > 0.5) {
         if (L.reason === 'block') { x.wait = r.buy; x.now = 0; x.cond = ctx.block ? `nach dem Termin (${ctx.block.name}), am besten morgen` : 'wenn die Risikomeldung geklärt ist'; }
@@ -782,18 +893,38 @@ const MR = (() => {
     let c, title;
     if (!P.sumW) { c = 'grey'; title = 'Noch kein Plan'; }
     else if (rows.every(r => r.light.reason === 'nodata')) { c = 'grey'; title = 'Kurse fehlen gerade'; }
-    else if (ctx.done) { c = 'done'; title = 'Diesen Monat erledigt'; }
+    else if (ctx.done) { c = 'done'; title = P.method === 'zone' ? 'Diese Woche schon nachgekauft' : 'Diesen Monat erledigt'; }
+    else if (P.method === 'zone') {
+      const on = rows.filter(r => r.now > 0.5), hot = rows.filter(r => r.light.c === 'red'), names = x => x.map(r => r.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+      if (on.length) { c = 'green'; title = `Ja, heute ${names(on)} nachkaufen`; }
+      else if (rows.some(r => r.light.c === 'green')) { c = 'green'; title = 'Kaufzone, aber kein Geld in der Kasse'; }
+      else if (hot.length) { c = 'red'; title = `${names(hot)} überhitzt: Teilgewinn mitnehmen`; }
+      else { c = 'yellow'; title = 'Nein, heute nichts kaufen'; }
+    }
     else if (now > 0.5 && wait < 0.5 && rows.filter(r => r.share > 0).every(r => r.light.c === 'green')) { c = 'green'; title = 'Ja, heute kaufen'; }
     else if (now > 0.5 && wait < 0.5) { c = 'yellow'; title = P.method === 'dca' ? 'Ja, Sparplan kaufen' : 'Nur einen Teil kaufen'; }
     else if (now > 0.5) { c = 'yellow'; title = 'Teilweise kaufen'; }
     else if (wait > 0.5) { c = 'yellow'; title = 'Heute noch warten'; }
     else { c = 'red'; title = 'Nein, heute nichts kaufen'; }
     const blocked = rows.some(r => r.light.reason === 'block' && r.wait > 0.5);
-    return { ...P, rows, now, wait, c, title, blocked };
+    return { ...P, rows, now, wait, c, title, blocked, done: !!ctx.done };
   }
   // Was sagt die Regel zu einem Wert, den ich schon habe?
   function pfAdvice(it, method) {
     const st = it.st;
+    if (method === 'zone' && it.zone && !it.zone.error) {
+      const Z = it.zone, cnt = `${Z.buyN} von ${Z.buyMax} Boden-Signalen, ${Z.hotN} von ${Z.hotMax} Hoch-Signalen.`;
+      let a = Z.zone === 'hot' ? it.hotDone ? { c: 'yellow', label: 'Teilgewinn diese Woche erledigt', text: `Überhitzt: ${cnt} Nächste 10 % frühestens in einer Woche, falls es dann noch überhitzt ist.` }
+        : { c: 'red', label: 'Teilgewinn mitnehmen (10 %)', sell: 0.1, text: `Überhitzt: ${cnt} Höchstens einmal pro Woche 10 % verkaufen und das Geld für die nächste Kaufzone zurücklegen.` }
+        : Z.zone === 'normal' ? { c: 'green', label: 'Halten', text: `Normaler Bereich: ${cnt}` } : { c: 'green', label: 'Halten, Nachkauf möglich', text: `${Z.label}: ${cnt}` };
+      if (it.amp && it.amp.state && it.amp.state.state === -1 && a.c === 'green') a = { ...a, text: `${a.text} Die Indikator-Ampel steht auf Bargeld: Der Trend ist schwach, Nachkäufe besser gestaffelt.` };
+      // Nur Bitcoin, Ethereum, Solana und XRP gehören zum Plan. Bei anderen Coins trug die Kaufzone in den Tests nicht (Cardano, Chainlink)
+      if (!LT.some(x => x.sym === it.sym) && Z.zone !== 'hot') {
+        const down = it.amp && it.amp.state && it.amp.state.state === -1, why = it.meme ? 'Meme-Coin: sehr hohes Risiko und nicht Teil deines Plans.' : 'Nicht Teil deines Plans. Bei solchen Coins hat die Kaufzone in den Tests nicht verlässlich funktioniert.';
+        a = down ? { c: 'red', label: 'Verkauf prüfen', sell: 1, text: `${why} Die Indikator-Ampel steht auf Verkaufen, der Trend ist schwach.` } : { c: 'yellow', label: 'Halten, nicht nachkaufen', text: `${why} Solange die Indikator-Ampel auf Kaufen steht, kannst du halten.` };
+      }
+      return a;
+    }
     if (method === 'amp') {
       const A = it.amp;
       if (!A) return { c: 'grey', label: 'Keine Daten', text: 'Für diesen Wert gibt es gerade keine Tageskurse.' };
@@ -823,14 +954,15 @@ const MR = (() => {
     else if (!it.big) a = { ...a, text: `${a.text} Kein großer Wert: höheres Risiko als Bitcoin oder Gold.` };
     return a;
   }
-  function pfView(cfg, info) {
+  function pfView(cfg, info, now = 0) {
     const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', w = cfg.w || {}, sumW = Object.values(w).reduce((a, b) => a + (+b || 0), 0);
     const items = (cfg.pf || []).map(e => {
       const I = info[e.sym] || {}, st = I.st, price = I.price != null ? I.price : st && !st.error ? st.price : null;
       const value = price != null ? e.qty * price : null, cost = e.avg > 0 ? e.qty * e.avg : null;
-      return { sym: e.sym, qty: e.qty, avg: e.avg, name: ltAsset(e.sym).name, price, value, cost, st, amp: I.amp,
+      return { sym: e.sym, qty: e.qty, avg: e.avg, name: ltAsset(e.sym).name, price, value, cost, st, amp: I.amp, zone: I.zone,
         pl: value != null && cost ? value / cost - 1 : null, plAbs: value != null && cost ? value - cost : null,
-        big: LT.some(a => a.sym === e.sym), meme: isMeme(e.sym), target: sumW ? (+w[e.sym] || 0) / sumW : 0 };
+        hotDone: !!(cfg.hotT && cfg.hotT[e.sym] && (now || Date.now()) - cfg.hotT[e.sym] < WEEK7),
+        big: LT.some(a => a.sym === e.sym) || EXTRA.some(a => a.sym === e.sym), meme: isMeme(e.sym), target: sumW ? (+w[e.sym] || 0) / sumW : 0 };
     });
     const inv = items.reduce((a, x) => a + (x.value || 0), 0), cash = Math.max(0, +cfg.res || 0), total = inv + cash;
     items.forEach(x => { x.share = total && x.value != null ? x.value / total : null; x.shareInv = inv && x.value != null ? x.value / inv : null;
@@ -841,7 +973,7 @@ const MR = (() => {
     const rank = { red: 0, yellow: 1, grey: 2, green: 3 }, todo = [];
     items.filter(x => x.advice.c !== 'green').sort((a, b) => rank[a.advice.c] - rank[b.advice.c]).forEach(x => todo.push({ c: x.advice.c, sym: x.sym, text: `${x.name}: ${x.advice.label}` }));
     const top = items.filter(x => x.share != null && x.share > 0.5).sort((a, b) => b.share - a.share)[0];
-    if (top) todo.push({ c: 'yellow', text: `${top.name} macht ${Math.round(top.share * 100)} % von allem aus (mit Bargeld). Fällt ${top.name} um die Hälfte, verlierst du ${Math.round(top.share * 50)} % deines ganzen Portfolios.` });
+    if (top && !(method === 'zone' && top.sym === 'BTC')) todo.push({ c: 'yellow', text: `${top.name} macht ${Math.round(top.share * 100)} % von allem aus (mit Bargeld). Fällt ${top.name} um die Hälfte, verlierst du ${Math.round(top.share * 50)} % deines ganzen Portfolios.` });
     return { method, items, inv, cash, total, cost, plAbs, pl: known.length && cost ? plAbs / cost : null, plCount: known.length, worst, worstPct: total ? worst / total : null, todo };
   }
 
@@ -1133,6 +1265,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

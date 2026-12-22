@@ -13,17 +13,25 @@ function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
   for (let i = lim - 1; i >= 0; i--) { const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1), ct = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i + 1, 1) - 1, o = p;
     p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
   return rows; }
+// Bärenmarkt für den Test der Kaufzone: 2000 Tage seitwärts, dann 200 Tage deutlich gefallen
+let bear = false, cmDown = false, dayDown = false;
+function bearBars(end, lim) { const out = [], day = 864e5, last = Math.floor(clock / day) * day; for (let i = lim - 1; i >= 0; i--) { const t = Math.min(last, Math.floor(end / day) * day) - i * day, ago = (last - t) / day, p = ago > 200 ? 90000 + 4000 * Math.sin(ago / 9) : 52000 + 38000 * (ago / 200) ** 1.6; out.push([t, String(p * 1.001), String(p * 1.01), String(p * 0.99), String(p), '1000']); } return out; }
 globalThis.fetch = async (url, init = {}) => {
   calls++; const u = new URL(url);
   const res = (body, status = 200, type = 'application/json') => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': type } });
   if (u.hostname === 'data-api.binance.vision') {
     if (binanceBlocked) return res({ msg: 'restricted location' }, 451);
     const sym = u.searchParams.get('symbol').replace('USDT', ''), tf = u.searchParams.get('interval'), lim = +u.searchParams.get('limit');
+    if (u.pathname.endsWith('/ticker/price')) return res({ symbol: 'EURUSDT', price: '1.25' });
     if (tf === '1M') return res(monthly(sym, lim));
+    if (dayDown && tf === '1d') return res({ msg: 'down' }, 500);
+    if (bear && tf === '1d') return res(bearBars(+(u.searchParams.get('endTime') || clock), lim));
     if (sym === 'NOPE') return res({ msg: 'Invalid symbol' }, 400);
     return res(kl(Math.min(lim, 300), STEP[tf], sym === 'SOL' ? 0.003 : -0.0005, 100));
   }
+  if (u.hostname === 'community-api.coinmetrics.io') { if (cmDown) return res({ error: 'limit' }, 429); const from = Date.parse(u.searchParams.get('start_time')), rows = []; for (let t = from; t < clock - 864e5; t += 864e5) rows.push({ asset: 'btc', time: new Date(t).toISOString(), CapMVRVCur: '0.92', IssTotUSD: String(t > clock - 40 * 864e5 ? 20e6 : 50e6) }); return res({ data: rows }); }
   if (u.hostname === 'fapi.binance.com' && u.pathname.endsWith('/klines')) return res(monthly(u.searchParams.get('symbol'), +u.searchParams.get('limit')));
+  if (u.hostname === 'api.kraken.com' && dayDown) return res({ error: ['EService:Unavailable'] }, 503);
   if (u.hostname === 'api.kraken.com') { const iv = +u.searchParams.get('interval'); return res({ error: [], result: { XXBTZUSD: kl(720, iv * 60e3, 0.001, 100).map(r => [r[0] / 1000, r[1], r[2], r[3], r[4], r[4], r[5], 10]), last: 1 } }); }
   if (u.hostname === 'api.alternative.me') return res({ data: [{ value: '40', value_classification: 'Fear', timestamp: String(NOW / 1000) }] });
   if (u.hostname === 'fred.stlouisfed.org') { const id = u.searchParams.get('id'); let csv = 'observation_date,' + id + '\n'; for (let m = 0; m < 14; m++) csv += `2025-${String((m % 12) + 1).padStart(2, '0')}-01,${(100 + m).toFixed(2)}\n`.replace('2025-01', m >= 12 ? '2026-01' : '2025-01').replace('2025-02', m >= 12 ? '2026-02' : '2025-02'); return res(csv, 200, 'text/csv'); }
@@ -47,7 +55,9 @@ ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet 
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
-ok(sent.some(m => /Morgenbericht/.test(m.text)), 'Morgenbericht um 8 Uhr Wiener Zeit');
+const daily1 = sent.find(m => /Daily Update/.test(m.text));
+console.log('  ' + (daily1 ? daily1.text : 'kein Daily Update').split('\n').join('\n  '));
+ok(daily1 && /Heute zu tun/.test(daily1.text) && /Bitcoin/.test(daily1.text) && /US-Inflation|keine wichtigen US-Termine/.test(daily1.text) && /Markt/.test(daily1.text), 'Daily Update ab 7 Uhr Wiener Zeit: To-do, Bitcoin, Termine, Markt');
 const logA = JSON.parse(store.get('log') || '[]');
 console.log('  Signale:', st.coins.map(c => c.sym + ':' + c.code).join(' '), '| protokolliert', logA.length);
 ok(logA.length === sent.filter(m => /prüfen<\/b> · Score/.test(m.text)).length, 'Jedes neue Signal protokolliert und per Telegram gemeldet');
@@ -86,30 +96,48 @@ console.log('  Strategie-Lauf:', st.strat, '| neue 4h-Signale', logT.length);
 ok(st.strat.includes('nachgezogener Stop') && logT.every(e => e.trail === 1.5 && e.target === null && e.atr > 0 && e.dir === 1), 'Server nutzt die Strategie: nur Long, nachgezogener Stop');
 ok(logT.length === 0 || sent.slice(nT).some(m => /kein festes Ziel/.test(m.text)), 'Telegram-Signal nennt den nachgezogenen Stop');
 // Spot-Modus und Langfrist-Check am Monatsanfang
-r = await req('/api/settings', 'PUT', { settings: { tf: '4h', thr: 50, strat: { exit: 'target' }, spot: { on: true, method: 'trend', w: { BTC: 50, ETH: 0, GOLD: 50, SILVER: 0 }, qty: { BTC: 0.1, DOGE: 5 } }, updated: NOW + 2 } });
+r = await req('/api/settings', 'PUT', { settings: { tf: '4h', thr: 50, strat: { exit: 'target' }, spot: { v: 2, on: true, method: 'trend', w: { BTC: 50, ETH: 0, SOL: 50 }, qty: { BTC: 0.1, DOGE: 5 } }, updated: NOW + 2 } });
 const sp = (await r.json()).settings.spot;
-ok(sp.on && sp.w.BTC === 50 && sp.w.SOL === 0 && sp.qty.BTC === 0.1 && !('DOGE' in sp.qty), 'Spot-Einstellungen gespeichert und bereinigt');
-clock = Date.UTC(2027, 1, 1, 8, 5); const nL = sent.length; st = await W.run(env, clock, ctx);
-const newMsgs = sent.slice(nL).map(m => m.text), ltMsg = newMsgs.find(t => /Langfrist-Check/.test(t));
+ok(sp.on && sp.w.BTC === 50 && sp.w.SOL === 50 && sp.w.XRP === 0 && sp.qty.BTC === 0.1 && !('DOGE' in sp.qty), 'Spot-Einstellungen gespeichert und bereinigt');
+clock = Date.UTC(2027, 1, 1, 6, 30); const nL = sent.length; st = await W.run(env, clock, ctx);
+const newMsgs = sent.slice(nL).map(m => m.text), dmsg = newMsgs.find(t => /Daily Update/.test(t));
 console.log('  Spot-Lauf:', st.coins.map(c => c.sym + ':' + c.code).join(' '), '| Fehler:', st.errors.join('; ') || 'keine');
 ok(!st.coins.some(c => c.code === 'short') && st.coins.every(c => c.label !== 'Long prüfen'), 'Spot-Modus: keine Shorts, Käufe heißen „Kauf prüfen“');
 ok(!newMsgs.some(t => /Short prüfen|Long prüfen/.test(t)), 'Telegram im Spot-Modus ohne Long/Short-Signale');
-console.log('  ' + (ltMsg || 'keine Langfrist-Nachricht').split('\n').join('\n  '));
-ok(ltMsg && /Dein Plan \(Trendregel\)/.test(ltMsg) && /Bitcoin/.test(ltMsg) && /Gold/.test(ltMsg) && !/Ethereum/.test(ltMsg) && /Dein Portfolio/.test(ltMsg), 'Langfrist-Check am Monatsanfang: Ampel für Plan und Portfolio');
+ok(dmsg && /Daily Update/.test(dmsg) && /Bitcoin/.test(dmsg), 'Daily Update am nächsten Tag um 7:30 Uhr Wiener Zeit');
 const nL2 = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
-ok(!sent.slice(nL2).some(m => /Langfrist-Check/.test(m.text)), 'Langfrist-Check nur einmal im Monat');
-// Ampel-Regel: täglicher Check, Meldung nur bei einem Wechsel
-await req('/api/settings', 'PUT', { settings: { spot: { on: false, method: 'amp', w: { BTC: 50, GOLD: 50 }, pf: [{ sym: 'BTC', qty: 0.1 }] }, updated: NOW + 3 } });
-clock = Date.UTC(2027, 1, 2, 8, 5); let nA = sent.length; await W.run(env, clock, ctx);
+ok(!sent.slice(nL2).some(m => /Daily Update/.test(m.text)), 'Daily Update nur einmal am Tag');
+// Ampel-Wechsel stehen im Daily Update, aber erst ab dem zweiten Tag
+await req('/api/settings', 'PUT', { settings: { spot: { v: 2, on: false, method: 'amp', w: { BTC: 50, ETH: 50 }, pf: [{ sym: 'BTC', qty: 0.1 }] }, updated: NOW + 3 } });
+clock = Date.UTC(2027, 1, 2, 6, 5); let nA = sent.length; await W.run(env, clock, ctx);
 let cacheKV = JSON.parse(store.get('cache'));
-ok(cacheKV.ampState && cacheKV.ampState.BTC != null && cacheKV.ampState.GOLD != null && !sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel: erster Tag merkt sich den Stand, ohne Meldung');
+ok(cacheKV.ampState && cacheKV.ampState.BTC != null && cacheKV.ampState.ETH != null && !sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel: ohne Vortag keine Wechsel-Meldung');
 cacheKV.ampState.BTC = -cacheKV.ampState.BTC; store.set('cache', JSON.stringify(cacheKV));
-clock = Date.UTC(2027, 1, 3, 8, 5); nA = sent.length; await W.run(env, clock, ctx);
+clock = Date.UTC(2027, 1, 3, 6, 5); nA = sent.length; await W.run(env, clock, ctx);
 const ampMsg = sent.slice(nA).map(m => m.text).find(t => /Ampel-Wechsel/.test(t));
 console.log('  ' + (ampMsg || 'keine Ampel-Meldung').split('\n').join('\n  '));
-ok(ampMsg && /Bitcoin/.test(ampMsg) && /Note/.test(ampMsg) && !/Gold<\/b>: jetzt/.test(ampMsg), 'Ampel-Wechsel wird gemeldet, nur für den Wert, der gewechselt hat');
-nA = sent.length; await W.run(env, clock + 15 * 60e3, ctx);
-ok(!sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel-Check nur einmal am Tag');
+ok(ampMsg && /Bitcoin: jetzt/.test(ampMsg) && !/Ethereum: jetzt/.test(ampMsg) && /Daily Update/.test(ampMsg), 'Ampel-Wechsel steht im Daily Update, nur für den Wert, der gewechselt hat');
+// Kaufzone: Bärenmarkt mit On-Chain-Daten, Beträge in Euro
+await req('/api/settings', 'PUT', { settings: { cur: 'EUR', spot: { method: 'zone', amt: 250, res: 3750, accM: '2027-02', w: { BTC: 100 }, pf: [{ sym: 'BTC', qty: 0.1, avg: 60000 }] }, updated: NOW + 4 } });
+cacheKV = JSON.parse(store.get('cache')); cacheKV.src = 'binance'; store.set('cache', JSON.stringify(cacheKV));
+bear = true; clock = Date.UTC(2027, 1, 4, 6, 0); nA = sent.length; let stZ = await W.run(env, clock, ctx);
+const zMsg = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t));
+console.log('  ' + (zMsg || 'kein Daily Update').split('\n').slice(0, 6).join('\n  '), '| Fehler', stZ.errors.filter(e => /Daily/.test(e)));
+ok(zMsg && /Ja, heute Bitcoin nachkaufen/.test(zMsg) && /von 6 Boden-Signalen/.test(zMsg) && /MVRV 0,92/.test(zMsg) && /Puell/.test(zMsg), 'Kaufzone mit MVRV und Puell im Daily Update');
+ok(/Vorschlag: <b>1\D?500 €<\/b>/.test(zMsg), 'Vorschlag aus der Kasse, in Euro umgerechnet');
+ok(stZ.zone && stZ.zone.buyMax === 6 && ['buy', 'strong'].includes(stZ.zone.zone), 'Kaufzone steht auch im Zustand für die App');
+cmDown = true; clock = Date.UTC(2027, 1, 5, 6, 0); nA = sent.length; await W.run(env, clock, ctx);
+const zMsg2 = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t));
+ok(zMsg2 && /von 4 Boden-Signalen/.test(zMsg2) && !/MVRV/.test(zMsg2), 'Coin Metrics nicht erreichbar: Kaufzone nur mit Kurs-Signalen');
+await req('/api/settings', 'PUT', { settings: { cur: 'EUR', spot: { method: 'zone', amt: 250, res: 3000, accM: '2027-02', doneT: clock, w: { BTC: 100 } }, updated: NOW + 5 } });
+clock = Date.UTC(2027, 1, 6, 6, 0); nA = sent.length; await W.run(env, clock, ctx);
+ok(sent.slice(nA).some(m => /Diese Woche schon nachgekauft, nächster Kauf frühestens/.test(m.text)), 'Höchstens ein Nachkauf pro Woche');
+// Bitcoin-Kurse fehlen um 7 Uhr: zwei weitere Versuche, dann kommt das Update trotzdem
+dayDown = true; clock = Date.UTC(2027, 1, 7, 6, 0); nA = sent.length; await W.run(env, clock, ctx); await W.run(env, clock + 9e5, ctx);
+ok(!sent.slice(nA).some(m => /Daily Update/.test(m.text)), 'Fehlen die Bitcoin-Kurse, wird 15 Minuten später neu versucht');
+await W.run(env, clock + 18e5, ctx);
+ok(sent.slice(nA).filter(m => /Daily Update/.test(m.text)).length === 1 && /fehlen die Tageskurse/.test(sent.slice(nA).find(m => /Daily Update/.test(m.text)).text), 'Nach zwei Fehlversuchen kommt das Update trotzdem, mit klarem Hinweis');
+dayDown = false; bear = false; cmDown = false;
 r = await req('/api/state'); const s = await r.json();
 ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram.owner === 'Stefan' && s.state && Array.isArray(s.log), 'Zustand für die App abrufbar (nur von der eigenen App-Adresse)');
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');

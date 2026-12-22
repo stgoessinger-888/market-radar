@@ -237,24 +237,24 @@ ok(Math.abs(sf.mult - 0.999) < 1e-9 && Math.abs(sf.irr) < 0.01, 'Gleichbleibende
 ok(MR.ltCompare(crash).map(r => r.label).join() === 'Ganze Zeit,3 Jahre', 'Vergleichszeiträume nur, wenn genug Monate da sind');
 // Monatsplan
 const upI = { st: { trend: 1, flip: false }, price: 100 }, dnI = { st: { trend: -1, flip: true }, price: 50 };
-let sp = MR.spotPlan({ amt: 300, method: 'dca', w: { BTC: 2, GOLD: 1 }, res: 0 }, { BTC: upI, GOLD: dnI });
+let sp = MR.spotPlan({ amt: 300, method: 'dca', w: { BTC: 2, SOL: 1 }, res: 0 }, { BTC: upI, SOL: dnI });
 ok(Math.abs(sp.rows[0].buy - 200) < 1e-9 && Math.abs(sp.rows[1].buy - 100) < 1e-9 && sp.resAfter === 0, 'Sparplan: Betrag nach Anteilen aufgeteilt');
-sp = MR.spotPlan({ amt: 300, method: 'trend', w: { BTC: 2, GOLD: 1 }, qty: { GOLD: 3 }, res: 90 }, { BTC: upI, GOLD: dnI });
+sp = MR.spotPlan({ amt: 300, method: 'trend', w: { BTC: 2, SOL: 1 }, qty: { SOL: 3 }, res: 90 }, { BTC: upI, SOL: dnI });
 ok(Math.abs(sp.rows[0].buy - 290) < 1e-9 && sp.rows[1].buy === 0 && sp.rows[1].sell === 3 && Math.abs(sp.resAfter - 100) < 1e-9 && Math.abs(sp.rows[0].buyQty - 2.9) < 1e-9, 'Trendregel: nur Aufwärtstrend kaufen (mit Reserve), sonst zurücklegen und verkaufen');
-sp = MR.spotPlan({ amt: 300, method: 'mix', w: { BTC: 2, GOLD: 1 }, qty: { GOLD: 4 }, res: 0 }, { BTC: upI, GOLD: dnI });
+sp = MR.spotPlan({ amt: 300, method: 'mix', w: { BTC: 2, SOL: 1 }, qty: { SOL: 4 }, res: 0 }, { BTC: upI, SOL: dnI });
 ok(sp.rows[1].buy === 50 && sp.rows[1].toRes === 50 && sp.rows[1].sell === 2 && Math.abs(sp.depot - 200) < 1e-9, 'Mischung: halb kaufen, halb zurücklegen; beim Trendwechsel halben Bestand verkaufen');
 sp = MR.spotPlan({ amt: 100, method: 'trend', w: { BTC: 1 }, res: 0 }, {});
 ok(sp.rows[0].toRes === 100 && /Keine Kursdaten/.test(sp.rows[0].why), 'Ohne Kursdaten wird nichts gekauft');
 const cs = MR.cleanSpot({ on: 1, amt: -5, method: 'x', w: { BTC: 150, DOGE: 50 }, qty: { ETH: 'abc', GOLD: 2 } });
-ok(cs.on === true && cs.amt === 0 && cs.method === 'mix' && cs.w.BTC === 100 && !('DOGE' in cs.w) && cs.qty.GOLD === 2 && !('ETH' in cs.qty), 'Spot-Einstellungen werden bereinigt');
+ok(cs.on === true && cs.amt === 0 && cs.method === 'mix' && cs.w.BTC === 100 && !('DOGE' in cs.w) && cs.pf.some(e => e.sym === 'GOLD' && e.qty === 2) && !('GOLD' in cs.qty) && !('ETH' in cs.qty), 'Spot-Einstellungen werden bereinigt (Gold bleibt im Portfolio)');
 
 // Ampel, „Heute“ und Portfolio
 const stUp = { trend: 1, liveSide: 1, flip: false, s10: 100, price: 120, maxDD: 0.7 }, stWob = { ...stUp, liveSide: -1, price: 95 }, stDn = { trend: -1, liveSide: -1, flip: false, s10: 100, price: 80, maxDD: 0.5 }, stTurn = { ...stDn, liveSide: 1, price: 105 };
 ok(MR.spotLight(stUp).c === 'green' && MR.spotLight(stWob).c === 'yellow' && MR.spotLight(stTurn).c === 'yellow' && MR.spotLight(stDn).c === 'red' && MR.spotLight(null).c === 'grey', 'Ampel: grün, gelb, gelb, rot, grau');
 const ev = { name: 'US-Inflation (CPI)', t: now + 2 * 3600e3 };
 ok(MR.spotLight(stUp, { block: ev, now }).reason === 'block' && MR.spotLight(stDn, { block: ev, now }).c === 'red', 'Termin heute: Grün wird Gelb, Rot bleibt Rot');
-const inf = { BTC: { st: stUp, price: 120 }, ETH: { st: stDn, price: 80 }, GOLD: { st: stWob, price: 95 } };
-const cfgT = { amt: 300, method: 'trend', w: { BTC: 1, ETH: 1, GOLD: 1 }, res: 0 };
+const inf = { BTC: { st: stUp, price: 120 }, ETH: { st: stDn, price: 80 }, SOL: { st: stWob, price: 95 } };
+const cfgT = { amt: 300, method: 'trend', w: { BTC: 1, ETH: 1, SOL: 1 }, res: 0 };
 let T = MR.spotToday(cfgT, inf, { now });
 ok(T.c === 'yellow' && T.title === 'Teilweise kaufen' && T.rows[0].now === 100 && T.rows[1].now === 0 && T.rows[1].toRes === 100 && T.rows[2].now === 0 && T.rows[2].wait === 100, 'Heute (Trendregel): grün kaufen, rot zurücklegen, wackelnd warten');
 T = MR.spotToday({ ...cfgT, w: { ETH: 1 } }, inf, { now });
@@ -317,5 +317,37 @@ console.log('  Markt:', mk.score, mk.verdict);
 mk.bullets.forEach(b => console.log('   -', b.tone, b.text));
 ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC doppelt gewichtet');
 
+// ---------- Kaufzone ----------
+{
+  const day = 864e5, T0 = Date.UTC(2020, 0, 1), mk = f => Array.from({ length: 1800 }, (_, i) => { const p = f(i); return { t: T0 + i * day, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1 }; });
+  const bear = mk(i => i < 1500 ? 60000 + 5000 * Math.sin(i / 20) : 60000 * Math.pow(0.9975, i - 1500)), bull = mk(i => 20000 * Math.exp(i * 0.0006) * (1 + 0.06 * Math.sin(i / 9))), hot = mk(i => i < 1750 ? 20000 * Math.exp(i * 0.0008) : 20000 * Math.exp(1.4 + (i - 1750) * 0.035));
+  const zb = MR.zoneCalc(bear, { btc: true, mvrv: 0.9, puell: 0.45 }), zn = MR.zoneCalc(bull, { btc: true, mvrv: 2, puell: 1.1 }), zh = MR.zoneCalc(hot, { btc: true, mvrv: 4, puell: 3 });
+  ok(zb.zone === 'strong' && zb.buyMax === 6 && zb.need === 3 && zb.buyN >= 5, 'Kaufzone: Bärenmarkt mit On-Chain-Daten = sehr günstig');
+  ok(zn.zone === 'normal' && zh.zone === 'hot', 'Kaufzone: Bullenmarkt = kein Nachkauf, Überhitzung = Teilgewinn');
+  const za = MR.zoneCalc(bear, { btc: false }), zs = MR.zoneCalc(bear.slice(-1000), { btc: false });
+  ok(za.buyMax === 3 && za.need === 2 && zs.buyMax === 2 && zs.need === 2, 'Altcoins: nur Kurs-Signale, mindestens 2 nötig');
+  ok(MR.zoneCalc(bear.slice(0, 50), {}).error, 'Kaufzone: zu wenig Tage wird ehrlich gemeldet');
+  const now = Date.UTC(2026, 11, 22), I = { BTC: { zone: zb, price: 30000, st: {} }, ETH: { zone: zn, price: 1500, st: {} } }, base = { method: 'zone', amt: 200, w: { BTC: 80, ETH: 20 }, res: 4000, accM: '2026-12', qty: {} };
+  ok(MR.spotPot({ amt: 100, res: 50, accM: '2026-10' }, now).pot === 250 && MR.spotPot({ amt: 100, res: 0 }, now).pot === 100, 'Kasse: Monatsbeträge laufen seit dem letzten Eintrag auf');
+  let t = MR.spotToday(MR.cleanSpot(base), I, { now });
+  ok(t.c === 'green' && /Bitcoin nachkaufen/.test(t.title) && Math.abs(t.now - 1600) < 1e-6 && t.rows.find(r => r.sym === 'ETH').now === 0, 'Kaufzone: sehr günstig = die Hälfte vom Bitcoin-Anteil der Kasse, Ethereum nicht');
+  t = MR.spotToday(MR.cleanSpot({ ...base, doneT: now - 3 * day }), I, { now });
+  ok(t.c === 'done' && t.now === 0 && t.done, 'Kaufzone: höchstens einmal pro Woche');
+  t = MR.spotToday(MR.cleanSpot(base), { BTC: { zone: zn, price: 30000, st: {} }, ETH: { zone: zn, price: 1, st: {} } }, { now });
+  ok(t.c === 'yellow' && /nichts kaufen/.test(t.title), 'Kein Boden-Signal: nichts kaufen');
+  const pv = MR.pfView(MR.cleanSpot({ ...base, pf: [{ sym: 'BTC', qty: 1, avg: 20000 }] }), { BTC: { zone: zh, price: 90000 } }, now);
+  ok(pv.items[0].advice.sell === 0.1 && pv.items[0].advice.c === 'red', 'Überhitzt: 10 % Teilgewinn im Portfolio');
+  const pv2 = MR.pfView(MR.cleanSpot({ ...base, hotT: { BTC: now - day }, pf: [{ sym: 'BTC', qty: 1, avg: 20000 }] }), { BTC: { zone: zh, price: 90000 } }, now);
+  ok(!pv2.items[0].advice.sell && pv2.items[0].advice.c === 'yellow', 'Teilgewinn höchstens einmal pro Woche');
+  const pv3 = MR.pfView(MR.cleanSpot({ ...base, pf: [{ sym: 'ADA', qty: 100, avg: 1 }, { sym: 'LINK', qty: 5 }] }), { ADA: { zone: zb, price: 0.4, amp: { state: { state: -1 }, live: {} } }, LINK: { zone: zb, price: 12, amp: { state: { state: 1 }, live: {} } } }, now);
+  ok(pv3.items[0].advice.c === 'red' && pv3.items[0].advice.sell === 1 && pv3.items[1].advice.c === 'yellow' && !/Nachkauf möglich/.test(pv3.items[1].advice.label), 'Coins außerhalb des Plans: nie „Nachkauf", bei schwachem Trend Verkauf prüfen');
+  const rows = Array.from({ length: 400 }, (_, i) => ({ time: new Date(T0 + i * day).toISOString(), CapMVRVCur: '1.5', IssTotUSD: String(i > 380 ? 10 : 30) })), cm = MR.cmMetrics(rows);
+  ok(cm.mvrv === 1.5 && cm.puell < 0.4 && MR.cmMetrics([]).mvrv === null, 'Coin Metrics: MVRV und Puell aus Tagesdaten');
+  const old = MR.cleanSpot(MR.migrateSpot({ method: 'amp', amt: 200, w: { BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 } }));
+  ok(old.method === 'zone' && old.w.BTC === 70 && !('GOLD' in old.w), 'Unveränderte alte Beispiel-Aufteilung wird durch die neue ersetzt');
+  const own = MR.cleanSpot(MR.migrateSpot({ method: 'trend', amt: 200, w: { BTC: 60, ETH: 20, SOL: 0, XRP: 0, BNB: 0, GOLD: 20, SILVER: 0 } }));
+  ok(own.method === 'zone' && own.w.BTC === 60 && own.w.ETH === 20 && MR.cleanSpot(MR.migrateSpot({ ...own, method: 'trend' })).method === 'trend', 'Eigene Aufteilung bleibt, Umstellung auf Kaufzone nur einmal');
+  const zhist = MR.zoneHist(bear, { btc: true }); ok(zhist.last === bear[1799].t && zhist.days365 > 100, 'Letzte Kaufzone wird gefunden');
+}
 console.log(fails ? `\n${fails} Tests fehlgeschlagen` : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);
