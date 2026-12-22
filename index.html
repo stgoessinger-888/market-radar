@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-22.7">
+<meta name="mr-version" content="2026-12-22.8">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -94,6 +94,26 @@ body[data-view=easy] .pro{display:none!important}
 <div class="alist" id="tdList"></div>
 <div class="zn" id="zoneBox" hidden></div>
 <p class="small mute" id="tdFoot" style="max-width:80ch"></p>
+</div>
+</section>
+
+<section id="trend">
+<style>
+.trs{display:flex;gap:12px;align-items:center;margin:0 0 6px}.trs .dot{width:18px;height:18px;margin:0}.trs b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(20px,3vw,28px)}
+#trTodo li b{font-weight:600}.trd{margin-top:14px}.trd summary::before,.zn summary::before{content:"＋";margin-right:8px;color:var(--mute)}.trd[open] summary::before,.zn details[open] summary::before{content:"－"}.trd summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+#trTbl td.v{white-space:normal;min-width:180px}
+</style>
+<div class="wrap">
+<div class="head"><h2>Trend-Trades: Gold und die großen Coins</h2><p>Für dein Trading, mit möglichst wenig Risiko: Einmal am Tag prüft die App Gold und 20 große Coins. Gekauft wird erst, wenn ein Wert über sein Hoch der letzten 55 Tage ausbricht. Jeder Trade hat einen Stop, riskiert 1 % vom Konto und läuft ohne Hebel. Geprüft wird nur der fertige Tag, deshalb reicht ein Blick am Morgen.</p></div>
+<div class="trs" id="trTop"><span class="dot grey"></span><b>Tageskurse werden geladen …</b></div>
+<ul class="todo" id="trTodo"></ul>
+<form class="spf" id="trAcct" onsubmit="return false" style="margin-top:14px"><label><span>Dein Trading-Konto (<span class="cu">USD</span>)</span><input id="trAcc" type="number" min="0" step="any" inputmode="decimal"></label><label><span>Risiko je Trade (%)</span><input id="trRisk" type="number" min="0.1" max="2" step="0.1" inputmode="decimal"></label></form>
+<details class="trd"><summary>Alle Werte ansehen</summary><div class="scroll"><table class="tbl ltc" id="trTbl"></table></div></details>
+<details class="trd"><summary>Wie gut war das bisher?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen von Gold und 16 großen Coins, 1 % Risiko je Trade, höchstens 5 gleichzeitig, 0,2 % Kosten je Kauf und Verkauf:</p>
+<div class="znt small" style="max-width:640px"><span></span><b>2018 bis 2021</b><b>2022 bis Mai 2026</b><span>Trend-Trades pro Jahr</span><span class="up">+36 %, Rückgang 14 %</span><span class="up">+14 %, Rückgang 15 %</span><span>Bitcoin einfach halten</span><span>+36 %, Rückgang 81 %</span><span>+11 %, Rückgang 67 %</span></div>
+<p class="small" style="max-width:76ch">Nicht einmal die Hälfte der Trades war im Plus (46 %), aber ein Gewinner brachte im Schnitt gut das Dreifache eines Verlierers. Alle 12 geprüften Varianten waren in beiden Zeiträumen im Plus. Die gewählte Regel hielt auch mit doppelten Kosten und bei Kauf einen Tag später.</p>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Ehrlich dazu: 2022 kam nichts heraus, 2025 waren es −3 %. Es gibt lange Phasen ohne Trade und Serien von Verlusten. Der Test nutzt Schlusskurse und die heutige Liste großer Coins; verschwundene Coins fehlen, in echt ist es also eher schlechter. Fang klein an oder beobachte erst. Keine Garantie, keine Anlageberatung.</p></details>
 </div>
 </section>
 
@@ -517,7 +537,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-22.7"></script>
+<script src="logic.js?v=2026-12-22.8"></script>
 
 <script>
 {
@@ -1271,7 +1291,49 @@ async function loadAmp(force) {
     catch (e) { S.ampErr[sym] = e.message; }
   }));
   S.ampTest = null; renderSpot();
+  loadTrend(force);
 }
+// ---------- Trend-Trades (Gold und die großen Coins) ----------
+S.trend = store.get('trend', null); S.trendT = 0;
+async function loadTrend(force) {
+  if (!force && Date.now() - S.trendT < 15 * 60e3) return;
+  S.trendT = Date.now();
+  const now = Date.now(), get = async sym => (await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=1d&limit=420`, 15000)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+  try {
+    const kb = await get('BTC'), reg = MR.btcRegime(kb), res = {}, list = MR.TRADE.slice();
+    const next = async () => { while (list.length) { const sym = list.shift(); try { res[sym] = MR.trendTrade(sym === 'BTC' ? kb : await get(sym), { now, gold: sym === 'PAXG', btc: reg }); } catch (e) { res[sym] = { code: 'nodata' }; } } };
+    await Promise.all([next(), next(), next(), next()]);
+    S.trend = { t: now, res }; store.set('trend', S.trend);
+  } catch (e) { const st = S.remote && S.remote.state && S.remote.state.trend; if (st && st.res) S.trend = { t: st.t, res: st.res }; }
+  renderTrend();
+}
+function renderTrend() {
+  if ($('trAcc') !== document.activeElement) $('trAcc').value = +fromUsd(S.acct.acc).toFixed(2);
+  if ($('trRisk') !== document.activeElement) $('trRisk').value = Math.min(2, S.acct.risk);
+  if (!S.trend || !S.trend.res) return;
+  const P = MR.trendPlan(S.trend.res), li = (c, h) => `<li><span class="dot ${c}"></span><span>${h}</span></li>`, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }), names = x => x.map(y => y.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+  const top = P.entry.length ? ['green', `Heute eröffnen: ${names(P.entry)}`] : P.exit.length ? ['red', `Heute schließen: ${names(P.exit)}`] : P.n ? ['yellow', 'Heute kein neuer Trade'] : ['grey', 'Tageskurse fehlen gerade'];
+  $('trTop').innerHTML = `<span class="dot ${top[0]}"></span><b class="c-${top[0]}">${esc(top[1])}</b>`;
+  const out = [];
+  for (const x of P.entry) { const z = MR.trendSize(x.e, x.s0, S.acct); out.push(li('green', `<b>${esc(x.name)}: Long eröffnen.</b> Einstieg etwa ${esc(money(x.price))}, Stop ${esc(money(x.s0))}${z ? `, Größe höchstens ${esc(money0(z.value))} (≈ ${qf(z.qty)} ${x.sym === 'PAXG' ? 'Unzen' : esc(x.sym)}). Beim Stop verlierst du etwa ${esc(money0(z.loss))}` : ''}. Ohne Hebel.`)); }
+  for (const x of P.exit) out.push(li('red', `<b>${esc(x.name)}: schließen,</b> falls du ihn hast. Der Trend ist gebrochen${x.last ? `, Ergebnis laut Regel ${MR.sg(x.last.r, 1)} R` : ''}.`));
+  if (P.skip.length) out.push(li('grey', `Auch ausgebrochen, aber auslassen, weil schon 5 Trades offen sind: ${esc(names(P.skip))}.`));
+  for (const x of P.open) out.push(li('green', `<b>${esc(x.name)}: offen seit ${esc(dt(x.since))},</b> ${MR.sg(x.r, 1)} R. Stop jetzt auf ${esc(money(x.stop))} nachziehen. Nicht neu einsteigen.`));
+  if (P.btcUp === false) out.push(li('yellow', 'Bitcoin liegt unter seiner 200-Tage-Linie. Deshalb sind neue Coin-Trades gesperrt, nur Gold ist erlaubt.'));
+  if (!P.entry.length && P.near.length) out.push(li('grey', `Nah am Ausbruch: ${P.near.slice(0, 4).map(x => `${esc(x.name)} (es fehlen ${MR.de(Math.abs(x.dist) * 100, 1)} %)`).join(', ')}.`));
+  if (!out.length) out.push(li('grey', 'Kein Wert ist ausgebrochen. Nicht traden ist hier die richtige Entscheidung.'));
+  $('trTodo').innerHTML = out.join('');
+  const L = { entry: ['green', 'Eröffnen'], in: ['green', 'Offen'], exit: ['red', 'Schließen'], out: ['grey', 'Kein Trade'] };
+  $('trTbl').innerHTML = `<thead><tr><th>Wert</th><th class="n">Kurs</th><th>Status</th><th class="n">Ausbruch ab</th><th class="n">Es fehlen</th><th class="n">200-Tage-Linie</th></tr></thead><tbody>` + MR.TRADE.map(sym => {
+    const x = S.trend.res[sym], nm = sym === 'PAXG' ? 'Gold' : MR.meta(sym).name; if (!x || x.code === 'nodata') return `<tr><td><b>${esc(nm)}</b></td><td colspan="5" class="mute">keine Daten</td></tr>`;
+    const [c, l] = L[x.code];
+    return `<tr><td><b>${esc(nm)}</b></td><td class="n">${esc(money(x.price))}</td><td class="v"><span class="dot ${c}" style="width:11px;height:11px;margin:0 6px 0 0"></span>${l}${x.code === 'in' ? ` <span class="small mute">seit ${esc(dt(x.since))}, ${MR.sg(x.r, 1)} R, Stop ${esc(money(x.stop))}</span>` : ''}</td><td class="n" data-l="Ausbruch ab">${esc(money(x.hi55))}</td><td class="n" data-l="Es fehlen">${x.dist >= 0 ? '–' : MR.de(-x.dist * 100, 1) + ' %'}</td><td class="n ${x.up200 ? 'up' : 'down'}" data-l="200-Tage-Linie">${x.up200 ? 'darüber' : 'darunter'}</td></tr>`;
+  }).join('') + '</tbody>';
+}
+$('trAcct').addEventListener('input', e => {
+  const v = +e.target.value; if (e.target.id === 'trAcc' && v >= 0) S.acct.acc = toUsd(v); else if (e.target.id === 'trRisk' && v > 0) S.acct.risk = Math.min(v, 2); else return;
+  store.set('acct', S.acct); touched(); renderTrend();
+});
 function gaugeSvg(v) {
   const cx = 110, cy = 100, r = 84, ang = x => Math.PI * (1 - (x + 1) / 2), pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
   const seg = (a, b, col) => { const [x0, y0] = pt(a, r), [x1, y1] = pt(b, r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="16" fill="none"/>`; };
@@ -1409,7 +1471,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten

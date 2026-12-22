@@ -789,7 +789,7 @@ const MR = (() => {
   // Einstieg: Tagesschluss über dem höchsten Schluss der 55 Tage davor und über der 200-Tage-Linie. Bei Coins muss auch Bitcoin über seiner 200-Tage-Linie liegen.
   // Stop: 3× ATR unter dem Einstieg, wandert mit dem höchsten Schluss nach oben. Ausstieg: Schluss unter dem Stop oder unter dem tiefsten Schluss der 20 Tage davor.
   // Konto: 1 % Risiko je Trade, höchstens 25 % des Kontos in einem Wert, höchstens 5 Trades gleichzeitig, kein Hebel.
-  // Test 2018 bis Mai 2026 (16 Coins + Gold, 0,2 % Kosten je Seite): 24 % pro Jahr, tiefster Rückgang 15 %. In allen 24 geprüften Varianten im Plus.
+  // Test 2018 bis Mai 2026 (16 Coins + Gold, 0,2 % Kosten je Seite): 24 % pro Jahr, tiefster Rückgang 15 %. Alle 12 geprüften Varianten waren 2018–2021 und 2022–2026 im Plus.
   const TREND = { n: 55, m: 20, k: 3, max: 5, cap: 0.25 };
   const TRADE = ['PAXG', 'BTC', 'ETH', 'XRP', 'BNB', 'SOL', 'TRX', 'ADA', 'BCH', 'LINK', 'XLM', 'LTC', 'AVAX', 'SUI', 'HBAR', 'TON', 'DOT', 'UNI', 'AAVE', 'NEAR', 'ETC'];
   const dayN = t => Math.floor(t / 864e5);
