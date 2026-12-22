@@ -810,7 +810,8 @@ const MR = (() => {
     if (mv != null) it(B, 'mvrv', 'MVRV', f2(mv), mv < 1, 'unter 1', 'Marktwert geteilt durch den Einkaufswert aller Coins. Unter 1 liegen die Halter im Schnitt im Verlust, das war selten und meist nahe am Boden.');
     if (pu != null) it(B, 'puell', 'Puell-Multiple', f2(pu), pu < 0.5, 'unter 0,5', 'Einnahmen der Miner gegen ihren Jahresdurchschnitt. Unter 0,5 stehen die Miner unter Druck, oft nahe am Boden.');
     it(B, 'mayer', 'Mayer-Multiple', f2(z.mayer), z.mayer < 0.8, 'unter 0,8', 'Kurs geteilt durch die 200-Tage-Linie. Unter 0,8 ist der Kurs weit unter seinem Durchschnitt.');
-    if (z.s1400) it(B, 'w200', '200-Wochen-Linie', `${sg((z.price / z.s1400 - 1) * 100, 0)} % (${px(z.s1400)})`, z.price < z.s1400 * 1.1, 'höchstens 10 % darüber', 'Die langfristigste Durchschnittslinie. In der Nähe lagen historisch die großen Tiefs.');
+    const w200 = z.s1400 || (o.w200 > 0 ? o.w200 : null); // o.w200: Durchschnitt aus 200 Wochenkerzen, falls zu wenig Tageskerzen da sind
+    if (w200) it(B, 'w200', '200-Wochen-Linie', `${sg((z.price / w200 - 1) * 100, 0)} % (${px(w200)})`, z.price < w200 * 1.1, 'höchstens 10 % darüber', 'Die langfristigste Durchschnittslinie. In der Nähe lagen historisch die großen Tiefs.');
     if (wr != null) it(B, 'wrsi', 'RSI (Woche)', de(wr, 0), wr < 35, 'unter 35', 'Schwung auf Wochenbasis. Unter 35 ist der Markt stark ausverkauft.');
     if (z.ahr != null) it(H, 'ahr', 'AHR999', f2(z.ahr), z.ahr > 4, 'über 4', '');
     if (mv != null) it(H, 'mvrv', 'MVRV', f2(mv), mv > 3.5, 'über 3,5', '');

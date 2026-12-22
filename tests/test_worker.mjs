@@ -138,6 +138,8 @@ ok(!sent.slice(nA).some(m => /Daily Update/.test(m.text)), 'Fehlen die Bitcoin-K
 await W.run(env, clock + 18e5, ctx);
 ok(sent.slice(nA).filter(m => /Daily Update/.test(m.text)).length === 1 && /fehlen die Tageskurse/.test(sent.slice(nA).find(m => /Daily Update/.test(m.text)).text), 'Nach zwei Fehlversuchen kommt das Update trotzdem, mit klarem Hinweis');
 dayDown = false; bear = false; cmDown = false;
+// Über Kraken (nur 720 Tage) kommt die 200-Wochen-Linie aus Wochenkerzen: auch dort sechs Signale
+{ const z = await new W.Task({}, env).zone('BTC', clock, 'kraken'); ok(z && z.buyMax === 6 && z.buy.some(x => x.name === '200-Wochen-Linie'), 'Kraken: 200-Wochen-Linie aus Wochenkerzen'); }
 // Sofort-Hinweis, wenn Bitcoin tagsüber in die Kaufzone rutscht
 cacheKV = JSON.parse(store.get('cache')); cacheKV.zone = { t: clock - 5 * 3600e3, zone: 'normal', buyN: 1, buyMax: 6, need: 3 }; cacheKV.reportDay = '2027-02-08'; cacheKV.src = 'binance'; store.set('cache', JSON.stringify(cacheKV));
 bear = true; clock = Date.UTC(2027, 1, 8, 14, 0); nA = sent.length; await W.run(env, clock, ctx); await W.run(env, clock + 5 * 3600e3, ctx);

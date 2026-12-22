@@ -31,7 +31,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-22.5';
+const VERSION = '2026-12-22.6';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -265,7 +265,7 @@ const toBars = d => d.map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[
 // Kaufzone eines Spot-Werts: 2000 Tageskerzen, bei Bitcoin dazu MVRV und Puell von Coin Metrics.
 // Eigene Teilaufgabe, damit sie ihr eigenes Rechenlimit hat.
 async function zoneOne(sym, now, src) {
-  const B = budget(4), a = MR.ltAsset(sym), btc = sym === 'BTC'; let days = null, cm = null;
+  const B = budget(5), a = MR.ltAsset(sym), btc = sym === 'BTC'; let days = null, cm = null, w200 = null;
   if (a.kind !== 'Krypto') return null;
   const load = async () => {
     if (src !== 'kraken') {
@@ -274,7 +274,11 @@ async function zoneOne(sym, now, src) {
         if (d.length >= 1000) { try { days = toBars(await B.json(`${u}&endTime=${d[0][0] - 1}`)).concat(days); } catch (e) {} }
       } catch (e) {}
     }
-    if (!days) days = await klines(B, { src: 'kraken', srcT: Date.now() }, sym, '1d', 720);
+    if (!days) {
+      // Kraken liefert nur 720 Tage, dafür reichen die Wochenkerzen für die 200-Wochen-Linie
+      const K = () => ({ src: 'kraken', srcT: Date.now() }), [d, w] = await Promise.all([klines(B, K(), sym, '1d', 720), klines(B, K(), sym, '1w', 200).catch(() => [])]);
+      days = d; if (w.length >= 200) w200 = w.reduce((x, r) => x + r.c, 0) / w.length;
+    }
   };
   const chain = async () => {
     const from = new Date(now - 400 * 864e5).toISOString().slice(0, 10);
@@ -282,7 +286,7 @@ async function zoneOne(sym, now, src) {
     cm = MR.cmMetrics(j && j.data);
   };
   await Promise.all([load(), btc ? chain().catch(() => {}) : null]);
-  const Z = MR.zoneCalc(days, { btc, mvrv: cm && cm.mvrv, puell: cm && cm.puell });
+  const Z = MR.zoneCalc(days, { btc, mvrv: cm && cm.mvrv, puell: cm && cm.puell, w200 });
   if (Z.error) return null;
   return { zone: Z.zone, label: Z.label, c: Z.c, buyN: Z.buyN, buyMax: Z.buyMax, need: Z.need, hotN: Z.hotN, hotMax: Z.hotMax, price: Z.price, onchain: Z.onchain, mvrv: Z.mvrv, puell: Z.puell, buy: Z.buy.map(x => ({ name: x.name, on: x.on, value: x.value, thr: x.thr })), hot: Z.hot.filter(x => x.on).map(x => x.name) };
 }
