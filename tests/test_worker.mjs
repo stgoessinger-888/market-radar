@@ -138,6 +138,13 @@ ok(!sent.slice(nA).some(m => /Daily Update/.test(m.text)), 'Fehlen die Bitcoin-K
 await W.run(env, clock + 18e5, ctx);
 ok(sent.slice(nA).filter(m => /Daily Update/.test(m.text)).length === 1 && /fehlen die Tageskurse/.test(sent.slice(nA).find(m => /Daily Update/.test(m.text)).text), 'Nach zwei Fehlversuchen kommt das Update trotzdem, mit klarem Hinweis');
 dayDown = false; bear = false; cmDown = false;
+// Sofort-Hinweis, wenn Bitcoin tagsüber in die Kaufzone rutscht
+cacheKV = JSON.parse(store.get('cache')); cacheKV.zone = { t: clock - 5 * 3600e3, zone: 'normal', buyN: 1, buyMax: 6, need: 3 }; cacheKV.reportDay = '2027-02-08'; cacheKV.src = 'binance'; store.set('cache', JSON.stringify(cacheKV));
+bear = true; clock = Date.UTC(2027, 1, 8, 14, 0); nA = sent.length; await W.run(env, clock, ctx); await W.run(env, clock + 5 * 3600e3, ctx);
+ok(sent.slice(nA).filter(m => /jetzt in der Kaufzone/.test(m.text)).length === 1, 'Sofort-Hinweis beim Eintritt in die Kaufzone, nur einmal');
+const home = await (await W.handle(new Request('https://x.workers.dev/'), env, {})).text(); console.log('  ' + home.split('\n').join('\n  '));
+ok(/Version/.test(home) && /Kaufzone geprüft/.test(home) && !/42|Stefan|Portfolio/.test(home), 'Startseite zeigt nur Version und Zeiten, nichts Privates');
+bear = false;
 r = await req('/api/state'); const s = await r.json();
 ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram.owner === 'Stefan' && s.state && Array.isArray(s.log), 'Zustand für die App abrufbar (nur von der eigenen App-Adresse)');
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');

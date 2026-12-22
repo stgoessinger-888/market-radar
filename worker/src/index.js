@@ -31,6 +31,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
+const VERSION = '2026-12-22.5';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -185,7 +186,7 @@ function statusText(st, env) {
   lines.push('');
   for (const r of st.coins) if (r.code) lines.push(`${ICON[r.code] || '•'} ${esc(r.name)}: ${esc(r.label)}${r.total != null ? ` (${r.total})` : ''} · ${usd(r.price)}`);
   if (st.strat) lines.push('', `Strategie: ${esc(st.strat)} · ${TFL[st.tf]}-Kerzen`);
-  if (st.zone) lines.push('', `₿ Bitcoin-Kaufzone: <b>${esc(st.zone.label)}</b> (${st.zone.buyN} von ${st.zone.buyMax} Boden-Signalen, Stand heute früh)`);
+  if (st.zone) lines.push('', `₿ Bitcoin-Kaufzone: <b>${esc(st.zone.label)}</b> (${st.zone.buyN} von ${st.zone.buyMax} Boden-Signalen, Stand ${viennaParts(st.zone.t).label} ${viennaParts(st.zone.t).time})`);
   if (st.amp && st.amp.list && st.amp.list.length) lines.push('', '🚦 Ampel (Spot): ' + st.amp.list.map(a => `${a.state === 1 ? '🟢' : '🔴'} ${esc(MR.ltAsset(a.sym).name)} ${esc(a.label)}`).join(' · '));
   if (st.macro && st.macro.length) { lines.push(''); lines.push(st.macro.slice(0, 5).map(m => `${esc(m.name)} ${de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1)}${m.unit === '%' ? ' %' : ''}`).join(' · ')); }
   lines.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a>`);
@@ -285,6 +286,7 @@ async function zoneOne(sym, now, src) {
   if (Z.error) return null;
   return { zone: Z.zone, label: Z.label, c: Z.c, buyN: Z.buyN, buyMax: Z.buyMax, need: Z.need, hotN: Z.hotN, hotMax: Z.hotMax, price: Z.price, onchain: Z.onchain, mvrv: Z.mvrv, puell: Z.puell, buy: Z.buy.map(x => ({ name: x.name, on: x.on, value: x.value, thr: x.thr })), hot: Z.hot.filter(x => x.on).map(x => x.name) };
 }
+const zoneState = (z, t) => ({ t, zone: z.zone, label: z.label, buyN: z.buyN, buyMax: z.buyMax, need: z.need, hotN: z.hotN, hotMax: z.hotMax, mvrv: z.mvrv, puell: z.puell, onchain: z.onchain });
 async function ltOne(sym, now, src) {
   const B = budget(4), a = MR.ltAsset(sym), base = a.fut ? 'https://fapi.binance.com/fapi/v1/klines' : `${BIN}/klines`, out = {}, btc = sym === 'BTC';
   let months = null, days = null;
@@ -520,6 +522,23 @@ async function run(env, now = Date.now(), ctx = null) {
     macro: cache.macro ? cache.macro.items : [], fg: cache.fg || null, newsT: cache.news ? cache.news.t : null, amp: cache.amp || null, zone: cache.zone || null
   };
 
+  // Bitcoin-Kaufzone alle 4 Stunden prüfen. Rutscht der Kurs tagsüber hinein, kommt sofort ein Hinweis (höchstens alle 3 Tage)
+  if (!daily && B.left() > 3 && (!cache.zone || now - cache.zone.t > 4 * 3600e3)) {
+    try {
+      const z = await task('zone', 'BTC', now, cache.src), was = cache.zone;
+      if (z) {
+        cache.zone = zoneState(z, now); state.zone = cache.zone;
+        const enter = z.zone !== 'normal' && was && was.zone === 'normal', kind = z.zone === 'hot' ? 'hot' : 'buy';
+        if (chat && enter && N.report !== false && !(cache.zoneAlert && cache.zoneAlert.kind === kind && now - cache.zoneAlert.t < 3 * 864e5)) {
+          cache.zoneAlert = { kind, t: now };
+          await tgSend(B, env, chat, kind === 'hot'
+            ? `🔴 <b>Bitcoin ist überhitzt</b>: ${z.hotN} von ${z.hotMax} Hoch-Signalen (${esc(z.hot.join(', '))}) bei ${usd(z.price)}.\nNicht nachkaufen, Teilgewinn prüfen (höchstens 10 % pro Woche).\n\n<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`
+            : `🟢 <b>Bitcoin ist jetzt in der Kaufzone</b>: ${z.buyN} von ${z.buyMax} Boden-Signalen bei ${usd(z.price)}.\n${z.buy.map(x => `${x.on ? '✅' : '▫️'} ${esc(x.name)} ${esc(x.value)}`).join(' · ')}\nWie viel laut deinem Plan dran ist, steht in der App ganz oben.\n\n<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
+        }
+      }
+    } catch (e) { errors.push('Kaufzone: ' + e.message); state.errors = errors.slice(0, 12); }
+  }
+
   // Daily Update: einmal am Tag ab der eingestellten Uhrzeit (Standard 7 Uhr Wien)
   if (daily && B.left() > 4) {
     const all = {};
@@ -538,7 +557,7 @@ async function run(env, now = Date.now(), ctx = null) {
     for (const [sym, v] of Object.entries(all)) if (v && v.amp) { const s0 = prevS[sym]; if (s0 != null && s0 !== v.amp.state.state) flips.push({ sym }); prevS[sym] = v.amp.state.state; }
     cache.ampState = prevS; cache.ampDay = vp.day; cache.reportDay = vp.day;
     cache.amp = { t: now, list: Object.entries(all).filter(([, v]) => v && v.amp).map(([k, v]) => ({ sym: k, label: v.amp.live.verdict.label, state: v.amp.state.state })) };
-    const bz = all.BTC && all.BTC.zone; if (bz) cache.zone = { t: now, zone: bz.zone, label: bz.label, buyN: bz.buyN, buyMax: bz.buyMax, need: bz.need, hotN: bz.hotN, hotMax: bz.hotMax, mvrv: bz.mvrv, puell: bz.puell };
+    const bz = all.BTC && all.BTC.zone; if (bz) cache.zone = zoneState(bz, now);
     let text, eur = null;
     if (st.cur === 'EUR' && B.left() > 2) { try { eur = +(await B.json(`${BIN}/ticker/price?symbol=EURUSDT`)).price || null; } catch (e) {} }
     const month = N.lt !== false && cache.ltMonth !== vp.day.slice(0, 7); cache.ltMonth = vp.day.slice(0, 7);
@@ -571,7 +590,12 @@ function authorized(req, env) {
 async function handle(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
-  if (path === '/') return new Response('Market Radar Server läuft.', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(env) } });
+  if (path === '/') {
+    const st = await kvGet(env, 'state', null), c = await kvGet(env, 'cache', {}), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
+    const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
+      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}`];
+    return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
+  }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
   if (!env.SYNC_KEY) return json(env, { error: 'Auf dem Server ist noch kein SYNC_KEY hinterlegt.' }, 503);
   if (!authorized(req, env)) return json(env, { error: 'Falscher Schlüssel.' }, 401);
