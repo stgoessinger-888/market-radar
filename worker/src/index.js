@@ -29,15 +29,16 @@ const MR = globalThis.MR;
   MR.rateAt(P, 419, {}, true); MR.rateState(P, 418); MR.ltState(mo);
   const dz = []; p = 100; for (let i = 0; i < 1500; i++) { p = p * (1 + Math.sin(i / 23) * 0.012); dz.push({ t: Date.UTC(2022, 0, 1) + i * 864e5, o: p, h: p, l: p, c: p, v: 1 }); }
   MR.zoneCalc(dz, { btc: true, mvrv: 1.2, puell: 0.8 }); MR.cmMetrics(Array.from({ length: 366 }, (_, i) => ({ time: '2026-01-01', CapMVRVCur: '1.2', IssTotUSD: String(20 + i % 7) })));
+  { const c = { BTC: MR.altStat(dz.slice(-140)) }; for (const a of MR.ALT.A) c[a.s] = MR.altStat(dz.slice(-140)); const f = MR.cleanRot({ amt: 1000 }), st = { B: MR.rotStat(dz.slice(-420)), G: null, A: null }, px = { B: 1, G: 1, A: 1, X: { SUI: 1 } }; for (let j = 0; j < 3; j++) { const M = MR.rotMoves(MR.rotPlan(st, false, f), f, px, MR.altPlan(c, f)); MR.rotDone(f, M, px, 1); } }
   const rg = MR.btcRegime(dz.slice(-420)); for (let j = 0; j < 3; j++) MR.trendPlan({ BTC: MR.trendTrade(dz.slice(-420), { btc: rg, now: 1e13 }), PAXG: MR.trendTrade(dz.slice(-420), { gold: true, now: 1e13 }) });
   { const O = MR.outlook(dz.slice(-720), { now: dz[dz.length - 1].t + 72e6 }), tr = MR.cleanTrades([{ sym: 'BTC', dir: 1, e: O.price * 0.8, stop: O.price * 0.75 }, { sym: 'ETH', dir: -1, e: O.price }]); for (const t of tr) MR.tradeCheck(t, O, { amp: { total: 0.2, verdict: { label: 'x' } }, t4: 1, news: MR.newsFor(items, MR.meta('BTC'), 1), ev: MR.agenda(0, 4e12) }); MR.newsTop(items, 1, ['BTC']); MR.kurz(O.lo); }
   MR.crashPlan(MR.cleanSpot({ crash: 100 }), { BTC: 5e4, ETH: 2e3 }); MR.crashStage('BTC', 5e4, 4e4); MR.crashRef(1, 2);
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.12';
+const VERSION = '2026-12-23.13';
 const BIN = 'https://data-api.binance.vision/api/v3';
-const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
+const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD', TAO: 'TAOUSD', RENDER: 'RENDERUSD', VVV: 'VVVUSD', ONDO: 'ONDOUSD', CC: 'CCUSD', HYPE: 'HYPEUSD', SKY: 'SKYUSD', JUP: 'JUPUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
 const TFL = { '15m': '15 Min.', '1h': '1 Std.', '4h': '4 Std.', '1d': 'Tag', '1w': 'Woche' };
 const HTF = { '15m': ['1h', '4h'], '1h': ['4h', '1d'], '4h': ['1d', '1w'], '1d': ['1w'] };
@@ -336,6 +337,14 @@ async function trendTask(syms, now, src, regime) {
   }));
   return out;
 }
+// Chancen-Topf: Stand vom letzten Wochenschluss (w) und von gestern Abend (d) je Coin, höchstens 5 Coins pro Aufruf
+async function altTask(syms, now, src) {
+  const B = budget(syms.length * 2 + 1), w = MR.rotWeek(now), d = Math.floor(now / 864e5) * 864e5, out = {};
+  await Promise.all(syms.map(async sym => {
+    try { const k = await klines(B, { src, srcT: src === 'kraken' ? Date.now() : 0 }, sym, '1d', 140), at = t => { const x = MR.altStat(k, t); return x && x.d === t - 864e5 ? x : null; }; out[sym] = { w: at(w), d: at(d) }; } catch (e) {}
+  }));
+  return out;
+}
 async function regimeTask(now, src) {
   const k = await klines(budget(2), { src, srcT: src === 'kraken' ? Date.now() : 0 }, 'BTC', '1d', 720);
   return MR.btcRegime(k.slice(-420));
@@ -555,6 +564,7 @@ export class Task extends WorkerEntrypoint {
   regime(now, src) { return regimeTask(now, src); }
   trend(syms, now, src, regime) { return trendTask(syms, now, src, regime); }
   out(sym, now, src, since) { return outOne(sym, now, src, since); }
+  alt(syms, now, src) { return altTask(syms, now, src); }
 }
 
 // ---------- Geld-Rotation ----------
@@ -565,18 +575,28 @@ function rotCheck(cache, now) {
   if (n === 3 || (n && now - w > 5 * 36e5)) cache.rot = { w, t: now, n, st: Object.fromEntries(['B', 'G', 'A'].map(k => [k, rs[k] && rs[k].w === w ? rs[k] : (old && old.st[k]) || null])), zone: old && old.w === w ? old.zone : zoneOn(cache) };
 }
 const rotPx = (cache, all) => { const T = (cache.trend && cache.trend.res) || {}, sp = ((cache.macro && cache.macro.items) || []).find(x => x.id === 'SP500'), b = all && all.BTC && all.BTC.amp; return { B: (b && b.price) || (T.BTC && T.BTC.price) || null, G: (T.PAXG && T.PAXG.price) || null, A: sp ? sp.v : null }; };
-function rotInfo(cache, st, all) { if (!cache.rot) return null; const px = rotPx(cache, all), plan = MR.rotPlan(cache.rot.st, cache.rot.zone, st.rot); return { plan, px, cfg: st.rot, M: MR.rotMoves(plan, st.rot, px) }; }
+function rotInfo(cache, st, all) {
+  if (!cache.rot) return null; const px = rotPx(cache, all), plan = MR.rotPlan(cache.rot.st, cache.rot.zone, st.rot), al = cache.alt, ap = al && al.w === cache.rot.w ? MR.altPlan(al.c, st.rot) : null;
+  px.X = al ? Object.fromEntries(Object.entries({ ...al.c, ...al.d }).map(([s, x]) => [s, x.p])) : {}; return { plan, px, ap, cfg: st.rot, M: MR.rotMoves(plan, st.rot, px, ap) };
+}
+// Chancen-Topf in einer Zeile: zu, offen und was drin ist
+function altLine(I, o) {
+  const { ap, cfg, M, px } = I; if (!ap || !cfg.use.X) return null; const H = Object.entries((cfg.h && cfg.h.X) || {}).filter(([s]) => M.X[s] > 0), T = ap.themes[0], best = T && T.best;
+  const kopf = ap.open ? `🌱 Chancen-Topf: offen.${H.length ? ` Drin: ${H.map(([s, q]) => `${esc(MR.altOf(s).n)} ${MR.sg(((px.X[s] || q.p) / q.e - 1) * 100, 0)} %`).join(', ')}.` : ''}${M.moves.some(m => m.why === 'neu') ? '' : ' Kein neuer Ausbruch.'}` : `🌱 Chancen-Topf (KI, Tokenisierung und Co.): zu. Er öffnet, wenn Bitcoin die Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, das ist die 100-Tage-Linie.`;
+  return kopf + (o.full && best ? ` Stärkstes Thema: ${esc(T.name)}, vorne ${esc(best.n)} (${MR.sg(best.rel * 100, 0)} % gegen Bitcoin in 90 Tagen).` : '');
+}
 // monday: Wochen-Check, full: Antwort auf /rotation mit Begründung
 function rotText(I, o) {
-  const { plan, M, cfg } = I, mon = x => o.eur ? de(x / o.eur, 0) + ' €' : de(x, 0) + ' $', L = [], ziel = esc(MR.rotSplit(M.start ? plan.w : M.tgt)), head = o.monday ? 'Rotation, Wochen-Check' : 'Rotation';
+  const { plan, M, cfg } = I, mon = x => o.eur ? de(x / o.eur, 0) + ' €' : de(x, 0) + ' $', L = [], ziel = esc(MR.rotSplit(M.start ? M.tgt : M.act ? M.to : M.tgt)), head = o.monday ? 'Rotation, Wochen-Check' : 'Rotation';
   const topf = () => { const g = M.V.total - cfg.inn; return `Dein Topf: ${mon(M.V.total)}${cfg.inn > 0 && Math.abs(g) >= 0.5 ? ` (${g > 0 ? '+' : '−'}${mon(Math.abs(g))} seit ${viennaParts(cfg.h.t0).label})` : ''}.`; };
-  const zug = M.moves.map(m => `    • ${esc(m.name)} <b>${m.d < 0 && m.all ? 'ganz verkaufen' : `für ${mon(Math.abs(m.d))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}</b>${m.d < 0 && m.all ? ` (${mon(-m.d)})` : ''}`);
+  const zug = M.moves.map(m => `    • ${esc(m.name)}${m.s && m.s !== m.name ? ` (${esc(m.s)})` : ''} <b>${m.d < 0 && m.all ? 'ganz verkaufen' : `für ${mon(Math.abs(m.d))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}</b>${m.d < 0 && m.all ? ` (${mon(-m.d)})` : ''}${m.why ? `, ${esc(MR.ALT_WHY[m.why])}` : ''}`);
   if (!cfg.h) {
     L.push(`🔄 <b>${head}:</b> Laut Regel gerade ${ziel}.`);
     if (cfg.amt > 0) L.push(`So startest du mit ${mon(cfg.amt)}:`, ...zug, `    • Der Rest (${mon(M.tgt.C * M.V.total)}) wartet in USDC.`, 'Danach in der App bei „Geld-Rotation“ auf „Erledigt“ tippen.'); else L.push('Trag in der App bei „Geld-Rotation“ deinen Betrag ein, dann stehen hier die Beträge.');
   } else if (M.act) L.push(`🔄 <b>${head}: umschichten</b>${o.monday || o.full ? '' : ' (noch offen)'}`, ...zug, `Danach: ${ziel}. ${topf()} In der App „Erledigt“ tippen.`);
   else L.push(`🔄 <b>${head}: nichts umschichten.</b> ${esc(MR.rotSplit(M.V.w))}. ${topf()}`);
-  if (o.full || (M.act && cfg.h)) for (const x of plan.rows) L.push(`${{ green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' }[MR.rotWhy(x).c]} ${esc(x.name)}: ${esc(MR.rotWhy(x).text)}`);
+  if (o.full || (M.core && cfg.h)) for (const x of plan.rows) L.push(`${{ green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' }[MR.rotWhy(x).c]} ${esc(x.name)}: ${esc(MR.rotWhy(x).text)}`);
+  const al = o.full || o.monday || !cfg.h || M.moves.some(m => m.k === 'X') ? altLine(I, o) : null; if (al) L.push(al);
   if (o.full) L.push('', 'Neu geprüft wird jeden Montag, die Nachricht kommt mit dem Daily Update.', `<a href="${esc(o.env.APP_URL)}#rotation">App öffnen</a> · Keine Garantie, keine Anlageberatung.`);
   return L;
 }
@@ -717,7 +737,7 @@ async function run(env, now = Date.now(), ctx = null) {
     if (B.n >= B.max || taskN >= TASK_MAX) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++; taskN++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', [])]);
   const st = cleanSettings(settings), errors = [];
@@ -852,8 +872,9 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Trend-Trades einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
   const uday = new Date(now).toISOString().slice(0, 10), tt = cache.trendTry && cache.trendTry.day === uday ? cache.trendTry.n : 0;
+  let slow = false; // je Durchlauf nur eine der beiden großen Rechnungen
   if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 2) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
-    cache.trendTry = { day: uday, n: tt + 1 };
+    cache.trendTry = { day: uday, n: tt + 1 }; slow = true;
     try {
       const reg = await task('regime', now, cache.src), G = []; for (let i = 0; i < MR.TRADE.length; i += 5) G.push(MR.TRADE.slice(i, i + 5));
       const res = Object.assign({}, ...await Promise.all(G.map(g => task('trend', g, now, cache.src, reg).catch(() => ({}))))), n = Object.values(res).filter(x => x.code !== 'nodata').length;
@@ -862,6 +883,18 @@ async function run(env, now = Date.now(), ctx = null) {
     state.errors = errors.slice(0, 12);
   }
   state.trend = cache.trend || null;
+  // Chancen-Topf: 20 Altcoins und Bitcoin, auch einmal am Tag nach Tagesschluss
+  const altTry = cache.altTry && cache.altTry.day === uday ? cache.altTry.n : 0;
+  if (!busy && !slow && !(cache.alt && cache.alt.day === uday && cache.alt.v === 1) && now % 864e5 > 4 * 60e3 && altTry < 6 && B.left() > 7 && taskN + 5 <= TASK_MAX) {
+    cache.altTry = { day: uday, n: altTry + 1 };
+    try {
+      const L = ['BTC', ...MR.ALT.A.map(a => a.s)], G = []; for (let i = 0; i < L.length; i += 5) G.push(L.slice(i, i + 5));
+      const res = Object.assign({}, ...await Promise.all(G.map(g => task('alt', g, now, cache.src).catch(() => ({}))))), pick = k => Object.fromEntries(Object.entries(res).filter(([, v]) => v[k]).map(([s, v]) => [s, v[k]])), c = pick('w'), n = Object.keys(c).length;
+      if (c.BTC && n >= 15) cache.alt = { day: uday, t: now, v: 1, w: MR.rotWeek(now), c, d: pick('d') }; else errors.push(`Chancen-Topf: nur ${n} von ${L.length} Kursen`);
+    } catch (e) { errors.push('Chancen-Topf: ' + e.message); }
+    state.errors = errors.slice(0, 12);
+  }
+  state.alt = cache.alt || null;
   rotCheck(cache, now); state.rot = cache.rot || null;
 
   // Bitcoin-Kaufzone alle 4 Stunden prüfen. Rutscht der Kurs tagsüber hinein, kommt sofort ein Hinweis (höchstens alle 3 Tage)
@@ -979,7 +1012,8 @@ async function handle(req, env, ctx) {
       `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
       (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 4).join('; ')}` : ''}` : 'noch keine'}`; })(),
-      `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`];
+      `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`,
+      (() => { const a = c.alt, P = a && MR.altPlan(a.c, null); return `Chancen-Topf: ${P ? `${at(a.t)}, ${P.n} von ${MR.ALT.A.length} Coins, ${P.open ? 'offen' : 'zu'} (Bitcoin ${MR.sg(P.btc.dist * 100, 1)} % zur 100-Tage-Linie)${P.cand.length ? `, Ausbruch: ${P.cand.map(x => x.s).join(', ')}` : ''}, stärkstes Thema ${P.themes[0].name}` : 'noch nicht gerechnet'}`; })()];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);

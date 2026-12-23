@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.14">
+<meta name="mr-version" content="2026-12-23.15">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -145,7 +145,7 @@ body[data-view=easy] .pro{display:none!important}
 
 <section id="rotation">
 <style>
-#rotation{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888)}
+#rotation{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
 .rog{display:grid;gap:0 44px}.rog h3:first-child{margin-top:26px}
 .crs ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}.crs ol b{font-weight:600}.crs .btnrow{margin-top:14px}
 .rob{display:flex;gap:2px;height:46px;border-radius:10px;overflow:hidden;margin:0 0 6px}
@@ -158,14 +158,17 @@ body[data-view=easy] .pro{display:none!important}
 .lnk{border:0;background:none;min-height:36px;padding:0 4px;font-size:14px;color:var(--mute);text-decoration:underline}
 .roc .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 8px 26px rgba(0,0,0,.18);display:grid;gap:3px;min-width:150px}.roc .tip div{display:grid;grid-template-columns:14px auto 1fr;gap:6px;align-items:center}.roc .tip u{height:3px;border-radius:2px}.roc .tip b{font-weight:600;font-variant-numeric:tabular-nums}
 .rot{width:100%;max-width:760px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rot td{white-space:nowrap}.rot th,.rot td{text-align:right;padding:8px 0 8px 8px;border-bottom:1px solid var(--line)}.rot th:first-child{text-align:left;padding-left:0;font-weight:600}.rot thead th{font-size:13px;color:var(--mute);font-weight:600}.rot u{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:4px}
-@media(min-width:900px){.rog{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.rog h3:first-child{margin-top:0}}
+#chancen{margin-top:34px;padding-top:6px;border-top:1px solid var(--line)}#chancen h3{margin:22px 0 6px}
+.alt{width:100%;max-width:760px;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:14px}.alt th,.alt td{padding:10px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:baseline;font-weight:400}.alt thead th{font-size:13px;color:var(--mute);font-weight:600;padding:6px 0}.alt tbody th{font-weight:600}.alt td.n,.alt th.n{text-align:right;padding-left:10px}.alt td+td.v,.alt th.v{padding-left:18px}
+.alg{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:0 44px}.alg li{padding:12px 0;border-bottom:1px solid var(--line)}.alg .hd{display:flex;gap:8px;align-items:baseline}.alg .hd b{font-weight:600}.alg .hd .r{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.alg p{margin:3px 0 0;font-size:14px;max-width:70ch}.alg em{font-style:normal;font-weight:600}
+@media(min-width:900px){.alg{grid-template-columns:repeat(2,minmax(0,1fr))}.rog{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.rog h3:first-child{margin-top:0}}
 </style>
 <div class="wrap">
-<div class="head"><h2>Geld-Rotation</h2><p>Dein Geld liegt dort, wo der Trend nach oben zeigt: Bitcoin, Aktien oder Gold. Dreht ein Wert nach unten, wartet sein Anteil in USDC. Geprüft wird einmal pro Woche, am Montag in der Früh kommt die Nachricht auf Telegram.</p></div>
+<div class="head"><h2>Geld-Rotation</h2><p>Dein Geld liegt dort, wo der Trend nach oben zeigt: Bitcoin, Aktien oder Gold. Dreht ein Wert nach unten, wartet sein Anteil in USDC. Ein kleiner Chancen-Topf darf dazu starke Altcoins kaufen. Geprüft wird einmal pro Woche, am Montag in der Früh kommt die Nachricht auf Telegram.</p></div>
 <div class="rog"><div>
 <div class="crs" id="roBox"><b>Wird berechnet …</b></div>
 <div class="rof"><label><span>Betrag im Topf (<span class="cu" style="display:inline">USD</span>)</span><input id="roAmt" type="number" min="0" step="10" inputmode="decimal" placeholder="z. B. 1000"></label><label><span>Risiko</span><select id="roLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label></div>
-<div class="ros" id="roUse"><label class="chk"><input type="checkbox" data-ro="B"> Bitcoin</label><label class="chk"><input type="checkbox" data-ro="A"> Aktien</label><label class="chk"><input type="checkbox" data-ro="G"> Gold</label></div>
+<div class="ros" id="roUse"><label class="chk"><input type="checkbox" data-ro="B"> Bitcoin</label><label class="chk"><input type="checkbox" data-ro="A"> Aktien</label><label class="chk"><input type="checkbox" data-ro="G"> Gold</label><label class="chk"><input type="checkbox" data-ro="X"> Chancen-Topf</label></div>
 <p class="small mute" id="roTest" style="margin:6px 0 0;max-width:60ch"></p>
 <p class="small mute" id="roMsg" style="margin:6px 0 0;max-width:60ch"></p>
 </div><div>
@@ -174,6 +177,21 @@ body[data-view=easy] .pro{display:none!important}
 <ul class="rol" id="roList"></ul>
 <p class="small mute" id="roNote"></p>
 </div></div>
+<div id="chancen">
+<h3>Chancen-Topf: KI, Tokenisierung und Co.</h3>
+<p class="small" style="max-width:76ch;margin:0 0 12px">Ein kleiner Teil der Rotation für starke Projekte, die im nächsten Zyklus vorne sein könnten. Gekauft wird erst, wenn der Coin wirklich losläuft, und jeder bekommt nur ein kleines Stück.</p>
+<div class="crs" id="alBox"><b>Wird berechnet …</b></div>
+<table class="alt" id="alTh"></table>
+<p class="small mute" id="alNote" style="max-width:76ch"></p>
+<details class="trd" id="alAll"><summary>Alle 20 Projekte: Trend, Fundament und Risiko</summary><div id="alList"></div></details>
+<details class="trd"><summary>So funktioniert der Chancen-Topf</summary>
+<ol class="crl"><li><b>Bremse:</b> Gekauft wird nur, wenn Bitcoin die Woche über seiner 100-Tage-Linie schließt. Sonst bleibt der Topf leer.</li><li><b>Kauf:</b> Ein Coin von der Liste schließt so hoch wie seit 60 Tagen nicht und lief in den letzten 90 Tagen besser als Bitcoin.</li><li><b>Kleine Beträge:</b> Jeder Coin bekommt <span id="alShare">2</span>&nbsp;% von deinem ganzen Topf. Höchstens 5 Coins gleichzeitig, höchstens 2 aus demselben Thema. Platzt zum Beispiel eine KI-Blase, trifft das nur einen kleinen Teil.</li><li><b>Gewinn mitnehmen:</b> Wächst ein Coin auf mehr als das Dreifache seines Startanteils, verkaufst du den Teil darüber.</li><li><b>Raus:</b> Schließt der Coin oder Bitcoin die Woche unter der 100-Tage-Linie, wird verkauft. Nicht hoffen, nicht nachkaufen.</li></ol>
+<p class="small" style="max-width:76ch;margin-bottom:0"><b>Wer auf die Liste kommt:</b> große Projekte aus vier Themen, mit messbarer Nutzung und an den bekannten Börsen handelbar. Keine Memes und keine anonymen Coins wie Monero oder Zcash, weil Börsen in der EU sie ab Juli 2027 nicht mehr anbieten dürfen. Das Fundament entscheidet nur, wer auf die Liste kommt. Wann gekauft wird, entscheidet der Trend.</p></details>
+<details class="trd" id="alBt"><summary>Was hätte das gebracht?</summary><div id="alTbl"></div>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px" id="alTxt"></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Mit Altcoins kannst du einzelne Beträge ganz verlieren. Keine Anlageberatung.</p></details>
+</div>
+<h3 style="margin:34px 0 0">Mehr zur Rotation</h3>
 <details class="trd"><summary>Schritt für Schritt: So funktioniert es</summary>
 <ol class="crl"><li>Nimm für die Rotation einen eigenen Betrag, den du ein paar Jahre nicht brauchst.</li><li>Trag ihn oben ein und wähl dein Risiko.</li><li>Kauf, was in der Liste steht: Bitcoin bei deiner Krypto-Börse, Gold zum Beispiel als PAXG, Aktien als ETF auf den S&amp;P 500 oder die ganze Welt bei einem Broker. Manche Krypto-Börsen haben den S&amp;P 500 auch als Token (SPYx). Der Rest wartet in USDC, beim Broker einfach als Bargeld.</li><li>Tippe auf „Erledigt“. Ab dann rechnet die App mit, was dein Topf wert ist.</li><li>Am Montag steht im Daily Update, ob du etwas verschieben sollst. Das ist im Schnitt etwa einmal im Monat der Fall. Dazwischen machst du nichts, auch wenn es wackelt.</li></ol>
 <p class="small" style="max-width:76ch"><b>Ohne Broker:</b> Nimm das Häkchen bei Aktien weg. Dann wechselt die Regel nur zwischen Bitcoin, Gold und USDC. Im Test schwankte das stärker (größter Rückgang 22 statt 14 %).</p>
@@ -705,7 +723,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.14"></script>
+<script src="logic.js?v=2026-12-23.15"></script>
 
 <script>
 {
@@ -1489,7 +1507,23 @@ async function loadAmp(force) {
   if (!Object.keys(S.amp).length) S.ampT = Date.now() - 4.5 * 60e3; // nichts bekommen: bald noch einmal
   if (!srvOn() || !(S.remote && S.remote.state && S.remote.state.rot)) await loadSpy();
   S.ampTest = null; S.ampDone = true; renderSpot(); jump();
-  loadTrend(force);
+  loadTrend(force); loadAlt(force);
+}
+// ---------- Chancen-Topf: Wochenstand der Altcoins ----------
+// Mit Server kommt der Stand von dort, sonst rechnet ihn die App einmal am Tag selbst (Binance, für einzelne Coins Kraken)
+S.alt = store.get('alt', null); S.altT = 0; S.altPx = {}; S.altPxT = 0;
+const altNow = () => { const w = MR.rotWeek(Date.now()), Z = srvOn() && S.remote && S.remote.state && S.remote.state.alt; return Z && Z.w === w ? Z : S.alt && S.alt.w === w ? S.alt : null; };
+async function loadAlt(force) {
+  const now = Date.now(), day = Math.floor(now / 864e5), w = MR.rotWeek(now), krK = async (sym, n) => { const j = await getJSON(`https://api.kraken.com/0/public/OHLC?pair=${sym === 'BTC' ? 'XBT' : sym}USD&interval=1440`, 12000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error('keine Kerzen'); return rows[1].slice(-n).map(r => ({ t: r[0] * 1000, c: +r[4] })); };
+  if (now - S.altPxT > 5 * 60e3) { S.altPxT = now; try { const j = await getJSON(`https://api.kraken.com/0/public/Ticker?pair=${MR.ALT.A.map(a => a.s + 'USD').join(',')}`, 8000); for (const [k, v] of Object.entries(j.result || {})) { const p = +(v.c || [])[0]; if (p > 0) S.altPx[k.replace(/^X(\w{3})ZUSD$/, '$1USD').replace(/USD$/, '')] = p; } } catch (e) {} }
+  if (!S.altBusy && !(altNow() && (altNow() !== S.alt || S.alt.day === day)) && (force || now - S.altT > 15 * 60e3)) {
+    S.altT = now; S.altBusy = true; const c = {}, d = {}, list = [{ s: 'BTC' }, ...MR.ALT.A], next = async () => { while (list.length) { const a = list.shift(); try {
+      let k = null; if (!a.kr) try { k = (await getJSON(`${BIN}/klines?symbol=${a.s}USDT&interval=1d&limit=140`, 12000)).map(r => ({ t: +r[0], c: +r[4] })); } catch (e) {}
+      if (!k || k.length < 110) k = await krK(a.s, 140); const at = t => { const x = MR.altStat(k, t); return x && x.d === t - 864e5 ? x : null; }, x = at(w), y = at(day * 864e5); if (x) c[a.s] = x; if (y) d[a.s] = y; } catch (e) {} } };
+    await Promise.all([next(), next(), next(), next()]); if (c.BTC && Object.keys(c).length >= 11) { S.alt = { w, day, t: now, c, d }; store.set('alt', S.alt); }
+    S.altBusy = false; S.altDone = true;
+  }
+  if (altNow()) S.altDone = true; renderRot();
 }
 // ---------- Trend-Trades (Gold und die großen Coins) ----------
 S.trend = store.get('trend', null); S.trendT = 0;
@@ -1605,22 +1639,23 @@ btc: [691,703,483,630,510,423,526,478,450,429,271,252,233,258,279,359,582,842,68
 spx: [1049,1011,983,988,1012,1018,1056,1089,1096,1020,1039,948,1023,1057,1076,1120,1048,1121,1138,1119,1141,1166,1208,1243,1243,1144,1002,1129,1183,1204,1274,1363,1312,1280,1419,1471,1456,1497,1565,1648,1658,1696,1737,1789,1705,1825,1810,1894,1794,1741,1807,1648,1652,1516,1655,1588,1441,1558,1645,1550,1647,1606,1665,1692,1700,1810,1869,1839,1752,1714,1870,1955,1987,2090,2159,2072,2176,2253,2280,2334,2383,2361,2502,2442,2508,2476,2338,2318,2463,2590,2649,2704,2800,2867,2872,2875,2917,2892,2749,3038,3198,3165,3166,3251,3240,3211,3114,3118]
 };
 S.rotK = {};
-const RO_C = { B: 'var(--ro-b)', A: 'var(--ro-a)', G: 'var(--ro-g)', C: 'var(--ro-c)' }, RO_ORD = ['B', 'A', 'G', 'C'];
+const RO_C = { B: 'var(--ro-b)', A: 'var(--ro-a)', G: 'var(--ro-g)', X: 'var(--ro-x)', C: 'var(--ro-c)' }, RO_ORD = ['B', 'A', 'G', 'X', 'C'];
 const dayName = t => new Date(t).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
 // Stand vom letzten Wochenschluss: vom Server, sonst Bitcoin und Gold aus den Tageskursen hier
 function rotData() {
   const now = Date.now(), w = MR.rotWeek(now), Z = srvOn() && S.remote && S.remote.state, R = Z && Z.rot, sp = Z && (Z.macro || []).find(x => x.id === 'SP500'), ok = R && R.w === w;
   const st = ok ? R.st : { B: S.rotK.B || null, G: S.rotK.G || null, A: (sp && sp.rs && sp.rs.w === w && sp.rs) || S.rotK.A || (R && R.st && R.st.A) || null }, live = { B: S.tick.BTCUSDT && +S.tick.BTCUSDT.lastPrice, G: S.tick.PAXGUSDT && +S.tick.PAXGUSDT.lastPrice, A: (sp && sp.v) || S.spy };
   const px = {}; for (const k of ['B', 'G', 'A']) px[k] = live[k] > 0 ? live[k] : st[k] ? st[k].p : null;
-  const plan = MR.rotPlan(st, ok ? R.zone : crashOn(), S.rot); return { now, w, plan, px, M: MR.rotMoves(plan, S.rot, px), wait: (srvOn() && !S.pulled) || !(st.B || S.ampDone), next: w + 7 * 864e5 + 6 * 36e5 };
+  const al = altNow(), ap = al ? MR.altPlan(al.c, S.rot) : null; px.X = { ...Object.fromEntries(Object.entries(al ? { ...al.c, ...al.d } : {}).map(([s, x]) => [s, x.p])), ...S.altPx };
+  const plan = MR.rotPlan(st, ok ? R.zone : crashOn(), S.rot); return { now, w, plan, px, ap, M: MR.rotMoves(plan, S.rot, px, ap), wait: (srvOn() && !S.pulled) || !(st.B || S.ampDone), next: w + 7 * 864e5 + 6 * 36e5 };
 }
 const rotSave = msg => { S.rot = MR.cleanRot(S.rot); store.set('rot', S.rot); touched(); if (msg != null) $('roMsg').textContent = msg; renderRot(); };
 function renderRot() {
   const r = S.rot, act = document.activeElement; $('roLv').value = r.lv; document.querySelectorAll('#roUse input').forEach(c => { c.checked = r.use[c.dataset.ro]; });
-  const D = rotData(), { plan, M, px } = D, box = $('roBox'), top = $('tdRot'), V = M.V, zug = m => `<b>${esc(m.name)}</b> ${m.d < 0 && m.all ? `ganz verkaufen (${esc(money0(-m.d))})` : `für ${esc(money0(Math.abs(m.d)))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}`;
+  const D = rotData(), { plan, M, px } = D, box = $('roBox'), top = $('tdRot'), V = M.V, zug = m => `<b>${esc(m.name)}</b>${m.s && m.s !== m.name ? ` (${esc(m.s)})` : ''} ${m.d < 0 && m.all ? `ganz verkaufen (${esc(money0(-m.d))})` : `für ${esc(money0(Math.abs(m.d)))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}${m.why ? `<span class="mute">, ${esc(MR.ALT_WHY[m.why])}</span>` : ''}`;
   if ($('roAmt') !== act) $('roAmt').value = V.total > 0 ? Math.round(fromUsd(V.total)) : '';
-  if (D.wait) { box.className = 'crs'; box.innerHTML = '<b>Wird berechnet …</b>'; top.hidden = true; $('roBar').innerHTML = ''; $('roList').innerHTML = ''; $('roNote').textContent = ''; return; }
-  const tgt = M.start && !r.amt ? plan.w : M.tgt, g = V.total - r.inn, topf = r.h ? `Dein Topf: ${money0(V.total)}${r.inn > 0 && Math.abs(g) >= 0.5 ? ` (${g >= 0 ? '+' : '−'}${money0(Math.abs(g))}, ${MR.sg(g / r.inn * 100, 1)} % seit ${new Date(r.h.t0).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: 'numeric' })})` : ''}. ` : '', naechste = `Nächste Prüfung: ${dayName(D.next)}.`;
+  if (D.wait) { box.className = 'crs'; box.innerHTML = '<b>Wird berechnet …</b>'; top.hidden = true; $('roBar').innerHTML = ''; $('roList').innerHTML = ''; $('roNote').textContent = ''; renderAlt(D); return; }
+  const tgt = M.tgt, g = V.total - r.inn, topf = r.h ? `Dein Topf: ${money0(V.total)}${r.inn > 0 && Math.abs(g) >= 0.5 ? ` (${g >= 0 ? '+' : '−'}${money0(Math.abs(g))}, ${MR.sg(g / r.inn * 100, 1)} % seit ${new Date(r.h.t0).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: 'numeric' })})` : ''}. ` : '', naechste = `Nächste Prüfung: ${dayName(D.next)}.`;
   const [c, title, text, list, btn] = !r.h && !(r.amt > 0) ? ['', 'Trag deinen Betrag ein', `Laut Regel wäre die Aufteilung gerade: ${MR.rotSplit(tgt)}.`, [], '']
     : M.start ? ['yellow', `So startest du mit ${money0(r.amt)}`, '', [...M.moves.map(zug), `Den Rest (${esc(money0(M.tgt.C * V.total))}) in USDC oder als Bargeld warten lassen`], 'Erledigt: so aufgeteilt']
     : M.act ? ['yellow', 'Umschichten', topf, M.moves.map(zug), 'Erledigt: umgeschichtet'] : ['green', 'Nichts umschichten', topf + naechste, [], ''];
@@ -1631,9 +1666,39 @@ function renderRot() {
   $('roBar').innerHTML = on.map(k => `<span style="flex:${Math.max(3, tgt[k] * 100)} 1 0;background:${RO_C[k]};color:${k === 'G' ? '#0b0b0b' : k === 'C' ? 'var(--ink)' : '#fff'}" title="${esc(MR.ROTN[k])} ${pc(k)}">${tgt[k] >= (innerWidth < 600 ? 0.13 : 0.075) ? pc(k) : ''}</span>`).join(''); $('roBar').setAttribute('role', 'img'); $('roBar').setAttribute('aria-label', 'Aufteilung: ' + MR.rotSplit(tgt));
   const sum = V.total > 0 ? k => ` · ${money0(tgt[k] * V.total)}` : () => '', rows = ['B', 'A', 'G'].map(k => plan.rows.find(x => x.k === k)).filter(Boolean);
   $('roList').innerHTML = rows.map(x => { const y = x.nodata && x.k === 'A' ? { text: srvOn() ? 'Der Kurs fehlt gerade. Dieser Anteil bleibt, wie er ist.' : 'Den Kurs liefert dein Server. Verbinde die App unten bei „Einstellungen“ oder nimm das Häkchen weg.' } : MR.rotWhy(x); return `<li><i style="background:${RO_C[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pc(x.k)}${esc(sum(x.k))}</span><span class="inf">${esc(y.text)}${!x.nodata && Math.abs(x.dist) < 0.02 ? ' Das ist knapp und kann sich am Montag ändern.' : ''}</span></li>`; }).join('') + `<li><i style="background:${RO_C.C}"></i><b>USDC</b><span class="val">${pc('C')}${esc(sum('C'))}</span><span class="inf">Wartet auf den nächsten Aufwärtstrend. Beim Broker einfach als Bargeld.</span></li>`;
+  if (r.use.X) $('roList').lastElementChild.insertAdjacentHTML('beforebegin', `<li><i style="background:${RO_C.X}"></i><b>Chancen-Topf</b><span class="val">${pc('X')}${esc(sum('X'))}</span><span class="inf">${!D.ap ? 'Die Kurse der Altcoins fehlen gerade.' : !D.ap.open ? 'Zu, solange Bitcoin unter seiner 100-Tage-Linie liegt.' : Object.keys(M.X).length ? esc(Object.keys(M.X).map(s => MR.altOf(s).n).join(', ')) + '.' : 'Offen, aber gerade bricht kein Coin aus.'} <a href="#chancen">Mehr dazu</a></span></li>`);
+  renderAlt(D);
   $('roNote').textContent = `Stand vom letzten Wochenschluss. ${r.h && !M.act ? '' : naechste + ' '}Aktien sind mit dem S&P 500 gerechnet. Je stärker ein Wert schwankt, desto kleiner ist sein Anteil.`;
   const T = { low: ['10 bis 11', '10 bis 17'], mid: ['12 bis 15', '14 bis 24'], high: ['14 bis 17', '16 bis 27'] }[r.lv]; $('roTest').textContent = `Im Test seit 2018: ${T[0]} % pro Jahr, größter Rückgang ${T[1]} %, je nach Wochentag der Prüfung. Keine Garantie.`;
   if (S.roLv !== r.lv) { S.roLv = r.lv; roChart(); }
+}
+// Chancen-Topf: Ampel, Themen und Projekte
+const ALF = [['red', 'schwach'], ['yellow', 'mittel'], ['green', 'stark']], AL_BT = { low: [2441, 10, 3222, [3073, 3455], [12, 13], [9.9, 10.5]], mid: [3262, 14, 5179, [4721, 5898], [17, 21], [12.8, 13.5]], high: [3699, 20, 6865, [6009, 8234], [22, 27], [12.4, 13]] };
+function renderAlt(D) {
+  const r = S.rot, { ap, M, px } = D, box = $('alBox'), pct = v => MR.sg(v * 100, 0) + ' %', cls = v => v > 0.005 ? 'up' : v < -0.005 ? 'down' : '', H = Object.entries((r.h && r.h.X) || {}), share = MR.ALT.s[r.lv] * 100; $('alShare').textContent = MR.de(share, 0);
+  const held = H.length ? `<p>${H.map(([s, q]) => { const p = px.X[s] || q.p, v = q.u * p / q.p; return `<b style="font:inherit;font-weight:600">${esc(MR.altOf(s).n)}</b> ${esc(money0(v))} <span class="${cls(p / q.e - 1)}">(${pct(p / q.e - 1)})</span>`; }).join(' · ')}</p>` : '';
+  const buys = M ? M.moves.filter(m => m.why === 'neu') : [], near = ap && ap.open ? ap.rows.filter(x => !x.nodata && !M.X[x.s] && !x.buy && x.up && x.rel > 0).sort((a, b) => a.gap - b.gap).slice(0, 3) : [];
+  const [c, t, txt] = !r.use.X ? ['', 'Ausgeschaltet', 'Setz oben das Häkchen bei „Chancen-Topf“, wenn du ihn dabeihaben willst.'] : !ap ? ['', S.altDone ? 'Die Kurse der Altcoins fehlen gerade' : 'Wird berechnet …', S.altDone ? 'Die App versucht es in ein paar Minuten noch einmal.' : '']
+    : !ap.open ? ['red', 'Gerade zu: keine Altcoins kaufen', `Bitcoin liegt ${MR.de(-ap.btc.dist * 100, 0)} % unter seiner 100-Tage-Linie. Erst wenn er eine Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, darf der Topf kaufen.`]
+    : buys.length || ap.cand.some(x => !M.X[x.s] && !H.length && !(r.amt > 0 || r.h)) ? ['green', `Offen: ${(buys.length ? buys.map(m => m.name) : ap.cand.slice(0, 5).map(x => x.n)).join(', ')} ${(buys.length || ap.cand.length) === 1 ? 'bricht' : 'brechen'} nach oben aus`, buys.length ? 'Die Beträge stehen oben bei „Umschichten“.' : 'Trag oben deinen Betrag ein, dann siehst du die Beträge.']
+    : ['yellow', H.length ? 'Offen: halten, was drin ist' : 'Offen, aber kein Coin bricht gerade aus', near.length ? `Am nächsten dran: ${near.map(x => `${x.n} (noch ${MR.de(x.gap * 100, 0)} %)`).join(', ')}.` : ''];
+  box.className = 'crs ' + c; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}${held}`;
+  $('alTh').hidden = !ap; $('alNote').hidden = !ap; if (!ap) { $('alList').innerHTML = ''; alBt(); return; }
+  $('alTh').innerHTML = `<thead><tr><th scope="col">Thema</th><th scope="col" class="n">gegen Bitcoin</th><th scope="col" class="v">vorne</th></tr></thead><tbody>${ap.themes.map(x => `<tr><th scope="row">${esc(x.name)}</th><td class="n ${cls(x.rel)}">${x.rel == null ? '–' : pct(x.rel)}</td><td class="v">${x.best ? `${esc(x.best.n)} <span class="${cls(x.best.rel)}" style="white-space:nowrap">${pct(x.best.rel)}</span>` : '–'}</td></tr>`).join('')}</tbody>`;
+  $('alNote').textContent = `So viel besser oder schlechter als Bitcoin liefen die Coins in den 90 Tagen bis ${dayName(ap.btc.d)}, je Thema der mittlere Coin. Bitcoin selbst: ${pct(ap.btc.r)}.`;
+  const alt90 = Date.now() - MR.ALT.t > 90 * 864e5;
+  $('alList').innerHTML = `<p class="small mute" style="max-width:76ch;margin-top:0">Prozent: gegen Bitcoin in 90 Tagen. Fundament und Risiko: Stand ${dayName(MR.ALT.t)} ${new Date(MR.ALT.t).getUTCFullYear()}, Zahlen von DefiLlama, Grayscale und den Projekten. „Stark“ heißt: verdient Geld, und beim Coin kommt etwas davon an.${alt90 ? ' <b>Die Angaben sind über 3 Monate alt. Bitte Claude, die Chancen-Liste zu aktualisieren.</b>' : ''}</p>` + ap.themes.map(x => `<h3 style="margin:20px 0 0">${esc(x.name)}</h3><p class="small" style="max-width:76ch;margin:4px 0 0">${esc(x.l)}</p><ul class="alg">${ap.rows.filter(a => a.t === x.k).sort((a, b) => (b.rel == null ? -9 : b.rel) - (a.rel == null ? -9 : a.rel)).map(a => `<li><div class="hd"><b>${esc(a.n)}</b><span class="mute small">${esc(a.s)}</span><span class="r ${a.nodata ? '' : cls(a.rel)}">${a.nodata ? '–' : pct(a.rel)}</span></div><p>${a.nodata ? 'Kurs fehlt gerade.' : `${a.up ? 'Über' : 'Unter'} der 100-Tage-Linie, ${a.top ? 'auf dem 60-Tage-Hoch' : `${MR.de((1 - a.p / a.hi) * 100, 0)} % unter dem 60-Tage-Hoch`}.${a.buy ? ' <em class="up">Ausbruch.</em>' : ''}`}</p><p><span class="dot ${ALF[a.f][0]}" style="width:10px;height:10px;margin:0 6px 0 0"></span><em>Fundament ${ALF[a.f][1]}:</em> ${esc(a.w)}</p><p class="mute"><em>Risiko:</em> ${esc(a.g)}</p></li>`).join('')}</ul>`).join(''); alBt();
+}
+function alBt() {
+  const lv = S.rot.lv, [a, ad, b, br, bd, y] = AL_BT[lv], f = v => v.toLocaleString('de-AT'), one = v => MR.de(v, 1); if (S.alLv === lv) return; S.alLv = lv;
+  $('alTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1.000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">größter Rückgang</th></tr></thead><tbody><tr><th scope="row">Rotation allein</th><td>${f(a)} $</td><td>−${ad} %</td></tr><tr><th scope="row">mit Chancen-Topf</th><td>${f(Math.round(b / 100) * 100)} $</td><td>−${bd[0]} %</td></tr></tbody></table><p class="small mute" style="max-width:76ch">Risiko „${esc(MR.ROT.lv[lv].name)}“, Mittel über alle Wochentage der Prüfung. Je nach Tag waren es ${f(br[0])} bis ${f(br[1])} $ und höchstens −${bd[1]} %. Gebühren eingerechnet, Steuern nicht.</p>`;
+  $('alTxt').innerHTML = [`<b>Fast alles kam aus 2020 und 2021:</b> Seit 2022 brachte die Rotation mit Topf ${one(y[1])} statt ${one(y[0])} % im Jahr, seit 2024 gar nichts extra. Der Topf ist eine Wette darauf, dass wieder so ein Zyklus kommt.`,
+    '<b>Mehr als die Hälfte der Käufe ging schief,</b> im Schnitt mit −21 %. Dafür hat sich etwa jeder achte Kauf mindestens verdoppelt. Deshalb viele kleine Beträge, Verlierer schnell raus und Gewinner laufen lassen.',
+    '<b>Beispiel Sui:</b> Die Regel hätte im September 2024 gekauft und im Februar 2025 mit +138 % verkauft. Der zweite Versuch im Mai 2026 endete nach drei Wochen mit −32 %.',
+    '<b>Beispiel KI:</b> Render brachte von Oktober 2023 bis Mai 2024 +353 %, Bittensor im Herbst 2024 −10 %.',
+    '<b>Jede Woche in die gerade stärksten Coins wechseln?</b> Auch getestet, in 960 Varianten. Nur 7 % davon waren besser als Bitcoin mit derselben Bremse, vier von zehn endeten mit Verlust.',
+    '<b>Wenn alle von Altcoin-Saison reden, ist es oft zu spät:</b> Liefen in 30 Tagen mehr als die Hälfte der großen Coins besser als Bitcoin, verloren Altcoins in den vier Wochen danach im Mittel 3 %. Sonst gewannen sie 2 %.',
+    'Getestet wurde jede Woche mit den 40 größten Coins von damals, auch mit abgestürzten wie Terra (LUNA). Die Liste hier ist kürzer und mit heutigem Wissen ausgesucht, deshalb kann es anders kommen.'].map(x => `<li>${x}</li>`).join('');
 }
 // Vergleich: 1.000 $ seit 2018
 function roChart() {
@@ -1665,11 +1730,11 @@ $('roAmt').addEventListener('change', e => {
   if (!r.h) { S.rot.amt = v; rotSave(''); return; }
   // Geld dazugelegt oder herausgenommen: zuerst über USDC, sonst über alle Werte anteilig
   const V = rotData().M.V, d = v - V.total, px = rotData().px, h = { ...r.h }; if (!(v > 0) || Math.abs(d) < 0.5) { rotSave(null); return; }
-  const C = h.C + d; if (C >= 0) h.C = C; else { const f = v / (V.total - V.v.C); h.C = 0; for (const k of ['B', 'G', 'A']) if (h[k]) h[k] = { u: V.v[k] * f, p: px[k] }; }
+  const C = h.C + d; if (C >= 0) h.C = C; else { const f = v / (V.total - V.v.C); h.C = 0; for (const k of ['B', 'G', 'A']) if (h[k]) h[k] = { u: V.v[k] * f, p: px[k] }; if (h.X) h.X = Object.fromEntries(Object.entries(h.X).map(([s, q]) => [s, { ...q, u: q.u * f }])); }
   S.rot = { ...r, h, inn: d > 0 ? r.inn + d : r.inn * v / V.total }; rotSave(d > 0 ? `${money0(d)} dazugelegt. Sie warten in USDC, bis die Aufteilung wieder passt.` : `${money0(-d)} herausgenommen.`);
 });
 $('roLv').addEventListener('change', e => { S.rot.lv = e.target.value; rotSave(''); });
-$('roUse').addEventListener('change', e => { const k = e.target.dataset.ro; if (!k) return; S.rot.use[k] = e.target.checked; if (!Object.values(S.rot.use).some(Boolean)) { S.rot.use[k] = true; rotSave('Mindestens ein Wert muss dabei sein.'); return; } rotSave(''); });
+$('roUse').addEventListener('change', e => { const k = e.target.dataset.ro; if (!k) return; S.rot.use[k] = e.target.checked; if (!['B', 'G', 'A'].some(x => S.rot.use[x])) { S.rot.use[k] = true; rotSave('Mindestens Bitcoin, Aktien oder Gold muss dabei sein.'); return; } rotSave(''); });
 
 // ---------- Ausblick bis morgen ----------
 function renderOut() {

@@ -1017,8 +1017,8 @@ const MR = (() => {
   }
   function cleanRot(x) {
     const s = x && typeof x === 'object' ? x : {}, n = v => Math.min(1e9, Math.max(0, +v || 0)), h = s.h && typeof s.h === 'object' && +s.h.t > 0 ? s.h : null, u = s.use || {};
-    return { lv: ROT.lv[s.lv] ? s.lv : 'mid', use: { B: u.B !== false, G: u.G !== false, A: u.A !== false }, amt: n(s.amt), inn: n(s.inn),
-      h: h ? { t: +h.t, t0: +h.t0 > 0 ? +h.t0 : +h.t, C: n(h.C), ...Object.fromEntries(ROT.A.filter(a => h[a.k] && +h[a.k].u > 0 && +h[a.k].p > 0).map(a => [a.k, { u: n(h[a.k].u), p: +h[a.k].p }])) } : null };
+    return { lv: ROT.lv[s.lv] ? s.lv : 'mid', use: { B: u.B !== false, G: u.G !== false, A: u.A !== false, X: u.X !== false }, amt: n(s.amt), inn: n(s.inn),
+      h: h ? { t: +h.t, t0: +h.t0 > 0 ? +h.t0 : +h.t, C: n(h.C), ...altClean(h.X, n), ...Object.fromEntries(ROT.A.filter(a => h[a.k] && +h[a.k].u > 0 && +h[a.k].p > 0).map(a => [a.k, { u: n(h[a.k].u), p: +h[a.k].p }])) } : null };
   }
   // Zielaufteilung. st = { B, G, A: rotStat oder null }, zone = ist Bitcoin in der Kaufzone?
   function rotPlan(st, zone, cfg) {
@@ -1036,27 +1036,99 @@ const MR = (() => {
     const d = de(Math.abs(x.dist) * 100, Math.abs(x.dist) < 0.1 ? 1 : 0) + ' %';
     return x.up ? { c: 'green', text: `${d} über der 200-Tage-Linie, der Trend zeigt nach oben.` } : x.on ? { c: 'yellow', text: `${d} unter der 200-Tage-Linie, aber in der Kaufzone: halber Anteil.` } : { c: 'red', text: `${d} unter der 200-Tage-Linie, das Geld wartet in USDC.` };
   }
-  const ROTN = { B: 'Bitcoin', G: 'Gold', A: 'Aktien', C: 'USDC' };
-  const rotSplit = w => ['B', 'A', 'G', 'C'].filter(k => w[k] > 0.004).map(k => `${ROTN[k]} ${Math.round(w[k] * 100)} %`).join(', ');
-  // Wert des Topfs heute: h = Beträge und Kurse beim letzten Umschichten, px = Kurse jetzt
+  const ROTN = { B: 'Bitcoin', G: 'Gold', A: 'Aktien', X: 'Chancen', C: 'USDC' };
+  const rotSplit = w => ['B', 'A', 'G', 'X', 'C'].filter(k => w[k] > 0.004).map(k => `${ROTN[k]} ${Math.round(w[k] * 100)} %`).join(', ');
+  // Wert des Topfs heute: h = Beträge und Kurse beim letzten Umschichten, px = Kurse jetzt (px.X = Kurse der Altcoins)
   function rotValue(h, px) {
-    const v = { B: 0, G: 0, A: 0, C: h ? h.C : 0 }; if (h) for (const a of ROT.A) { const x = h[a.k]; if (x) v[a.k] = x.u * (px && px[a.k] > 0 ? px[a.k] / x.p : 1); }
-    const total = v.B + v.G + v.A + v.C; return { total, v, w: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, total > 0 ? x / total : 0])) };
+    const v = { B: 0, G: 0, A: 0, X: 0, C: h ? h.C : 0 }, x = {}; if (h) for (const a of ROT.A) { const q = h[a.k]; if (q) v[a.k] = q.u * (px && px[a.k] > 0 ? px[a.k] / q.p : 1); }
+    if (h) for (const [s, q] of Object.entries(h.X || {})) { x[s] = q.u * (px && px.X && px.X[s] > 0 ? px.X[s] / q.p : 1); v.X += x[s]; }
+    const total = v.B + v.G + v.A + v.X + v.C; return { total, v, x, w: Object.fromEntries(Object.entries(v).map(([k, y]) => [k, total > 0 ? y / total : 0])) };
   }
-  // Was ist zu verschieben? Nur wenn ein Wert neu dazukommt, ganz rausfliegt oder sein Anteil um 10 Punkte daneben liegt
-  function rotMoves(plan, cfg, px) {
-    const r = cleanRot(cfg), start = !r.h, V = start ? { total: r.amt, v: { B: 0, G: 0, A: 0, C: r.amt }, w: { B: 0, G: 0, A: 0, C: 1 } } : rotValue(r.h, px), tgt = { ...plan.w };
+  // Was ist zu verschieben? Nur wenn ein Wert neu dazukommt, ganz rausfliegt oder sein Anteil um 10 Punkte daneben liegt. ap = altPlan (Chancen-Topf), falls schon berechnet
+  // tgt = Aufteilung nach der Regel, to = Aufteilung nach diesen Schritten, X = Beträge der Altcoins danach
+  function rotMoves(plan, cfg, px, ap) {
+    const r = cleanRot(cfg), start = !r.h, V = start ? { total: r.amt, v: { B: 0, G: 0, A: 0, X: 0, C: r.amt }, x: {}, w: { B: 0, G: 0, A: 0, X: 0, C: 1 } } : rotValue(r.h, px), T = V.total, K = ['B', 'G', 'A'];
+    const { X, moves: alt, xs } = altMoves(ap, r, V), tgt = { B: plan.w.B * (1 - xs), G: plan.w.G * (1 - xs), A: plan.w.A * (1 - xs), X: xs };
     for (const x of plan.rows) if (x.nodata) tgt[x.k] = V.w[x.k]; // ohne Kurs nichts verschieben
-    tgt.C = Math.max(0, 1 - tgt.B - tgt.G - tgt.A);
-    const K = ['B', 'G', 'A'], flip = K.filter(k => (tgt[k] > 0) !== (V.w[k] > 0.001)), dev = Math.max(...K.map(k => Math.abs(tgt[k] - V.w[k]))), act = start ? r.amt > 0 : flip.length > 0 || dev > ROT.band;
-    const moves = act ? K.map(k => ({ k, name: ROT.A.find(a => a.k === k).name, d: (tgt[k] - V.w[k]) * V.total, all: tgt[k] === 0 })).filter(m => Math.abs(m.d) > Math.max(1, V.total * 0.005)).sort((a, b) => a.d - b.d) : [];
-    return { act: act && (start || moves.length > 0), start, V, tgt, moves, flip };
+    tgt.C = Math.max(0, 1 - tgt.B - tgt.G - tgt.A - xs);
+    const flip = K.filter(k => (tgt[k] > 0) !== (V.w[k] > 0.001)), dev = Math.max(...K.map(k => Math.abs(tgt[k] - V.w[k]))); let core = start ? r.amt > 0 : flip.length > 0 || dev > ROT.band;
+    const mv = to => K.map(k => ({ k, name: ROT.A.find(a => a.k === k).name, d: (to[k] - V.w[k]) * T, all: to[k] === 0 })).filter(m => Math.abs(m.d) > Math.max(1, T * 0.005));
+    let to = tgt, moves = core ? mv(tgt) : []; if (core && !start && !moves.length) core = false;
+    if (!core && !start) { // Bitcoin, Gold und Aktien bleiben. Altcoins zahlt das USDC, reicht es nicht, der größte Anteil
+      to = { ...V.w, X: xs }; to.C = 1 - to.B - to.G - to.A - xs; if (to.C < -1e-9 && alt.length) { const k = K.slice().sort((a, b) => to[b] - to[a])[0]; to[k] = Math.max(0, to[k] + to.C); moves = mv(to); } to.C = Math.max(0, 1 - to.B - to.G - to.A - xs);
+    }
+    moves = moves.concat(alt).sort((a, b) => (a.d > 0) - (b.d > 0) || Math.abs(b.d) - Math.abs(a.d)); return { act: core || alt.length > 0, start, core, V, tgt, to, X, moves, flip };
   }
-  // „Erledigt“: neue Aufteilung zu den Kursen von jetzt merken
+  // „Erledigt“: neue Aufteilung zu den Kursen von jetzt merken. Bei Altcoins bleiben Kaufkurs (e) und Kauftag (t) stehen
   function rotDone(cfg, M, px, now) {
-    const r = cleanRot(cfg), h = { t: now, t0: r.h ? r.h.t0 : now, C: M.tgt.C * M.V.total }; for (const a of ROT.A) if (M.tgt[a.k] > 0 && px[a.k] > 0) h[a.k] = { u: M.tgt[a.k] * M.V.total, p: px[a.k] };
-    return cleanRot({ ...r, h, inn: r.h ? r.inn : M.V.total });
+    const r = cleanRot(cfg), T = M.V.total, old = (r.h && r.h.X) || {}, h = { t: now, t0: r.h ? r.h.t0 : now, C: M.to.C * T, X: {} }; for (const a of ROT.A) if (M.to[a.k] > 0) { if (px[a.k] > 0) h[a.k] = { u: M.to[a.k] * T, p: px[a.k] }; else if (r.h && r.h[a.k]) h[a.k] = r.h[a.k]; }
+    for (const [s, u] of Object.entries(M.X)) { const p = px.X && px.X[s] > 0 ? px.X[s] : null; if (p) h.X[s] = { u, p, e: old[s] ? old[s].e : p, t: old[s] ? old[s].t : now }; else if (old[s]) h.X[s] = old[s]; }
+    return cleanRot({ ...r, h, inn: r.h ? r.inn : T });
   }
+
+  // ---------- Chancen-Topf: kleine Beträge in starke Altcoins ----------
+  // Teil der Rotation, geprüft einmal pro Woche mit dem Wochenschluss. Offen ist er nur, solange Bitcoin über seiner 100-Tage-Linie schließt.
+  // Kauf: höchster Schluss seit 60 Tagen, über der eigenen 100-Tage-Linie und 90 Tage lang stärker als Bitcoin. Je Coin 1, 2 oder 3 % vom ganzen Topf, höchstens 5 Coins, höchstens 2 je Thema.
+  // Verkauf: Coin oder Bitcoin schließt unter der 100-Tage-Linie. Wächst ein Coin auf mehr als das Dreifache des Startanteils, wird der Teil darüber verkauft.
+  // Test 2018 bis Dezember 2026 (jede Woche die 40 größten Coins von damals, auch abgestürzte, 0,4 % Kosten je Seite): tests/research/alt
+  // f = Fundament (2 stark, 1 mittel, 0 schwach), Stand ALT.t: Einnahmen, Nutzung und ob beim Coin etwas davon ankommt. Es dient nur der Auswahl und Information, gekauft wird nach dem Trend
+  const ALT = {
+    s: { low: 0.01, mid: 0.02, high: 0.03 }, max: 5, per: 2, cut: 3, n: 100, hi: 60, r: 90, t: Date.UTC(2026, 11, 23),
+    T: [ // l = Lage des Themas, gleicher Stand
+      { k: 'ki', name: 'KI', l: 'Die KI-Blase hat schon Luft verloren: Nvidia fiel von Oktober bis Dezember 2026 um 50 %, und KI-Coins sanken im November stärker als Bitcoin. Setzt das Thema wieder an, zeigt es der Trend.' },
+      { k: 'rwa', name: 'Tokenisierung (RWA)', l: 'Aktien, Anleihen und Fonds auf der Blockchain sind 2026 bis November um 85 % auf 31 Mrd. $ gewachsen. Die Coins hatten bisher wenig davon, weil die Gebühren meist bei den Firmen bleiben.' },
+      { k: 'l1', name: 'Blockchains', l: 'Viel Nutzung haben Ethereum, Solana, BNB und Tron. Bei Sui, Avalanche und XRP ist sie im Verhältnis zum Preis klein.' },
+      { k: 'defi', name: 'Börsen und Kredite (DeFi)', l: 'Projekte mit echten Einnahmen, die eigene Coins zurückkaufen, liefen 2026 meist besser als Bitcoin.' }
+    ],
+    A: [
+      { s: 'NEAR', n: 'Near', t: 'ki', f: 0, w: 'Blockchain für KI-Agenten, nach Marktwert der größte KI-Coin. In den Anwendungen liegen aber nur rund 100 Mio. $.', g: 'Die Nutzung ist klein für einen Marktwert von rund 3 Mrd. $.' },
+      { s: 'TAO', n: 'Bittensor', t: 'ki', f: 1, w: 'Netzwerk, in dem KI-Modelle gegeneinander antreten und in TAO bezahlt werden. Einnahmen hochgerechnet rund 32 Mio. $ im Jahr.', g: 'Die Einnahmen sind zuletzt gesunken.' },
+      { s: 'RENDER', n: 'Render', t: 'ki', f: 1, w: 'Vermietet Rechenleistung von Grafikkarten für 3D und KI. Seit 20. Dezember entstehen 23 % weniger neue Coins.', g: 'Einer der kleinsten Coins hier, schwankt stark.' },
+      { s: 'VVV', n: 'Venice', t: 'ki', f: 1, kr: 1, w: 'KI-Chat mit Fokus auf Privatsphäre. Umsatz nach eigenen Angaben über 100 Mio. $ im Jahr, ein kleiner Teil kauft VVV zurück.', g: '2026 schon rund 1.500 % gestiegen, und es entstehen mehr neue Coins, als verschwinden.' },
+      { s: 'LINK', n: 'Chainlink', t: 'rwa', f: 1, w: 'Liefert Kurse und Daten an Blockchains und Banken. Einnahmen werden in LINK getauscht und zurückgelegt, zuletzt rund 4,5 Mio. $ im Monat.', g: 'Gemessen am Marktwert ist das noch wenig.' },
+      { s: 'ONDO', n: 'Ondo', t: 'rwa', f: 1, w: 'Größter Anbieter tokenisierter Anlagen mit rund 4 Mrd. $. Die Gebühren kommen bisher nicht beim Coin an.', g: 'Erst rund die Hälfte aller Coins ist im Umlauf, der Rest kann den Kurs drücken.' },
+      { s: 'XLM', n: 'Stellar', t: 'rwa', f: 1, w: 'Zahlungsnetz, auf dem rund 13 % der tokenisierten Anlagen liegen.', g: 'Fast keine Gebühren: gut für Nutzer, aber der Coin hat wenig davon.' },
+      { s: 'CC', n: 'Canton', t: 'rwa', f: 1, kr: 1, w: 'Blockchain für Banken und Fonds, auf der Anlagen vertraulich gehandelt werden können.', g: 'Noch jung, ich habe kaum unabhängige Zahlen gefunden.' },
+      { s: 'ETH', n: 'Ethereum', t: 'l1', f: 2, w: 'Mit Abstand größte Blockchain für Anwendungen: 32,5 Mrd. $ liegen dort, dazu 37 % der tokenisierten Anlagen.', g: 'Die Gebühren sind niedrig, beim Coin kommt weniger an als früher.' },
+      { s: 'SOL', n: 'Solana', t: 'l1', f: 2, w: 'Schnelle, günstige Blockchain. Anwendungen mit 4 Mrd. $ nehmen dort rund 2 Mio. $ am Tag ein.', g: 'Lebt stark vom Handel, in ruhigen Zeiten sinken die Einnahmen.' },
+      { s: 'BNB', n: 'BNB', t: 'l1', f: 2, w: 'Blockchain rund um die Börse Binance: 3,5 Mrd. $ in Anwendungen und 19 % der tokenisierten Anlagen.', g: 'Hängt an Binance, auch bei Ärger mit Behörden.' },
+      { s: 'TRX', n: 'Tron', t: 'l1', f: 2, w: 'Wichtiges Netz zum Verschicken von Dollar-Coins: rund 90 Mrd. $ liegen dort, die Gebühren machen etwa 0,7 Mio. $ am Tag aus.', g: 'Stark von einer Person geprägt, dem Gründer Justin Sun.' },
+      { s: 'XRP', n: 'XRP', t: 'l1', f: 0, w: 'Zahlungsnetz rund um die Firma Ripple. In den Anwendungen liegen nur rund 25 Mio. $.', g: 'Gemessen am Marktwert von über 40 Mrd. $ ist die Nutzung winzig.' },
+      { s: 'AVAX', n: 'Avalanche', t: 'l1', f: 0, w: 'Blockchain, auf der Firmen eigene Netze bauen. Rund 410 Mio. $ in Anwendungen.', g: 'Gebühren unter 8.000 $ am Tag, das ist sehr wenig.' },
+      { s: 'SUI', n: 'Sui', t: 'l1', f: 0, w: 'Schnelle Blockchain und einer der großen Gewinner von 2024. Rund 350 Mio. $ in Anwendungen.', g: 'Gebühren unter 3.000 $ am Tag, der Kurs liegt 89 % unter dem Hoch vom Jänner 2025.' },
+      { s: 'HYPE', n: 'Hyperliquid', t: 'defi', f: 2, kr: 1, w: 'Handelsbörse auf der Blockchain. Fast alle Einnahmen kaufen HYPE zurück, zuletzt 88,5 Mio. $ in 30 Tagen.', g: 'Laufend kommen gesperrte Coins frei, und die Konkurrenz wächst.' },
+      { s: 'SKY', n: 'Sky (früher Maker)', t: 'defi', f: 2, w: 'Gibt den Dollar-Coin USDS aus. Rund 12 Mio. $ in 30 Tagen gehen in Rückkäufe und an die Halter.', g: 'Der Gewinn hängt an den Zinsen.' },
+      { s: 'UNI', n: 'Uniswap', t: 'defi', f: 2, w: 'Große Tauschbörse auf Ethereum. Gebühren kaufen UNI zurück, 2026 bisher rund 73 Mio. $.', g: 'Der Kurs fiel 2026 trotzdem um 24 %.' },
+      { s: 'JUP', n: 'Jupiter', t: 'defi', f: 2, w: 'Große Handels-App auf Solana. Die Hälfte der Einnahmen kauft JUP zurück, 2026 bisher rund 34 Mio. $.', g: 'Hängt am Handel auf Solana.' },
+      { s: 'AAVE', n: 'Aave', t: 'defi', f: 1, w: 'Große Kreditplattform mit rund 19 Mio. $ Einnahmen in 30 Tagen. Bei den Haltern kommt bisher wenig davon an.', g: 'In einem Crash drohen Kreditausfälle.' }
+    ]
+  };
+  const altOf = s => ALT.A.find(a => a.s === s) || { s, n: s, t: '?' };
+  const altClean = (x, n) => { const X = Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([s, q]) => /^[A-Z0-9]{1,10}$/.test(s) && q && +q.u > 0 && +q.p > 0).slice(0, 10).map(([s, q]) => [s, { u: n(q.u), p: +q.p, e: +q.e > 0 ? +q.e : +q.p, t: +q.t > 0 ? +q.t : 0 }])); return Object.keys(X).length ? { X } : {}; };
+  // Aus Tagesschlüssen vor asOf: letzter Schluss, 100-Tage-Linie, höchster Schluss der 60 Tage und Veränderung in 90 Tagen
+  function altStat(k, asOf) {
+    const x = (k || []).filter(r => r.c > 0 && r.t < (asOf || Infinity)), n = x.length; if (n <= ALT.n) return null;
+    let s = 0, h = 0; for (let i = n - ALT.n; i < n; i++) s += x[i].c; for (let i = n - ALT.hi; i < n; i++) h = Math.max(h, x[i].c);
+    const f = v => +v.toPrecision(6), p = x[n - 1].c; return { p: f(p), sma: f(s / ALT.n), hi: f(h), r: +(p / x[n - 1 - ALT.r].c - 1).toFixed(4), d: x[n - 1].t };
+  }
+  // c = { BTC: altStat, SUI: altStat, … } vom Wochenschluss
+  function altPlan(c, cfg) {
+    const r = cleanRot(cfg), b = c && c.BTC; if (!b) return null; const open = b.p > b.sma;
+    const rows = ALT.A.map(a => { const x = c[a.s]; if (!x) return { ...a, nodata: true, buy: false }; const rel = (1 + x.r) / (1 + b.r) - 1, up = x.p > x.sma, top = x.p >= x.hi * 0.9999; return { ...a, ...x, rel, up, top, gap: x.hi / x.p - 1, buy: open && up && top && rel > 0 }; }), ok = rows.filter(x => !x.nodata);
+    const T = ALT.T.map(t => { const L = ok.filter(x => x.t === t.k).sort((a, z) => z.rel - a.rel), m = L.length >> 1; return { ...t, n: L.length, best: L[0] || null, rel: L.length ? (L.length % 2 ? L[m].rel : (L[m - 1].rel + L[m].rel) / 2) : null }; }).sort((a, z) => (z.rel == null ? -9 : z.rel) - (a.rel == null ? -9 : a.rel));
+    return { open, btc: { p: b.p, sma: b.sma, dist: b.p / b.sma - 1, r: b.r, d: b.d }, rows, themes: T, cand: ok.filter(x => x.buy).sort((a, z) => z.rel - a.rel), n: ok.length, share: ALT.s[r.lv], cut: ALT.s[r.lv] * ALT.cut };
+  }
+  // Schritte für den Chancen-Topf: verkaufen, Gewinn mitnehmen, kaufen. Ohne Daten bleibt alles, wie es ist
+  function altMoves(ap, r, V) {
+    const T = V.total, U = T > 0 ? T : 1, X = { ...V.x }, moves = [], add = (s, d, why, all) => moves.push({ k: 'X', s, name: altOf(s).n, d, all: !!all, why });
+    const off = !r.use.X; if (ap || off) for (const s of Object.keys(X)) {
+      const y = ap && ap.rows.find(q => q.s === s), why = off ? 'aus' : !ap.open ? 'btc' : !y ? 'liste' : y.nodata ? null : !y.up ? 'linie' : null, over = ap ? X[s] - ap.cut * U : 0;
+      if (why) { add(s, -X[s], why, true); delete X[s]; } else if (over > Math.max(1, U * 0.005)) { add(s, -over, 'gewinn'); X[s] -= over; }
+    }
+    if (ap && !off && ap.open) for (const c of ap.cand) { const L = Object.keys(X); if (X[c.s] || L.length >= ALT.max || L.filter(s => altOf(s).t === c.t).length >= ALT.per) continue; X[c.s] = ap.share * U; if (T > 0) add(c.s, X[c.s], 'neu'); }
+    return { X, moves, xs: Object.values(X).reduce((a, x) => a + x, 0) / U };
+  }
+  const ALT_WHY = { aus: 'Chancen-Topf ausgeschaltet', btc: 'Bitcoin ist unter seiner 100-Tage-Linie', liste: 'nicht mehr auf der Liste', linie: 'unter seiner 100-Tage-Linie', gewinn: 'Gewinn mitnehmen', neu: 'neuer Ausbruch, stärker als Bitcoin' };
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
   function newsTop(items, now, syms = [], max = 3) {
@@ -1554,6 +1626,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;
