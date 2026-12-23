@@ -35,7 +35,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.11';
+const VERSION = '2026-12-23.12';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -149,11 +149,11 @@ function parseFred(csv, mode) {
   }
   return { v: last.v, chg: mode === 'pct' ? (last.v / prev.v - 1) * 100 : last.v - prev.v, d: last.d };
 }
-// S&P 500 als ETF-Token SPYx bei Kraken: Ersatz, falls FRED nicht antwortet. Er kostet rund ein Zehntel des Index, deshalb mal zehn
-async function spyKraken(B, now) {
-  const j = await B.json('https://api.kraken.com/0/public/OHLC?pair=SPYxUSD&interval=1440&asset_class=tokenized_asset');
+// US-Börsen als ETF-Token bei Kraken: Ersatz, weil FRED von Cloudflare aus oft nicht antwortet. SPYx kostet rund ein Zehntel des S&P 500, deshalb mal zehn
+async function tokKraken(B, now, pair, mult) {
+  const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1440&asset_class=tokenized_asset`);
   const rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error((j.error || []).join(', ') || 'keine Kerzen');
-  const k = rows[1].map(r => ({ t: r[0] * 1000, c: +r[4] * 10 })).filter(r => ![0, 6].includes(new Date(r.t).getUTCDay())), done = k.filter(r => r.t + 864e5 <= now), a = done[done.length - 1], b = done[done.length - 2];
+  const k = rows[1].map(r => ({ t: r[0] * 1000, c: +r[4] * mult })).filter(r => ![0, 6].includes(new Date(r.t).getUTCDay())), done = k.filter(r => r.t + 864e5 <= now), a = done[done.length - 1], b = done[done.length - 2];
   return { v: +a.c.toFixed(1), chg: (a.c / b.c - 1) * 100, d: new Date(a.t).toISOString().slice(0, 10), rs: rotOf(done, now, true), src: 'Kraken' };
 }
 async function loadMacro(B, now, old) {
@@ -161,8 +161,10 @@ async function loadMacro(B, now, old) {
   const res = await Promise.all(FRED.map(f => B.text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${f.id}&cosd=${cosd}`, {}, 12000)
     .then(csv => ({ ...f, ...parseFred(csv, f.mode), ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true), src: 'FRED' } : {}) })).catch(e => { bad.push(f.id + ': ' + String(e.message).slice(0, 40)); return (old && old.items || []).find(x => x.id === f.id) || null; })));
   const n = FRED.findIndex(f => f.id === 'SP500');
-  if (!res[n] || !res[n].rs || res[n].rs.w !== week) { try { const x = await spyKraken(B, now); if (x.rs) res[n] = { ...FRED[n], ...x }; else bad.push('SPYx: zu wenig Tage'); } catch (e) { bad.push('SPYx: ' + String(e.message).slice(0, 40)); } }
-  return { t: now, v: 3, bad, items: res.filter(Boolean) };
+  if (!res[n] || !res[n].rs || res[n].rs.w !== week) { try { const x = await tokKraken(B, now, 'SPYxUSD', 10); if (x.rs) res[n] = { ...FRED[n], ...x }; else bad.push('SPYx: zu wenig Tage'); } catch (e) { bad.push('SPYx: ' + String(e.message).slice(0, 40)); } }
+  const q = FRED.findIndex(f => f.id === 'NASDAQCOM');
+  if (!res[q] || res[q].name !== FRED[q].name || bad.some(x => x.startsWith('NASDAQCOM'))) { try { const { rs, ...x } = await tokKraken(B, now, 'QQQxUSD', 1); res[q] = { ...FRED[q], ...x, name: 'Nasdaq 100 (QQQ)', unit: '$' }; } catch (e) { bad.push('QQQx: ' + String(e.message).slice(0, 40)); } }
+  return { t: now, v: 4, bad, items: res.filter(Boolean) };
 }
 
 // ---------- Telegram ----------
@@ -533,7 +535,7 @@ function eveText(o) {
   // 6. Markt und Nachrichten
   const m = state.market || {}, fg = cache.fg, sx = (cache.macro && cache.macro.items || []).filter(x => ['SP500', 'NASDAQCOM'].includes(x.id)), nw = MR.newsTop(items, now, trades.map(t => t.sym), 3);
   L.push('', '<b>📊 Markt und Nachrichten</b>', `Marktlage ${m.score == null ? '–' : m.score}/100, ${esc(m.verdict || '')}${fg ? ` · Fear &amp; Greed ${fg.value} (${esc(MR.FG_DE[fg.cls] || fg.cls)}${fg.y != null ? `, gestern ${fg.y}` : ''})` : ''}`);
-  if (sx.length) L.push('US-Börsen zuletzt: ' + sx.map(x => `${esc(x.name)} ${MR.sg(x.chg, 1)} %`).join(', '));
+  if (sx.length) L.push('US-Börsen zuletzt: ' + sx.map(x => `${esc(x.name.replace(/ \(.*/, ''))} ${MR.sg(x.chg, 1)} %`).join(', '));
   if (nw.n) L.push(`${nw.n} Meldungen in 24 Stunden: ${nw.pos} positiv, ${nw.neg} negativ`); else L.push('Keine passenden Meldungen in den letzten 24 Stunden.');
   for (const it of nw.top) L.push(`• <a href="${esc(it.link)}">${esc(it.title)}</a> (${esc(it.src)})`);
 
@@ -733,7 +735,7 @@ async function run(env, now = Date.now(), ctx = null) {
   const side = [];
   if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=8').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification, y: j.data[1] ? +j.data[1].value : null, w: j.data[7] ? +j.data[7].value : null }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
   const spOk = m => { const x = m.items.find(x => x.id === 'SP500'); return !!(x && x.rs && x.rs.w === MR.rotWeek(now)); }; // ohne S&P 500 öfter versuchen
-  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 3 || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 4 || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
   if (!cache.news || (!busy && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
     const ok = groups.filter(Boolean);
     if (ok.length) cache.news = { t: now, ok: ok.length, items: ok.flat().sort((a, b) => b.t - a.t).slice(0, 80) };
