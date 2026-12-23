@@ -270,7 +270,10 @@ const MR = (() => {
   const CPI = ['2027-01-13', '2027-02-11', '2027-03-10', '2027-04-13', '2027-05-12', '2027-06-10', '2027-07-14', '2027-08-11', '2027-09-14', '2027-10-14', '2027-11-10', '2027-12-10'];
   const NFP = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'];
   const FOMC = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'];
+  // PCE-Inflation (Lieblingsmaß der Fed), oft zusammen mit dem BIP; Quelle: Terminplan des BEA
+  const PCE = ['2026-12-23', '2027-01-28', '2027-02-25', '2027-05-27', '2027-08-25', '2027-09-30', '2027-10-28', '2027-12-22'];
   const EV_INFO = {
+    pce: 'Inflationsmaß, auf das die Fed am meisten schaut, dazu oft Wirtschaftswachstum. Höher als erwartet ist kurzfristig oft schlecht für Krypto und Gold. Bewegt meist weniger als CPI oder Fed.',
     cpi: 'Verbraucherpreise. Höher als erwartet heißt meist länger hohe Zinsen und ist kurzfristig oft schlecht für Krypto und Gold.',
     nfp: 'Neue Jobs außerhalb der Landwirtschaft. In den Minuten nach der Veröffentlichung springen die Kurse oft stark.',
     fomc: 'Zinsentscheidung der US-Notenbank, eine halbe Stunde später Pressekonferenz. Der wichtigste Termin für alle Risiko-Anlagen.',
@@ -280,6 +283,7 @@ const MR = (() => {
     return [
       ...CPI.map(d => ({ id: 'cpi' + d, type: 'cpi', name: 'US-Inflation (CPI)', t: et(d, 8, 30), impact: 'hoch' })),
       ...NFP.map(d => ({ id: 'nfp' + d, type: 'nfp', name: 'US-Arbeitsmarkt (NFP)', t: et(d, 8, 30), impact: 'hoch' })),
+      ...PCE.map(d => ({ id: 'pce' + d, type: 'pce', name: 'US-Inflation (PCE)', t: et(d, 8, 30), impact: 'mittel' })),
       ...FOMC.map(d => ({ id: 'fomc' + d, type: 'fomc', name: 'Fed-Zinsentscheid', t: et(d, 14, 0), impact: 'hoch' })),
       { id: 'fomcs2027-10-27', type: 'fomcs', name: 'Fed-Strategiesitzung', t: et('2027-10-27', 14, 0), impact: 'mittel' }
     ].sort((a, b) => a.t - b.t);

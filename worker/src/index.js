@@ -32,7 +32,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-22.9';
+const VERSION = '2026-12-23.1';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -378,8 +378,8 @@ function dailyText(o) {
   if (setups.length) todo.push(`👀 Kurzfristige Signale, nur zum Beobachten: ${setups.slice(0, 5).map(c => `${esc(c.name)} ${c.code === 'short' ? 'Short' : /Kauf/.test(c.label) ? 'Kauf' : 'Long'} (${c.total})`).join(', ')}`);
 
   // 4. Termine
-  const evs = MR.events().filter(e => e.impact === 'hoch' && viennaParts(e.t).day === vp.day && e.t > now - 3600e3);
-  for (const e of evs) todo.push(`⚠️ <b>${viennaParts(e.t).time} Uhr ${esc(e.name)}</b>: ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.`);
+  const evs = MR.events().filter(e => ['hoch', 'mittel'].includes(e.impact) && viennaParts(e.t).day === vp.day && e.t > now - 3600e3);
+  for (const e of evs) todo.push(`⚠️ <b>${viennaParts(e.t).time} Uhr ${esc(e.name)}</b>: ${e.impact === 'hoch' ? 'ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' : 'kann die Kurse kurz bewegen. Rund um die Uhrzeit nicht neu einsteigen, Stops prüfen.'}`);
   if (!evs.length) todo.push('📅 Heute keine wichtigen US-Termine.');
   todo.forEach((t, i) => L.push(`${i + 1}. ${t}`));
   // Solange der Plan noch die Beispielwerte hat, dazusagen
