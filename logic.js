@@ -1115,7 +1115,7 @@ const MR = (() => {
   function altPlan(c, cfg) {
     const r = cleanRot(cfg), b = c && c.BTC; if (!b) return null; const open = b.p > b.sma;
     const rows = ALT.A.map(a => { const x = c[a.s]; if (!x) return { ...a, nodata: true, buy: false }; const rel = (1 + x.r) / (1 + b.r) - 1, up = x.p > x.sma, top = x.p >= x.hi * 0.9999; return { ...a, ...x, rel, up, top, gap: x.hi / x.p - 1, buy: open && up && top && rel > 0 }; }), ok = rows.filter(x => !x.nodata);
-    const T = ALT.T.map(t => { const L = ok.filter(x => x.t === t.k).sort((a, z) => z.rel - a.rel), m = L.length >> 1; return { ...t, n: L.length, best: L[0] || null, rel: L.length ? (L.length % 2 ? L[m].rel : (L[m - 1].rel + L[m].rel) / 2) : null }; }).sort((a, z) => (z.rel == null ? -9 : z.rel) - (a.rel == null ? -9 : a.rel));
+    const T = ALT.T.map(t => { const L = ok.filter(x => x.t === t.k).sort((a, z) => z.rel - a.rel), m = L.length >> 1; return { ...t, n: L.length, best: L[0] || null, rel: L.length ? (L.length % 2 ? L[m].rel : (L[m - 1].rel + L[m].rel) / 2) : null }; }).map(x => ({ ...x, r: x.rel == null ? null : (1 + x.rel) * (1 + b.r) - 1 })).sort((a, z) => (z.rel == null ? -9 : z.rel) - (a.rel == null ? -9 : a.rel));
     return { open, btc: { p: b.p, sma: b.sma, dist: b.p / b.sma - 1, r: b.r, d: b.d }, rows, themes: T, cand: ok.filter(x => x.buy).sort((a, z) => z.rel - a.rel), n: ok.length, share: ALT.s[r.lv], cut: ALT.s[r.lv] * ALT.cut };
   }
   // Schritte für den Chancen-Topf: verkaufen, Gewinn mitnehmen, kaufen. Ohne Daten bleibt alles, wie es ist
