@@ -35,7 +35,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.10';
+const VERSION = '2026-12-23.11';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -149,11 +149,20 @@ function parseFred(csv, mode) {
   }
   return { v: last.v, chg: mode === 'pct' ? (last.v / prev.v - 1) * 100 : last.v - prev.v, d: last.d };
 }
+// S&P 500 als ETF-Token SPYx bei Kraken: Ersatz, falls FRED nicht antwortet. Er kostet rund ein Zehntel des Index, deshalb mal zehn
+async function spyKraken(B, now) {
+  const j = await B.json('https://api.kraken.com/0/public/OHLC?pair=SPYxUSD&interval=1440&asset_class=tokenized_asset');
+  const rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error((j.error || []).join(', ') || 'keine Kerzen');
+  const k = rows[1].map(r => ({ t: r[0] * 1000, c: +r[4] * 10 })).filter(r => ![0, 6].includes(new Date(r.t).getUTCDay())), done = k.filter(r => r.t + 864e5 <= now), a = done[done.length - 1], b = done[done.length - 2];
+  return { v: +a.c.toFixed(1), chg: (a.c / b.c - 1) * 100, d: new Date(a.t).toISOString().slice(0, 10), rs: rotOf(done, now, true), src: 'Kraken' };
+}
 async function loadMacro(B, now, old) {
-  const cosd = new Date(now - 420 * 864e5).toISOString().slice(0, 10);
+  const cosd = new Date(now - 420 * 864e5).toISOString().slice(0, 10), bad = [], week = MR.rotWeek(now);
   const res = await Promise.all(FRED.map(f => B.text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${f.id}&cosd=${cosd}`, {}, 12000)
-    .then(csv => ({ ...f, ...parseFred(csv, f.mode), ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true) } : {}) })).catch(() => (old && old.items || []).find(x => x.id === f.id) || null)));
-  return { t: now, v: 2, items: res.filter(Boolean) };
+    .then(csv => ({ ...f, ...parseFred(csv, f.mode), ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true), src: 'FRED' } : {}) })).catch(e => { bad.push(f.id + ': ' + String(e.message).slice(0, 40)); return (old && old.items || []).find(x => x.id === f.id) || null; })));
+  const n = FRED.findIndex(f => f.id === 'SP500');
+  if (!res[n] || !res[n].rs || res[n].rs.w !== week) { try { const x = await spyKraken(B, now); if (x.rs) res[n] = { ...FRED[n], ...x }; else bad.push('SPYx: zu wenig Tage'); } catch (e) { bad.push('SPYx: ' + String(e.message).slice(0, 40)); } }
+  return { t: now, v: 3, bad, items: res.filter(Boolean) };
 }
 
 // ---------- Telegram ----------
@@ -723,7 +732,8 @@ async function run(env, now = Date.now(), ctx = null) {
   // Stimmung (stündlich), Nachrichten (halbstündlich), Wirtschaftsdaten (alle 6 Std.)
   const side = [];
   if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=8').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification, y: j.data[1] ? +j.data[1].value : null, w: j.data[7] ? +j.data[7].value : null }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
-  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 2 || MR.rotWeek(cache.macro.t) !== MR.rotWeek(now)))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  const spOk = m => { const x = m.items.find(x => x.id === 'SP500'); return !!(x && x.rs && x.rs.w === MR.rotWeek(now)); }; // ohne S&P 500 öfter versuchen
+  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 3 || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
   if (!cache.news || (!busy && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
     const ok = groups.filter(Boolean);
     if (ok.length) cache.news = { t: now, ok: ok.length, items: ok.flat().sort((a, b) => b.t - a.t).slice(0, 80) };
@@ -966,6 +976,7 @@ async function handle(req, env, ctx) {
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
       `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
+      (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 4).join('; ')}` : ''}` : 'noch keine'}`; })(),
       `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
