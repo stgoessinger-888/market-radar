@@ -15,7 +15,7 @@ Kein Trading-Bot und keine Anlageberatung – die App hilft bei der Entscheidung
 - **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram.
 - **Abend-Update:** jeden Tag (Standard 21 Uhr Wien) per Telegram: Check der offenen Trades, Ausblick bis zum nächsten Abend, Termine, Regeln, Nachrichten und die Kontrolle der letzten Prognose. Mit `/ausblick` kommt es sofort.
 - **Ausblick:** Bereich, in dem der Kurs mit rund 80 % Wahrscheinlichkeit bleibt (nächste 24 Stunden und 7 Tage), aus den Tagesspannen der letzten 1, 5, 22 und 90 Tage und dem Wochentag. Kein Kursziel, weil sich die Richtung des nächsten Tages nicht vorhersagen ließ.
-- **Trade-Check:** Stop oder Ziel erreicht, Stop fehlt, Stop nachziehen (ab +1 R knapp hinter Hoch oder Tief der letzten 3 Tage, nie lockerer), Trend gebrochen, Risikomeldung, Gegenwind bei den Indikatoren. Sonst: laufen lassen.
+- **Trade-Check:** Stop oder Ziel erreicht, Stop fehlt, Stop nachziehen (ab +1 R knapp hinter Hoch oder Tief der letzten 3 Tage, nie lockerer), Trend gebrochen, Risikomeldung, Gegenwind bei den Indikatoren. Sonst: laufen lassen. Erreicht der Kurs zwischendurch Stop oder Ziel, kommt innerhalb von 15 Minuten eine Telegram-Nachricht.
 
 ## Was die Tests ergeben haben (Bitcoin, Stand 22.12.2026)
 - Bereich für 24 Stunden: an 3.637 Abenden seit 2017 zu 81 % eingehalten, in jedem Jahr zwischen 77 und 84 % (`check_out.js`).

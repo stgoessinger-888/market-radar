@@ -33,7 +33,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.5';
+const VERSION = '2026-12-23.6';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -44,7 +44,7 @@ const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
 const DEFAULTS = {
   wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
-  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, results: true, lt: true }, updated: 0
+  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, mine: true, results: true, lt: true }, updated: 0
 };
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
@@ -213,6 +213,7 @@ function helpText() {
     '🟠 Ausstieg prüfen / Verkauf prüfen: Der Trend dreht gegen deine eingetragene Position.',
     '☀️ Daily Update: jeden Morgen, was heute zu tun ist. Bitcoin nachkaufen ja oder nein, Portfolio, Trading, Termine.',
     '🌙 Abend-Update: Ausblick bis zum nächsten Abend und ein Check deiner offenen Trades (Stop nachziehen, laufen lassen, schließen).',
+    '🎯 Eigene Trades: Sobald der Kurs deinen Stop oder dein Ziel erreicht, kommt innerhalb von 15 Minuten eine Nachricht.',
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
@@ -654,6 +655,25 @@ async function run(env, now = Date.now(), ctx = null) {
       const ok = e.r > 0, what = { ziel: 'Ziel erreicht', stop: 'Stop erreicht', trail: 'Nachgezogener Stop erreicht', zeit: 'Zeit abgelaufen' }[e.status];
       await tgSend(B, env, chat, `${ok ? '✅' : '❌'} <b>${esc(MR.meta(e.sym).name)} ${e.dir === 1 ? (e.spot ? 'Kauf' : 'Long') : 'Short'}</b> vom ${viennaParts(e.t).label}: ${what}, ${e.r > 0 ? '+' : e.r < 0 ? '−' : '±'}${de(Math.abs(e.r), 2)} R`);
     }
+  }
+  // Eigene Trades: sofort melden, wenn der Kurs Stop oder Ziel erreicht (je Trade und Eintrag nur einmal).
+  // Beim Trend-Trade zählt der Stop erst zum Tagesschluss, deshalb meldet ihn das Daily Update
+  if (chat && N.mine !== false && st.trades.length) {
+    const P = Object.fromEntries(coins.filter(c => c.price > 0).map(c => [c.sym, c.price])), miss = [...new Set(st.trades.map(t => t.sym))].filter(s => !P[s] && KRAKEN_PAIR[s]).slice(0, 10);
+    if (miss.length && B.left() > (busy ? 24 : 14)) try {
+      const j = await B.json(`https://api.kraken.com/0/public/Ticker?pair=${miss.map(s => KRAKEN_PAIR[s]).join(',')}`), R = Object.fromEntries(Object.entries(j.result || {}).map(([k, v]) => [k.replace(/^X(\w{3})ZUSD$/, '$1USD'), +(v.c || [])[0]]));
+      for (const s of miss) if (R[KRAKEN_PAIR[s]] > 0) P[s] = R[KRAKEN_PAIR[s]];
+    } catch (e) {}
+    const old = cache.tAl || {}, al = {};
+    for (const t of st.trades) {
+      const p = P[t.sym], d = t.dir, key = `${t.id}|${t.ts}`; if (old[key]) al[key] = old[key]; if (!p) continue;
+      const hit = t.target && d * (p - t.target) >= 0 ? 'z' : t.stop && t.src !== 'trend' && d * (p - t.stop) <= 0 ? 's' : null; if (!hit || (al[key] || '').includes(hit)) continue;
+      const nm = `${esc(MR.tName(t.sym))} ${d === 1 ? 'Long' : 'Short'}`, pl = ` (${MR.sg(d * (p / t.e - 1) * 100, 1)} %)`, end = `Ist der Trade zu, tippe in der App auf „Geschlossen“.${t.sym === 'PAXG' ? ' Goldkurs vom Token PAXG, vergleich ihn kurz mit deinem Broker.' : ''}\n<a href="${esc(env.APP_URL)}">App öffnen</a>`;
+      const sentOk = await tgSend(B, env, chat, hit === 'z' ? `🎯 <b>${nm}: Ziel erreicht</b>\nKurs ${MR.pxT(p)}, dein Ziel ${MR.pxT(t.target)}${pl}. Mit Verkaufsorder bist du draußen. Sonst nimm den Gewinn mit oder zieh den Stop nach.\n${end}`
+        : `🔴 <b>${nm}: Stop erreicht</b>\nKurs ${MR.pxT(p)}, dein Stop ${MR.pxT(t.stop)}${pl}. Mit Stop-Order bist du draußen. Ohne Order: jetzt schließen, nicht warten.\n${end}`);
+      if (sentOk) al[key] = (al[key] || '') + hit;
+    }
+    cache.tAl = al;
   }
   for (const [k, t] of Object.entries(cache.warned)) if (now - t > 14 * 864e5) delete cache.warned[k];
 

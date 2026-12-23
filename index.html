@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.5">
+<meta name="mr-version" content="2026-12-23.6">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -111,7 +111,7 @@ body[data-view=easy] .pro{display:none!important}
 #trAdd input,#trAdd select{width:150px}@media(max-width:600px){#trAdd label{width:calc(50% - 5px)}#trAdd input,#trAdd select{width:100%}}
 </style>
 <div class="wrap">
-<div class="head"><h2>Meine offenen Trades</h2><p>Trag ein, was du gerade offen hast. Hier und jeden Abend auf Telegram steht dann, ob du laufen lassen, den Stop nachziehen oder schließen solltest.</p></div>
+<div class="head"><h2>Meine offenen Trades</h2><p>Trag ein, was du gerade offen hast. Hier und jeden Abend auf Telegram steht dann, ob du laufen lassen, den Stop nachziehen oder schließen solltest. Erreicht der Kurs dazwischen deinen Stop oder dein Ziel, meldet sich Telegram innerhalb von 15 Minuten.</p></div>
 <div class="tcs" id="trCards"></div>
 <h3 id="trFormT">Trade eintragen</h3>
 <form class="spf" id="trAdd" autocomplete="off">
@@ -577,6 +577,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="results"> Ergebnis, wenn ein Signal Ziel oder Stop erreicht</label>
 <label class="chk"><input type="checkbox" data-n="report"> <span><b>Daily Update</b> jeden Tag um <select id="ntfHour" aria-label="Uhrzeit Daily Update" style="min-height:34px;padding:0 6px"></select> Uhr: was heute zu tun ist</span></label>
 <label class="chk"><input type="checkbox" data-n="eve"> <span><b>Abend-Update</b> jeden Tag um <select id="ntfEve" aria-label="Uhrzeit Abend-Update" style="min-height:34px;padding:0 6px"></select> Uhr: Ausblick auf morgen und Check deiner Trades</span></label>
+<label class="chk"><input type="checkbox" data-n="mine"> <span><b>Meine Trades:</b> gleich melden, wenn Stop oder Ziel erreicht ist</span></label>
 <label class="chk"><input type="checkbox" data-n="lt"> Monatscheck (Trendregel) im ersten Daily Update des Monats</label>
 </div>
 <style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
@@ -596,7 +597,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.5"></script>
+<script src="logic.js?v=2026-12-23.6"></script>
 
 <script>
 {
@@ -629,7 +630,7 @@ if (!S.wl.length) S.wl = DEFAULT_WL.slice();
 if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
-const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21 };
+const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true };
 S.notifyCfg = { ...NTF_DEF, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
 S.updated = store.get('updated', 0);
 S.remote = null;
