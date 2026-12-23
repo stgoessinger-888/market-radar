@@ -1,3 +1,3 @@
-process.argv[2]='/tmp/bot/out/bot.json'; const B=require('./bt2.js');const {run,stat,fmt}=B;
+process.argv[2]='/tmp/bot/out/bot.json'; const B=require('../bot/bt.js');const {run,stat,fmt}=B;
 for(const from of ['2019-01-01','2022-01-01']) for(const zins of [0,0.02,0.03]){const r=run({amt:1000,lv:'mid',fee:0.4},from,null,{zins}),s=stat(r);const share=r.cash.map((c,i)=>c/r.eq[i]);const avg=share.reduce((a,b)=>a+b,0)/share.length,full=share.filter(x=>x>0.99).length/share.length;console.log(from,'Zins',zins,fmt(s),'| Bargeld im Schnitt',(avg*100).toFixed(0)+' %','| Tage ganz in bar',(full*100).toFixed(0)+' %');}
 const eq=run({amt:1000,lv:'mid',fee:0.4},'2019-01-01',null,{});require('fs').writeFileSync('/tmp/ideas/bot_eq.json',JSON.stringify(eq.eq));

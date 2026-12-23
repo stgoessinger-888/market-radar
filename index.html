@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.21">
+<meta name="mr-version" content="2026-12-23.22">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -134,7 +134,7 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <style>
 #plan,#heute{--ro-b:light-dark(#f47230,#e76624);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
 #plan .rot th:first-child{white-space:normal}#plan .rol input{width:130px;min-height:38px;padding:0 10px}#plan .rol .inf{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
-.plk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;max-width:760px;margin:16px 0 4px}.plk div{padding:10px 0;border-bottom:1px solid var(--line)}.plk span{display:block;font-size:13px;color:var(--mute)}.plk b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(19px,2.6vw,24px);font-variant-numeric:tabular-nums}
+.plk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;max-width:760px;margin:16px 0 4px}.plk div{padding:10px 0;border-bottom:1px solid var(--line)}.plk span{display:block;font-size:13px;color:var(--mute)}.plk b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(19px,2.6vw,24px);font-variant-numeric:tabular-nums}
 @media(max-width:600px){.plk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="wrap">
@@ -160,6 +160,26 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <p class="small" style="max-width:76ch;margin-top:0">Hier kannst du die Anteile selbst festlegen. Die App rechnet sie auf 100&nbsp;% um.</p>
 <div class="wgrid" id="plW" style="max-width:760px"></div>
 <div class="btnrow"><button type="button" id="plWok">Eigene Anteile verwenden</button><button type="button" class="lnk" id="plWno" hidden>Zurück zum Vorschlag</button></div></details>
+</div>
+</section>
+
+<section id="zins" data-p="zins">
+<div class="wrap">
+<div class="head"><h2>Zinsen auf wartendes Geld</h2><p>Geld, das auf die nächste Kaufzone wartet, kann in der Zwischenzeit Zinsen bringen.</p></div>
+<div class="crs" id="ziBox"><b>Wird berechnet …</b></div>
+<div class="rof"><label><span>Betrag, der warten kann (EUR)</span><input id="ziA" type="number" min="0" step="100" inputmode="decimal"></label><label><span>Dein Zinssatz in %</span><input id="ziZ" type="number" min="0" max="10" step="0.05" inputmode="decimal"></label></div>
+<p class="small" id="ziMsg" role="status" style="margin:6px 0 0;max-width:66ch"></p>
+<h3>Angebote in Österreich</h3>
+<p class="small mute" id="ziT" style="max-width:76ch;margin-top:0"></p>
+<ul class="jrl" id="ziL"></ul>
+<h3>Und direkt bei OKX?</h3>
+<div class="crs yellow" style="max-width:760px"><b style="font-size:19px">Möglich, aber kein Sparkonto</b><p id="ziO"></p></div>
+<h3 style="margin:34px 0 0">Mehr dazu</h3>
+<details class="trd"><summary>Schritt für Schritt: So holst du dir die Zinsen</summary>
+<ol class="crl"><li>Such dir oben einen Anbieter aus. Bei allen in der Liste kommst du täglich an dein Geld, nur beim Bundesschatz liegt es einen Monat.</li><li>Eröffne das Konto in der App oder auf der Website des Anbieters. Du brauchst Ausweis und Handy.</li><li>Überweise nur das Geld, das oben bei „kann warten“ steht. Crash-Kasse und Trading-Konto bleiben, wo sie sind.</li><li>Trag oben bei „Dein Zinssatz“ ein, was du bekommst. Dann rechnet die App bei „Aufteilung“ damit.</li><li>Meldet sich die Kaufzone oder die Rotation, überweise den Betrag zu OKX und kauf dort. Ein Tag Verzögerung macht bei diesen Regeln kaum etwas aus.</li></ol></details>
+<details class="trd"><summary>Warum bleibt die Crash-Kasse ohne Zinsen?</summary>
+<p class="small" style="max-width:76ch;margin:0">Ein Flash Crash dauert oft nur Minuten. Liegt das Geld dann auf einem Sparkonto oder ist es verliehen, kommst du zu spät. Deshalb bleibt die Crash-Kasse frei verfügbar bei deiner Börse.</p></details>
+<p class="small mute" style="max-width:76ch;margin:14px 0 0">Überblick ohne Gewähr, keine Anlageberatung. Zinssätze ändern sich, schau vor dem Eröffnen beim Anbieter nach. Market Radar bekommt von niemandem Geld dafür.</p>
 </div>
 </section>
 
@@ -864,7 +884,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.21"></script>
+<script src="logic.js?v=2026-12-23.22"></script>
 
 <script>
 {
@@ -1134,7 +1154,7 @@ function renderDetail() {
   $('dtitle').textContent = `${meta.name} (${sym})`;
   $('dact').innerHTML = dec ? pill(dec.action) + (dec.total != null ? ` <span class="num" style="font-size:28px;margin-left:8px">${dec.total}<span class="small mute">/100</span></span>` : '') : '';
   $('dreason').textContent = dec ? dec.action.text : 'Lädt …';
-  if (!an || an.error) { $('parts').innerHTML = ''; $('inds').innerHTML = ''; $('mtf').innerHTML = ''; renderPlan(); drawChart(null); return; }
+  if (!an || an.error) { $('parts').innerHTML = ''; $('inds').innerHTML = ''; $('mtf').innerHTML = ''; renderSize(); drawChart(null); return; }
   const want = [S.tf, ...HTF[S.tf]];
   $('mtf').innerHTML = want.map(tf => {
     const t = (an.mtfAll || []).find(x => x.label === TFL[tf]);
@@ -1146,7 +1166,7 @@ function renderDetail() {
     + `<div class="tot"><span>Gesamt-Score</span><span class="num">${dec.total}</span></div>`;
   const opened = new Set([...document.querySelectorAll('#inds details[open]')].map(x => x.dataset.k));
   $('inds').innerHTML = indRows(an).map(r => `<details class="ind" data-k="${r.key}"${opened.has(r.key) ? ' open' : ''}><summary><b>${esc(r.name)}</b><span class="v">${esc(r.v)}</span><span class="st ${r.st[0]}">${esc(r.st[1])}</span></summary><div class="ex"><p><b>Gerade:</b> ${esc(r.text)}</p><p class="mute">${esc(EXPL[r.key] || '')}</p></div></details>`).join('');
-  renderPlan();
+  renderSize();
   drawChart(d);
 }
 
@@ -1155,7 +1175,7 @@ const dp = v => { const a = Math.abs(v); return a >= 1000 ? 1 : a >= 1 ? 2 : a >
 const eurOn = () => S.cur === 'EUR' && S.eur;
 const toUsd = v => eurOn() ? v * S.eur : v;
 const fromUsd = v => eurOn() ? v / S.eur : v;
-function renderPlan() {
+function renderSize() {
   const sym = S.sel, d = S.data[sym] || {}, an = d.an, act = document.activeElement;
   const setv = (id, v) => { if ($(id) !== act) $(id).value = v; };
   document.querySelectorAll('.cu').forEach(e => { e.textContent = eurOn() ? 'EUR' : 'USD'; });
@@ -1267,7 +1287,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { start(); renderPlan(); renderJr(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1754,6 +1774,7 @@ function boChart() {
     '<b>Wenige große Trades machen den Gewinn:</b> Die besten 5 von 189 brachten mehr als die Hälfte. Wer einzelne auslässt, verpasst vielleicht genau diese.',
     '<b>Es braucht Geduld:</b> Auf 12 Monate gesehen war er in 79 von 100 Fällen im Plus, im schlechtesten Fall mit −13 %. Einmal dauerte es über zwei Jahre bis zum nächsten Höchststand.',
     '<b>Schnell reich macht er nicht:</b> Aus 500 $ werden in einem mittleren Jahr rund 600 $, in einem schlechten 450 $.',
+    '<b>Zinsen sind nicht eingerechnet:</b> Im Schnitt lag gut die Hälfte des Geldes frei. Mit 2 % Zinsen darauf wäre es rund ein Prozentpunkt mehr im Jahr gewesen.',
     '<b>Ehrlicher als früher:</b> Hier stand vorher ein Test mit +36 und +14 % im Jahr. Der nutzte die heutige Liste großer Coins und kleinere Gebühren und war deshalb zu gut. Jetzt zählen jede Woche die 10 größten Coins von damals, auch abgestürzte wie Terra (LUNA).'].map(x => `<li>${x}</li>`).join('');
 }
 $('boMk').innerHTML = `<thead><tr><th scope="col">Markt</th><th scope="col">Heute</th><th scope="col">größter Rückgang</th><th scope="col">Regeln im Plus</th></tr></thead><tbody>${BO_MK.map(([n, v, d, r]) => `<tr><th scope="row" style="font-weight:${r === 9 ? 600 : 400}">${esc(n)}</th><td class="${v > 1000 ? 'up' : 'down'}">${v.toLocaleString('de-AT')} $</td><td>−${d} %</td><td>${r} von 9</td></tr>`).join('')}</tbody>`;
@@ -2237,7 +2258,7 @@ function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if 
 function renderSpot() { start(); renderPlan(); renderJr(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
-const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
 S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
 const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
 function pills() {
@@ -2251,7 +2272,7 @@ function go(id, push = true) {
   if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
   document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
   if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
-  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
   if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });
@@ -2299,7 +2320,7 @@ $('stDo').addEventListener('click', e => {
 });
 
 // ---------- Seite „Aufteilung“ ----------
-const planSave = msg => { S.plan = MR.cleanPlan(S.plan); store.set('plan', S.plan); touched(); if (msg != null) $('plMsg').textContent = msg; renderPlan(); start(); };
+const planSave = msg => { S.plan = MR.cleanPlan(S.plan); store.set('plan', S.plan); touched(); if (msg != null) $('plMsg').textContent = msg; renderPlan(); renderZins(); start(); };
 function planApply() {
   const P = planNow(MR.pfView(S.spot, ltInfo(), Date.now()), rotData()), by = k => P.steps.filter(x => x.k === k).reduce((a, x) => a + x.amt, 0), rest = P.steps.filter(x => x.k !== 'C').reduce((a, x) => a + x.amt, 0); if (!P.steps.length) return;
   S.spot.res += by('S'); S.spot.crash += by('K'); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); if (S.rot.h) { S.rot.h.C += by('R'); S.rot.inn += by('R'); } else S.rot.amt += by('R'); S.rot = MR.cleanRot(S.rot); store.set('rot', S.rot);
@@ -2313,13 +2334,26 @@ function renderPlan() {
   const steps = P.steps.map(x => `<li><b>${esc(x.name)}:</b> ${esc(money0(x.amt))}${x.k === 'S' ? ' in die Kasse für Nachkäufe' : ''}</li>`).join(''), go1 = `<div class="btnrow"><button type="button" class="btnp" data-pl="ok">Übernehmen</button></div>`;
   const [c, t, txt] = !(P.total > 0) ? ['', 'Wie viel Geld willst du insgesamt anlegen?', 'Trag den Betrag unten ein. Die App teilt ihn auf deine Töpfe auf.'] : !p.on ? ['yellow', `So teilst du ${money0(P.total)} auf`, P.sum > 0 ? `${money0(P.sum)} stehen schon in der App, es geht um den Rest.` : ''] : P.bal ? ['yellow', 'Einmal im Jahr ausgleichen', `Zu groß geworden: ${MR.joinDe(P.over.map(x => `${x.name} (${money0(x.diff)} zu viel)`))}. Bring den Betrag in die Töpfe, denen etwas fehlt. Verkäufe von Aktien und Verkäufe gegen Euro können Steuern kosten.`] : P.steps.length ? ['yellow', `${money0(P.steps.reduce((a, x) => a + x.amt, 0))} verteilen`, ''] : P.over.length ? ['green', 'Passt so', `${P.over.map(x => x.name).join(' und ')} ist größer als geplant. Gib neues Geld zuerst in die anderen Töpfe. Im Jänner erinnert dich die App ans Ausgleichen.`] : ['green', 'Passt so', 'Jeder Topf hat ungefähr, was er haben soll.'];
   box.className = 'crs ' + c; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}${steps && !P.bal ? `<ol>${steps}</ol>${go1}` : !p.on && P.total > 0 ? go1.replace('Übernehmen', 'Diese Aufteilung verwenden').replace('"ok"', '"on"') : P.bal ? '<div class="btnrow"><button type="button" class="btnp" data-pl="bal">Erledigt: ausgeglichen</button></div>' : ''}`;
-  $('plKpi').hidden = !(P.sum > 0); if (P.sum > 0) $('plKpi').innerHTML = [['Insgesamt', money0(P.sum), ''], ['Im schlimmsten Fall weg', `${money0(P.worst)} (${pct(P.worstPct)})`, 'down'], ['Davon in Krypto', P.crypto == null ? '–' : pct(P.crypto), '']].map(([a, b, k]) => `<div><span>${a}</span><b class="${k}">${esc(b)}</b></div>`).join('');
+  $('plKpi').hidden = !(P.sum > 0); if (P.sum > 0) $('plKpi').innerHTML = [['Insgesamt', money0(P.sum), ''], ['Im schlimmsten Fall weg', `${money0(P.worst)} (${pct(P.worstPct)})`, 'down'], ['Davon in Krypto', P.crypto == null ? '–' : pct(P.crypto), ''], ['Zinsen im Jahr', money0(P.zins), P.zins > 0 ? 'up' : '']].map(([a, b, k]) => `<div><span>${a}</span><b class="${k}">${esc(b)}</b></div>`).join('');
   const HI = (S.tag || []).filter(x => x[1] > 0); $('plHistB').hidden = HI.length < 5; if (HI.length >= 5) { const dd = i => new Date(HI[i][0] + 'T12:00').toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: '2-digit' }); lineBox($('plHist'), [[HI.map(x => fromUsd(x[1])), 'Alles zusammen', 'var(--ro-r)', 3]], dd, [[0, dd(0)], [HI.length - 1, dd(HI.length - 1)]], 'Dein Geld insgesamt je Tag, Ein- und Auszahlungen zählen mit'); }
   $('plBar').innerHTML = potBar(P.rows, x => x.w); $('plBar').setAttribute('role', 'img'); $('plBar').setAttribute('aria-label', 'Geplante Aufteilung: ' + P.rows.map(x => `${x.name} ${pct(x.w)}`).join(', '));
-  if (!act || !act.closest || !act.closest('#plList')) $('plList').innerHTML = P.rows.map(x => { const d = x.diff, min = Math.max(5, P.total * 0.02), to = { S: 'spot', R: 'rotation', T: 'trades', K: 'crash' }[x.k], st = P.total > 0 ? `Jetzt ${money0(x.ist)}${Math.abs(d) > min ? d < 0 ? `, es fehlen ${money0(-d)}` : `, ${money0(d)} mehr als geplant` : ', passt'}.` : ''; return `<li><i style="background:${PLC[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pct(x.w)}${P.total > 0 ? ` · ${esc(money0(x.soll))}` : ''}</span><span class="inf"><span>${esc(x.sub[0].toUpperCase() + x.sub.slice(1))}. ${esc(st)}</span>${x.k === 'T' || x.k === 'C' ? `<label>Stand jetzt: <input type="number" min="0" step="1" inputmode="decimal" data-pot="${x.k}" value="${x.ist > 0 ? Math.round(fromUsd(x.ist)) : ''}" placeholder="0" aria-label="${esc(x.name)}: Stand jetzt"></label>` : `<a href="#${to}">Öffnen</a>`}</span></li>`; }).join('');
+  if (!act || !act.closest || !act.closest('#plList')) $('plList').innerHTML = P.rows.map(x => { const d = x.diff, min = Math.max(5, P.total * 0.02), to = { S: 'spot', R: 'rotation', T: 'trades', K: 'crash' }[x.k], st = P.total > 0 ? `Jetzt ${money0(x.ist)}${Math.abs(d) > min ? d < 0 ? `, es fehlen ${money0(-d)}` : `, ${money0(d)} mehr als geplant` : ', passt'}.` : ''; return `<li><i style="background:${PLC[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pct(x.w)}${P.total > 0 ? ` · ${esc(money0(x.soll))}` : ''}</span><span class="inf"><span>${esc(x.sub[0].toUpperCase() + x.sub.slice(1))}. ${esc(st)}</span>${x.k === 'T' || x.k === 'C' ? `<label>Stand jetzt: <input type="number" min="0" step="1" inputmode="decimal" data-pot="${x.k}" value="${x.ist > 0 ? Math.round(fromUsd(x.ist)) : ''}" placeholder="0" aria-label="${esc(x.name)}: Stand jetzt"></label>${x.k === 'C' ? '<a href="#zins">Zinsen holen</a>' : ''}` : `<a href="#${to}">Öffnen</a>`}</span></li>`; }).join('');
   $('plBt').innerHTML = Object.entries(MR.PLAN.lv).map(([k, x]) => `<tr><th scope="row" style="font-weight:${k === p.lv && !p.w ? 600 : 400}">${x.name}</th><td><span class="up">+${x.r[0]} %</span>, <span class="down">−${x.r[1]} %</span></td><td><span class="up">+${x.r[2]} %</span>, <span class="down">−${x.r[3]} %</span></td></tr>`).join('');
   if (!act || !act.closest || !act.closest('#plW')) $('plW').innerHTML = P.rows.map(x => `<label><span>${esc(x.name)} %</span><input type="number" min="0" max="100" step="5" inputmode="numeric" data-w="${x.k}" value="${Math.round(x.w * 100)}"></label>`).join(''); $('plWno').hidden = !p.w;
 }
+// ---------- Zinsen auf wartendes Geld ----------
+let ziA = null; // eigener Betrag in Euro, sonst das wartende Geld aus der Aufteilung
+function renderZins() {
+  const act = document.activeElement, P = planNow(MR.pfView(S.spot, ltInfo(), Date.now()), rotData()), fx = S.eur || 1.1, now = Date.now(), Z = MR.ZINS, W = P.wait / fx, a = ziA != null ? ziA : W > 1 ? W : 1000, e0 = v => v.toLocaleString('de-AT', { maximumFractionDigits: v < 100 ? 2 : 0, minimumFractionDigits: v < 100 ? 2 : 0 }) + ' €', pz = v => MR.de(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 100) % 100 ? 1 : 0) + ' %', L = MR.zinsView(a, now), real = P.z * 0.75 - Z.inf, old = now - Z.t > 100 * 864e5, day = t => new Date(t).toLocaleDateString('de-AT');
+  $('ziBox').className = 'crs ' + (P.wait > 1 && P.z > 0 ? 'green' : 'yellow');
+  $('ziBox').innerHTML = P.wait > 1 ? `<b>${esc(e0(W))} können warten: rund ${esc(e0(W * P.z / 100))} Zinsen im Jahr</b><p>Gerechnet mit ${pz(P.z)}, vor Steuer. ${P.ready > 1 ? `Weitere ${esc(e0(P.ready / fx))} (Crash-Kasse und Trading) müssen sofort da sein und bleiben, wo sie sind. ` : ''}Bei ${pz(Z.inf)} Inflation bleibt nach Steuer real ${real < 0 ? 'trotzdem ein kleines Minus' : 'ein kleines Plus'}: Zinsen bremsen den Wertverlust, reich machen sie nicht.</p>` : '<b>Noch kein wartendes Geld eingetragen</b><p>Trag bei „Aufteilung“ dein Bargeld ein. Bis dahin rechnet die Liste mit deinem Betrag unten.</p>';
+  if ($('ziA') !== act) $('ziA').value = Math.round(a); if ($('ziZ') !== act) $('ziZ').value = P.z;
+  $('ziT').innerHTML = `Stand ${day(Z.t)}. ${old ? '<b class="c-red">Diese Liste ist schon älter, die Sätze stimmen wahrscheinlich nicht mehr.</b> ' : ''}Rechts steht, was ${esc(e0(a))} in den nächsten 12 Monaten nach Steuer bringen. Den Aktionszins bekommen nur neue Kunden. Zum Vergleich: Die EZB zahlt Banken ${pz(Z.ezb)}. <a href="${Z.src}" target="_blank" rel="noopener">Alle Angebote vergleichen</a>`;
+  $('ziL').innerHTML = L.map(o => `<li><div class="hd"><b>${o.u ? `<a href="${o.u}" target="_blank" rel="noopener">${esc(o.n)}</a>` : esc(o.n)}</b><span class="up">+${esc(e0(o.net))}</span></div><p>${o.promo ? `${pz(o.p)} ${o.bis ? `bis ${day(o.bis)}` : `für ${o.mon} Monate`}${o.max ? `, höchstens auf ${MR.de(o.max, 0)} €` : ''}, dann ${pz(o.z)}` : `${pz(o.z)}`}<span class="mute"> · ${esc(o.s)}${o.auto ? ' · Steuer wird abgezogen' : ''}${o.h ? ' · ' + esc(o.h) : ''}</span></p></li>`).join('');
+  $('ziO').innerHTML = `OKX zeigte am ${day(Z.t)} für USDC <a href="${Z.okx.u}" target="_blank" rel="noopener">${pz(Z.okx.p)} im Jahr</a> („Margin Rewards“). Dafür verleiht OKX deine USDC an andere Trader. Der Satz ändert sich laufend und ist nicht garantiert, und es gibt keine Einlagensicherung. Wenn überhaupt, dann nur mit einem kleinen Teil und nie mit der Crash-Kasse.`;
+}
+$('ziA').addEventListener('change', e => { ziA = e.target.value === '' ? null : Math.max(0, +e.target.value || 0); e.target.blur(); renderZins(); });
+$('ziZ').addEventListener('change', e => { S.plan.z = Math.min(10, Math.max(0, +e.target.value || 0)); e.target.blur(); planSave(null); $('ziMsg').textContent = 'Gespeichert. Die Aufteilung rechnet jetzt mit diesem Satz.'; });
 $('plTot').addEventListener('change', e => { const v = Math.max(0, toUsd(+e.target.value || 0)), sum = planNow(MR.pfView(S.spot, ltInfo(), Date.now()), rotData()).sum; S.plan.neu = S.plan.on ? v : Math.max(0, v - sum); planSave(!S.plan.on && v > 0 && v < sum - 1 ? `In der App stehen schon ${money0(sum)}. Mit weniger kann sie nicht rechnen.` : ''); });
 $('plLv').addEventListener('change', e => { S.plan.lv = e.target.value; S.plan.w = null; planSave(''); });
 $('plBox').addEventListener('click', e => { const b = e.target.closest('[data-pl]'); if (!b) return; if (b.dataset.pl === 'ok') planApply(); else if (b.dataset.pl === 'on') { S.plan.on = true; planSave('Gespeichert.'); } else { S.plan.t = Date.now(); planSave('Ausgeglichen. Die nächste Erinnerung kommt in einem Jahr.'); } });
@@ -2655,9 +2689,9 @@ $('planf').addEventListener('input', e => {
   else if (t.id === 'pLev') { if (v >= 1) S.acct.lev = Math.min(Math.round(v), 125); }
   else if (t.id === 'pDir') { S.pl.edited = {}; }
   else { const k = { pEntry: 'entry', pStop: 'stop', pTarget: 'target' }[t.id]; if (k && v > 0) { S.pl.edited[k] = true; S.pl.vals[k] = toUsd(v); } }
-  store.set('acct', S.acct); if (['pAcc', 'pRisk', 'pLev'].includes(t.id)) touched(); renderPlan();
+  store.set('acct', S.acct); if (['pAcc', 'pRisk', 'pLev'].includes(t.id)) touched(); renderSize();
 });
-$('pReset').addEventListener('click', () => { S.pl.edited = {}; renderPlan(); });
+$('pReset').addEventListener('click', () => { S.pl.edited = {}; renderSize(); });
 $('thr').addEventListener('input', e => { S.thr = +e.target.value; $('thrv').textContent = S.thr; store.set('thr', S.thr); touched(); renderLabCur(); computeAll(); renderAll(); });
 $('cards').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]');

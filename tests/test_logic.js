@@ -403,6 +403,13 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const cross = bars(i => i < 300 ? 150 - i * 0.1 : 120 + (i - 300) * 2), full = MR.btcRegime(cross), gap = MR.btcRegime(cross.filter((_, i) => i < 250 || i > 265)), at = (r, i) => r.s[MR.dayN(T0b + i * day) - r.d0]; ok([290, 300, 330, 399].every(i => at(gap, i) === at(full, i)), 'Bitcoin-Filter: fehlende Tage verschieben nichts');
   const zz = { ...MR.botNew(cfg, T), n: 12, win: 6, dd: 0.1 }, rd = MR.botReady(zz, { g: 50, r: 0.05, dd: 0.1 }, T + 100 * D1, 'mid'); ok(rd.ok && rd.n === 4 && MR.botReady(zz, { g: -1, r: -0.001, dd: 0.3 }, T + 100 * D1, 'mid').n === 2, 'Bot: vier Punkte, bevor echtes Geld ein Thema ist');
 }
+{ const f = [...html.matchAll(/^(?:async )?function ([A-Za-z0-9_]+)/gm)].map(x => x[1]), d = f.filter((x, i) => f.indexOf(x) !== i); ok(f.length > 60 && !d.length, 'App: kein Funktionsname kommt doppelt vor' + (d.length ? ': ' + d : '')); }
+// ---------- Zinsen auf wartendes Geld ----------
+{ const t = Date.UTC(2026, 11, 23), L = MR.zinsView(10000, t), g = n => L.find(x => x.n === n), near = (a, b, e = 0.6) => Math.abs(a - b) < e;
+  ok(near(g('Scalable Capital').net, 285 * 0.75) && near(g('Trade Republic').gross, 10000 * (0.04 * 68 + 0.0275 * 297) / 365) && near(g('Bundesschatz, 1 Monat').net, 270 * 0.725) && near(g('DenizBank').gross, 10000 * (0.035 * 91.26 + 0.018 * 273.74) / 365), 'Zinsen: Aktion, Dauerzins und Steuer');
+  ok(L.every((x, i) => !i || L[i - 1].net >= x.net) && L[0].n === 'Trade Republic', 'Zinsen: bestes Angebot steht oben'); const B = MR.zinsView(50000, t).find(x => x.n === 'Trade Republic'); ok(near(B.gross, 20000 * (0.04 * 68 + 0.0275 * 297) / 365 + 30000 * 0.0275, 1), 'Zinsen: Aktion nur bis zur Obergrenze');
+  ok(MR.zinsView(10000, Date.UTC(2027, 5, 1)).find(x => x.n === 'Trade Republic').promo === false && MR.zinsView(0, t).every(x => x.net === 0 && x.eff === 0), 'Zinsen: abgelaufene Aktion zählt nicht mehr');
+  const P = MR.planView({ on: true, z: 2.5, C: 1000, T: 300 }, { S: 0, R: 0, T: 300, K: 200, C: 1000 }, { now: t, idle: 500 }); ok(P.wait === 1500 && P.ready === 500 && near(P.zins, 37.5, 1e-9), 'Zinsen: nur auf Geld, das warten kann'); }
 // ---------- Trade-Tagebuch und Abgleich ----------
 {
   const near = (a, b) => Math.abs(a - b) < 1e-9; let c = MR.jrCalc({ d: 1, e: 100, x: 110, q: 2, st: 95, f: 0.4 }); ok(near(c.p, 0.1 - 0.004 * 2.1) && near(c.g, 200 * c.p) && near(c.fee, 200 * 0.004 * 2.1) && near(c.r, c.p / 0.05), 'Tagebuch: Gewinn, Gebühren und R');
