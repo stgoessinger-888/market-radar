@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.23';
+const VERSION = '2026-12-23.24';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -48,7 +48,7 @@ const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
 const DEFAULTS = {
   wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
-  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true, results: true, lt: true, week: true }, updated: 0
+  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true, results: true, lt: true, week: true, bk: true }, updated: 0
 };
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
@@ -93,6 +93,28 @@ async function kvGet(env, key, dflt) { try { const v = await env.KV.get(key, 'js
 // Einstellungen möglichst frisch lesen: Der Speicher merkt sich Werte sonst bis zu einer Minute
 async function kvFresh(env, key, dflt) { try { const v = await env.KV.get(key, { type: 'json', cacheTtl: 30 }); return v == null ? dflt : v; } catch (e) { return kvGet(env, key, dflt); } }
 async function kvPut(env, key, val) { await env.KV.put(key, JSON.stringify(val)); }
+
+// ---------- Sicherung und Zustand ----------
+// Jeden Tag eine Kopie von allem, was eingetragen wurde, dazu Tagesstände, Bot, Protokoll und Prognosen. Die Texte werden nur zusammengesetzt, nicht gelesen: das kostet fast keine Rechenzeit.
+// Alte Kopien löscht der Speicher selbst: nach 35 Tagen, die vom Monatsersten nach 400 Tagen
+const BK = ['settings', 'hist', 'bot', 'log', 'fc'], tagIn = d => d.endsWith('-01') ? 400 : 35;
+async function bkText(env, now) { const L = await Promise.all(BK.map(k => env.KV.get(k))); return L[0] ? `{"app":"market-radar","v":"${VERSION}","t":${now}${BK.map((k, i) => L[i] ? `,"${k}":${L[i]}` : '').join('')}}` : null; }
+async function bkMake(env, now, name, days, st) {
+  const x = await bkText(env, now); if (!x) return null; const { t, ...i } = MR.bkInfo({ app: 'market-radar', settings: st });
+  await env.KV.put('bk:' + name, x, { expirationTtl: days * 86400, metadata: { t: now, n: x.length, ...i } }); return x;
+}
+const bkName = (now, vor) => `${vor ? 'vor' : 'hand'}-${new Date(now).toISOString().slice(0, 19)}`;
+async function bkList(env) { const r = await env.KV.list({ prefix: 'bk:' }); return (r.keys || []).map(k => ({ id: k.name.slice(3), ...(k.metadata || {}) })).sort((a, b) => (b.t || 0) - (a.t || 0)); }
+// Was ist schon länger nicht neu gerechnet worden? [Name, Stunden seit dem letzten Mal]
+const alteDaten = (c, now) => [['Kaufzone', c.zone, 10], ['Trend-Regel', c.trend, 30], ['Chancen-Topf', c.alt, 30], ['Nachrichten', c.news, 8], ['Fear & Greed', c.fg, 12], ['Wirtschaftsdaten', c.macro, 30]].filter(x => x[1] && x[1].t).map(([n, x, h]) => [n, Math.round((now - x.t) / 36e5), h]).filter(x => x[1] > x[2]).map(x => x.slice(0, 2));
+// Läuft alles? Für die Wache außerhalb (GitHub), die App und die Statusseite. Der große Durchlauf kommt alle 15 Minuten, die Crash-Wache hält sich etwa stündlich fest
+function zustand(t, chk, now) { const a = t ? Math.round((now - t) / 6e4) : null, w = chk ? Math.round((now - chk) / 6e4) : null, why = [a == null || a > 50 ? `Durchlauf ${a == null ? 'fehlt' : `vor ${a} Min.`}` : null, w == null || w > 130 ? `Crash-Wache ${w == null ? 'fehlt' : `vor ${w} Min.`}` : null].filter(Boolean); return { ok: !why.length, durchlauf: a, wache: w, why }; }
+// Datei an den eigenen Telegram-Chat schicken
+async function tgDoc(B, env, chat, name, text, caption) {
+  if (!env.TELEGRAM_TOKEN || !chat) return false; const f = new FormData(); f.append('chat_id', String(chat)); f.append('caption', caption); f.append('disable_notification', 'true'); f.append('document', new Blob([text], { type: 'application/json' }), name);
+  try { return (await B.fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: 'POST', body: f })).ok; } catch (e) { return false; }
+}
+const bkFile = now => `market-radar-sicherung-${viennaParts(now).day}.json`, bkCap = st => `💾 Deine Sicherung: ${MR.bkText(MR.bkInfo({ app: 'market-radar', settings: st }))}.\nLass die Nachricht einfach stehen, mehr ist nicht zu tun. Brauchst du sie einmal: Datei speichern, dann in der App bei „Mehr“ und „Sicherung“ auf „Datei einspielen“ tippen.`;
 
 // ---------- Kursdaten: Binance, ersatzweise Kraken ----------
 async function klines(B, cache, sym, tf, limit, since) {
@@ -213,9 +235,9 @@ async function tgSend(B, env, chat, text, x = {}) {
   }
 }
 // Befehle, die Telegram im Menü neben dem Textfeld anzeigt
-const CMDS = [['heute', 'Das machst du heute, mit Knöpfen'], ['trades', 'Offene Trades ansehen und schließen'], ['alarm', 'Kurs-Alarm, zum Beispiel /alarm gold 3500'], ['geld', 'Was in welchem Topf liegt'], ['ausblick', 'Abend-Update: Prognose und Check deiner Trades'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['crash', 'Kaufkurse für einen Flash Crash'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['woche', 'Wochenrückblick: Trades und Geld'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was du mir schreiben kannst']];
+const CMDS = [['heute', 'Das machst du heute, mit Knöpfen'], ['trades', 'Offene Trades ansehen und schließen'], ['alarm', 'Kurs-Alarm, zum Beispiel /alarm gold 3500'], ['geld', 'Was in welchem Topf liegt'], ['ausblick', 'Abend-Update: Prognose und Check deiner Trades'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['crash', 'Kaufkurse für einen Flash Crash'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['woche', 'Wochenrückblick: Trades und Geld'], ['sicherung', 'Alle deine Eingaben als Datei'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was du mir schreiben kannst']];
 const TASTEN = { keyboard: [[{ text: '☀️ Heute' }, { text: '🎯 Trades' }, { text: '🔔 Alarme' }], [{ text: '💰 Geld' }, { text: '🌙 Ausblick' }, { text: '❓ Hilfe' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'z. B. Gold short 3750 Stop 3850' };
-const WORTE = { heute: 'heute', update: 'heute', trades: 'trades', trade: 'trades', alarm: 'alarm', alarme: 'alarm', geld: 'geld', konto: 'geld', portfolio: 'geld', ausblick: 'ausblick', abend: 'ausblick', morgen: 'ausblick', rotation: 'rotation', crash: 'crash', bot: 'bot', woche: 'woche', 'wochenrückblick': 'woche', status: 'status', lage: 'status', hilfe: 'hilfe', help: 'hilfe', start: 'start' };
+const WORTE = { heute: 'heute', update: 'heute', trades: 'trades', trade: 'trades', alarm: 'alarm', alarme: 'alarm', geld: 'geld', konto: 'geld', portfolio: 'geld', ausblick: 'ausblick', abend: 'ausblick', morgen: 'ausblick', rotation: 'rotation', crash: 'crash', bot: 'bot', woche: 'woche', 'wochenrückblick': 'woche', sicherung: 'sicherung', backup: 'sicherung', status: 'status', lage: 'status', hilfe: 'hilfe', help: 'hilfe', start: 'start' };
 const mengeT = v => v.toLocaleString('de-AT', { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6 }), dNr = t => Math.floor(t / 864e5), kurz6 = v => String(+(+v).toPrecision(6)), mitGeld = (st, eur) => x => { const v = st.cur === 'EUR' && eur > 0 ? x / eur : x; return de(v, v && Math.abs(v) < 10 ? 2 : 0) + (v === x && !(st.cur === 'EUR' && eur > 0) ? ' $' : ' €'); };
 // Knöpfe zu den Trade-Checks. Alles Nötige steht im Knopf selbst (höchstens 64 Zeichen): Art | Kennung | Werte
 const tradeKb = checks => (checks || []).filter(c => c.id && !/^pos-/.test(c.id) && !['keep', 'nodata'].includes(c.act)).slice(0, 5).flatMap(c => { const p = c.act === 'stopped' || c.act === 'touched' ? c.stop : c.act === 'target' ? c.target : null, w = c.act === 'target' ? 'ziel' : p ? 'stop' : 'plan'; return [...(c.newStop ? [[[`🔒 ${c.name}: Stop ${MR.pxT(c.newStop)} ist gesetzt`, `s|${c.id}|${kurz6(c.newStop)}`]]] : []), [[`✔️ ${c.name} ist zu`, `c|${c.id}|${p ? kurz6(p) : ''}|${w}`], ...(['stopped', 'touched', 'target', 'wait'].includes(c.act) ? [['Ist noch offen', `o|${c.id}`]] : [])]]; });
@@ -298,6 +320,7 @@ async function tgText(B, env, m, tg, now) {
   if (cmd === 'rotation') { const I = rotInfo(await kvGet(env, 'cache', {}), st), q = await eurQ([]); await send(I ? rotText(I, { full: true, eur: st.cur === 'EUR' ? q.EUR : null, env }).join('\n') : 'Die Rotation wird gerade berechnet. Versuch es in 15 Minuten noch einmal.', I && I.M.act ? kb([[['✅ Umgeschichtet', `r|${dNr(now)}`]]]) : {}); return {}; }
   if (cmd === 'bot') { const [z, cache] = await Promise.all([kvGet(env, 'bot', null), kvGet(env, 'cache', {})]), q = await eurQ([]); await send(z && cache.trend ? botText(z, st.bot, cache, { full: true, now, eur: st.cur === 'EUR' ? q.EUR : null, env }).join('\n') : 'Der Bot startet gerade. Versuch es in 15 Minuten noch einmal.'); return {}; }
   if (cmd === 'woche') { const q = await eurQ([]); await send(weekText({ st, hist: await kvGet(env, 'hist', []), now, env, eur: st.cur === 'EUR' ? q.EUR : null })); return {}; }
+  if (cmd === 'sicherung') { const x = await bkText(env, now); if (!x || !(await tgDoc(B, env, chat, bkFile(now), x, bkCap(st)))) await send(x ? 'Die Datei konnte ich gerade nicht schicken. Versuch es später noch einmal.' : NICHT_DA); return {}; }
   if (cmd === 'trades') { const q = await eurQ(st.trades.map(t => t.sym)), x = tradesText(st, q, mitGeld(st, q.EUR)); await send(x.t, kb(x.rows)); return {}; }
   if (cmd === 'geld') { const q = await eurQ(st.spot.pf.map(e => e.sym)); await send(geldText(st, await kvGet(env, 'cache', {}), q, mitGeld(st, q.EUR), now)); return {}; }
   const o = MR.lies(raw), frage = /\?\s*$/.test(raw), n0 = Object.values(o.n)[0];
@@ -372,7 +395,7 @@ function helpText() {
     '🔔 Kurs-Alarm und ⚡ Flash Crash: jede Minute geprüft.',
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
     '🟢 Long prüfen / 🔴 Short prüfen / 🟠 Ausstieg prüfen: Signale nur zum Beobachten.',
-    '📒 Wochenrückblick: jeden Sonntag nach dem Abend-Update.',
+    '📒 Wochenrückblick: jeden Sonntag nach dem Abend-Update, dazu deine Sicherung als Datei.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
     '', 'Gekauft oder verkauft wird hier nichts, das machst du bei deiner Börse. Keine Anlageberatung.'].join('\n');
@@ -576,6 +599,7 @@ function dailyText(o) {
   if (setups.length) B.push(`👀 Kurzfristige Signale, nur zum Beobachten: ${setups.slice(0, 5).map(c => `${esc(c.name)} ${c.code === 'short' ? 'Short' : /Kauf/.test(c.label) ? 'Kauf' : 'Long'} (${c.total})`).join(', ')}`);
   const other = MR.agenda(midnight(now), midnight(now) + 864e5).filter(e => e.impact === 'info');
   if (!D.L.some(x => x.k === 'ev')) B.push('📅 Heute keine wichtigen US-Termine.'); if (other.length) B.push('📅 ' + other.map(e => `${e.day ? '' : viennaParts(e.t).time + ' Uhr '}${esc(e.name)}`).join(' · '));
+  const alt = alteDaten(cache, now); if (alt.length) B.push(`🔧 Nicht ganz frisch: ${alt.map(([n, h]) => `${esc(n)} (${h >= 48 ? `${Math.round(h / 24)} Tage` : `${h} Std.`} alt)`).join(', ')}. Ich versuche es weiter.`);
   L.push('', '<b>👀 Alles im Blick</b>', ...B);
 
   if (flips && flips.length) { L.push('', '<b>🚦 Ampel-Wechsel seit gestern</b>'); for (const f of flips) { const A = all[f.sym].amp; L.push(`${A.state.state === 1 ? '🟢' : '🔴'} ${esc(MR.ltAsset(f.sym).name)}: jetzt ${A.state.state === 1 ? 'Kaufen' : 'Verkaufen'} (${A.live.buy} Kaufen, ${A.live.neutral} Neutral, ${A.live.sell} Verkaufen)`); } }
@@ -861,6 +885,15 @@ async function watch(env, now = Date.now()) {
     const tg = await kvGet(env, 'tg', {}), chat = tg.owner && tg.owner.id; for (const a of hit.slice(0, 5)) {
       if (chat && !(await tgSend(B, env, chat, `🔔 <b>${esc(MR.alText(a))}</b>\nKurs jetzt ${MR.pxT(q[a.s])}.${a.n ? `\nDeine Notiz: ${esc(a.n)}` : ''}`, kb([[['Noch einmal melden', `a|${a.id}|r`], ['Löschen', `a|${a.id}|x`]]])))) { out.fail = true; continue; }
       const da = new Set(st.al.map(y => y.id)); H.al = Object.fromEntries(Object.entries({ ...(H.al || {}), [a.id]: now }).filter(([y]) => da.has(y))); if (H.alR) H.alR = Object.fromEntries(Object.entries(H.alR).filter(([y]) => da.has(y) && !H.al[y])); SENT['al' + a.id] = now; dirty = true; out.sent.push('al:' + a.s);
+    }
+  }
+  // Alle 15 Minuten nachsehen, ob der große Durchlauf noch kommt. Bleibt er aus, einmal melden (nach 12 Stunden noch einmal), und Bescheid geben, wenn er wieder läuft
+  if (Math.floor(now / 6e4) % 15 === 10) {
+    const m = /^\{"t":(\d+)/.exec((await env.KV.get('state').catch(() => null)) || ''), t = m ? +m[1] : 0, steht = t > 0 && now - t > 50 * 6e4; out.steht = steht;
+    if (steht ? !H.down || now - H.down.told > 12 * 36e5 : t && H.down) {
+      const tg = await kvGet(env, 'tg', {}), chat = tg.owner && tg.owner.id, a = viennaParts(steht ? t : H.down.t), z = viennaParts(t);
+      const okS = !chat || await tgSend(B, env, chat, steht ? `⚠️ <b>Der Server rechnet gerade nicht</b>\nLetzter Durchlauf: ${a.label} um ${a.time} Uhr. Solange kommen keine Updates, und die Ampel zeigt den alten Stand. Die Crash-Wache und deine Kurs-Alarme laufen weiter.\n\nMeistens behebt sich das von selbst, ich sage dir dann Bescheid. Dauert es länger als einen halben Tag, öffne Claude und schreib: „Mein Market-Radar-Server steht.“` : `✅ <b>Der Server läuft wieder</b>\nDie Pause ging von ${a.label} ${a.time} bis ${z.label} ${z.time} Uhr. Du musst nichts tun.`);
+      if (okS) { if (steht) H.down = { t, told: now }; else delete H.down; dirty = true; out.sent.push(steht ? 'steht' : 'läuft'); }
     }
   }
   // Rund einmal pro Stunde festhalten, dass die Wache lebt und die zweite Börse antwortet
@@ -1182,6 +1215,13 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
     try { if (await tgSend(B, env, chat, weekText({ st, hist: await kvGet(env, 'hist', []), now, env, eur: await eurRate() }))) cache.weekDay = vp.day; } catch (e) { errors.push('Wochenrückblick: ' + e.message); state.errors = errors.slice(0, 12); }
   }
 
+  // Sicherung: jede Nacht im Speicher, am Sonntag nach dem Abend-Update als Datei in den eigenen Telegram-Chat (zweiter Ort, falls hier alles verloren geht)
+  if (!busy && vp.hour >= 3 && cache.bkDay !== vp.day) try { if (await bkMake(env, now, vp.day, tagIn(vp.day), st)) cache.bkDay = vp.day; } catch (e) { errors.push('Sicherung: ' + e.message); state.errors = errors.slice(0, 12); }
+  if (chat && !busy && N.bk !== false && new Date(midnight(now) + 12 * 36e5).getUTCDay() === 0 && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.bkTg !== vp.day && (N.week === false || cache.weekDay === vp.day) && B.left() > 2) {
+    const x = await bkText(env, now).catch(() => null); if (x && await tgDoc(B, env, chat, bkFile(now), x, bkCap(st))) cache.bkTg = vp.day;
+  }
+  state.alt0 = alteDaten(cache, now); state.bk = cache.bkDay || null;
+
   const writes = [kvPut(env, 'state', state), kvPut(env, 'cache', cache)];
   if (logChanged) writes.push(kvPut(env, 'log', log));
   if (tgChanged) writes.push(kvPut(env, 'tg', tg));
@@ -1233,6 +1273,7 @@ async function handle(req, env, ctx) {
     const [st, c, cr, hit, bot, hook] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {}), kvGet(env, 'bot', null), kvGet(env, 'hook', null)]), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
       `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Regel: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
+      (() => { const a = alteDaten(c, Date.now()), z = zustand(st && st.t, hit.chk, Date.now()); return `Zustand: ${z.ok ? 'alles läuft' : z.why.join(', ')}${a.length ? `, ältere Daten: ${a.map(([n, h]) => `${n} (${h} Std.)`).join(', ')}` : ''}. Letzte Sicherung: ${c.bkDay || 'noch keine'}`; })(),
       `Telegram: ${hook && hook.ok ? `antwortet sofort, seit ${at(hook.since)}, geprüft ${at(hook.t)}${hook.err ? `, letzter Fehler: ${hook.err}` : ''}` : `fragt alle 15 Minuten nach${hook && hook.err ? ` (${hook.err})` : ''}`}`,
       `OKX: ${c.okx ? c.okx.on ? c.okx.err ? `Zugang da, Fehler: ${c.okx.err}` : `Bestände gelesen ${at(c.okx.t)}, ${/trade|withdraw/.test(c.okx.perm || '') ? 'ACHTUNG: Zugang darf mehr als lesen' : 'nur Leserecht'}` : c.okx.err ? `nicht erreichbar (${c.okx.err})` : `erreichbar ${at(c.okx.t)}, noch kein Zugang hinterlegt` : 'noch nicht geprüft'}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
@@ -1242,6 +1283,8 @@ async function handle(req, env, ctx) {
       `Trading-Bot (Spielgeld): ${bot ? `läuft seit ${at(bot.t0)}, letzter Schritt ${at(bot.t)}, geprüfter Tag ${bot.day ? new Date(bot.day * 864e5).toISOString().slice(0, 10) : 'noch keiner'}, ${Object.keys(bot.pos).length} offene und ${bot.n} abgeschlossene Trades` : 'noch nicht gestartet'}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
+  // Für die Wache außerhalb: 200 = alles läuft, 503 = etwas steht. Nur Zeiten, nichts Persönliches
+  if (path === '/health' && req.method === 'GET') { const now = Date.now(), [x, hit] = await Promise.all([env.KV.get('state').catch(() => null), kvGet(env, 'crashHit', {})]), m = /^\{"t":(\d+)/.exec(x || ''), z = zustand(m && +m[1], hit.chk, now); return new Response(JSON.stringify({ ...z, version: VERSION }), { status: z.ok ? 200 : 503, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } }); }
   if (path === '/widget' && req.method === 'GET') return new Response(JSON.stringify(await widgetData(env, Date.now())), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=120', 'Access-Control-Allow-Origin': '*' } });
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
   if (!env.SYNC_KEY) return json(env, { error: 'Auf dem Server ist noch kein SYNC_KEY hinterlegt.' }, 503);
@@ -1258,6 +1301,18 @@ async function handle(req, env, ctx) {
     const cache = await kvGet(env, 'cache', {}), now = Date.now(); try { cache.okx = { ...(await okxTask(env, cache.okx && cache.okx.host)), on: true, v: now, t: now }; } catch (e) { cache.okx = { ...(cache.okx || {}), on: true, v: now, err: e.message.replace(/https?:\S+/g, '') }; }
     await kvPut(env, 'cache', cache); return json(env, { okx: okxState(cache.okx, env) });
   }
+  // Sicherungen: Liste, jetzt sichern, eine laden, eine zurückholen
+  if (path === '/api/backup' && req.method === 'GET') return json(env, { list: await bkList(env) });
+  if (path === '/api/backup' && req.method === 'POST') { const now = Date.now(), old = await kvFresh(env, 'settings', null); if (!old) return json(env, { error: 'Es ist noch nichts gespeichert.' }, 404); await bkMake(env, now, bkName(now), 35, cleanSettings(old)); return json(env, { ok: true, t: now }); }
+  if (path === '/api/backup/restore' && req.method === 'POST') {
+    let q; try { q = await req.json(); } catch (e) { return json(env, { error: 'Ungültige Daten' }, 400); } const id = String((q && q.id) || ''), datei = !!(q && q.data); if (!datei && !/^[a-z0-9:.T-]{8,40}$/i.test(id)) return json(env, { error: 'Diese Sicherung gibt es nicht.' }, 404);
+    const b = datei ? q.data : await kvGet(env, 'bk:' + id, null), now = Date.now(); if (!MR.bkInfo(b)) return json(env, { error: 'Diese Sicherung gibt es nicht mehr.' }, 404);
+    // Den jetzigen Stand vorher sichern, damit man wieder zurückkann. Bot, Protokoll und Verlauf bleiben, wie sie sind, außer sie fehlen
+    const old = await kvFresh(env, 'settings', null); if (old) await bkMake(env, now, bkName(now, true), 35, cleanSettings(old)); const s = cleanSettings(b.settings); s.updated = Math.max(now, (+(old && old.updated) || 0) + 1); await kvPut(env, 'settings', s);
+    const da = await Promise.all(BK.slice(1).map(k => env.KV.get(k))); for (const [i, k] of BK.slice(1).entries()) if ((!da[i] || da[i] === '[]') && b[k] && typeof b[k] === 'object' && Array.isArray(b[k]) === ['hist', 'log'].includes(k)) await kvPut(env, k, b[k]);
+    return json(env, { settings: s, t: b.t });
+  }
+  if (path.startsWith('/api/backup/') && req.method === 'GET') { const id = decodeURIComponent(path.slice(12)), x = id === 'jetzt' ? await bkText(env, Date.now()) : /^[a-z0-9:.T-]{8,40}$/i.test(id) ? await env.KV.get('bk:' + id) : null; return x ? new Response(x, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } }) : json(env, { error: 'Diese Sicherung gibt es nicht.' }, 404); }
   if (path === '/api/hist' && req.method === 'GET') return json(env, { hist: await kvGet(env, 'hist', []) });
   if (path === '/api/settings' && req.method === 'PUT') {
     let body; try { body = await req.json(); } catch (e) { return json(env, { error: 'Ungültige Daten' }, 400); }

@@ -1912,6 +1912,14 @@ const MR = (() => {
     return out;
   }
 
+  // ---------- Sicherung ----------
+  // Was steht in einer Sicherung (vom Server oder aus einer Datei)? null heißt: Das ist keine
+  function bkInfo(b) {
+    const s = b && typeof b === 'object' && b.app === 'market-radar' && b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings) ? b.settings : null; if (!s) return null;
+    const n = x => Array.isArray(x) ? x.length : 0; return { t: +b.t || 0, pf: n(s.spot && s.spot.pf), tr: n(s.trades), jr: n(s.jr), al: n(s.al) };
+  }
+  const bkText = i => joinDe([[i.pf, 'Wert im Portfolio', 'Werte im Portfolio'], [i.tr, 'offener Trade', 'offene Trades'], [i.jr, 'Tagebuch-Eintrag', 'Tagebuch-Einträge'], [i.al, 'Kurs-Alarm', 'Kurs-Alarme']].filter(x => x[0] > 0).map(x => `${x[0]} ${x[0] === 1 ? x[1] : x[2]}`)) || 'noch nichts eingetragen';
+
   // ---------- Bekannte Werte ----------
   const KNOWN = {
     BTC: ['Bitcoin', ['bitcoin', 'btc']], ETH: ['Ethereum', ['ethereum', 'ether', 'eth']], SOL: ['Solana', ['solana']],
@@ -1926,6 +1934,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { bkInfo, bkText, BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;
