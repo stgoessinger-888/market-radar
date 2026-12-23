@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.16">
+<meta name="mr-version" content="2026-12-23.17">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -204,7 +204,7 @@ body[data-view=easy] .pro{display:none!important}
 <ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px" id="roTxt"></ul>
 <p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Keine Anlageberatung.</p></details>
 <details class="trd"><summary>Was ist der Unterschied zur Kaufzone?</summary>
-<p class="small" style="max-width:76ch;margin:0">Die Kaufzone oben ist für Bitcoin, den du jahrelang behältst: Sie kauft billig ein und hält Rückgänge aus. Die Rotation ist ein eigener Topf: Sie steigt aus, wenn der Trend dreht, und braucht dafür jede Woche einen Blick. Beides nebeneinander geht, nur nicht mit demselben Geld. In der Kaufzone hält die Rotation den halben Bitcoin-Anteil, weil das im Test mehr brachte und die Rückgänge nicht größer machte.</p></details>
+<p class="small" style="max-width:76ch;margin:0">Die Kaufzone oben ist für Bitcoin, den du jahrelang behältst: Sie kauft billig ein und hält Rückgänge aus. Die Rotation ist ein eigener Topf: Sie steigt aus, wenn der Trend dreht, und braucht dafür jede Woche einen Blick. Beides nebeneinander geht, nur nicht mit demselben Geld. In der Kaufzone hält die Rotation den halben Bitcoin-Anteil, weil das im Test mehr brachte und die Rückgänge nicht größer machte. Beim Chancen-Topf ist es genauso: Oben kaufst du Ethereum, Solana oder XRP billig und behältst sie lange. Der Chancen-Topf wartet auf den Aufwärtstrend und verkauft wieder, wenn er vorbei ist.</p></details>
 </div>
 </section>
 
@@ -723,7 +723,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.16"></script>
+<script src="logic.js?v=2026-12-23.17"></script>
 
 <script>
 {
@@ -1679,7 +1679,7 @@ function renderAlt(D) {
   const held = H.length ? `<p>${H.map(([s, q]) => { const p = px.X[s] || q.p, v = q.u * p / q.p; return `<b style="font:inherit;font-weight:600">${esc(MR.altOf(s).n)}</b> ${esc(money0(v))} <span class="${cls(p / q.e - 1)}">(${pct(p / q.e - 1)})</span>`; }).join(' · ')}</p>` : '';
   const buys = M ? M.moves.filter(m => m.why === 'neu') : [], near = ap && ap.open ? ap.rows.filter(x => !x.nodata && !M.X[x.s] && !x.buy && x.up && x.rel > 0).sort((a, b) => a.gap - b.gap).slice(0, 3) : [];
   const [c, t, txt] = !r.use.X ? ['', 'Ausgeschaltet', 'Setz oben das Häkchen bei „Chancen-Topf“, wenn du ihn dabeihaben willst.'] : !ap ? ['', S.altDone ? 'Die Kurse der Altcoins fehlen gerade' : 'Wird berechnet …', S.altDone ? 'Die App versucht es in ein paar Minuten noch einmal.' : '']
-    : !ap.open ? ['red', 'Gerade zu: keine Altcoins kaufen', `Bitcoin liegt ${MR.de(-ap.btc.dist * 100, 0)} % unter seiner 100-Tage-Linie. Erst wenn er eine Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, darf der Topf kaufen.`]
+    : !ap.open ? ['red', 'Gerade zu: in diesem Topf nichts kaufen', `Bitcoin liegt ${MR.de(-ap.btc.dist * 100, 0)} % unter seiner 100-Tage-Linie. Erst wenn er eine Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, darf der Topf kaufen. Dein Spot-Plan ganz oben läuft davon unabhängig.`]
     : buys.length || ap.cand.some(x => !M.X[x.s] && !H.length && !(r.amt > 0 || r.h)) ? ['green', `Offen: ${(buys.length ? buys.map(m => m.name) : ap.cand.slice(0, 5).map(x => x.n)).join(', ')} ${(buys.length || ap.cand.length) === 1 ? 'bricht' : 'brechen'} nach oben aus`, buys.length ? 'Die Beträge stehen oben bei „Umschichten“.' : 'Trag oben deinen Betrag ein, dann siehst du die Beträge.']
     : ['yellow', H.length ? 'Offen: halten, was drin ist' : 'Offen, aber kein Coin bricht gerade aus', near.length ? `Am nächsten dran: ${near.map(x => `${x.n} (noch ${MR.de(x.gap * 100, 0)} %)`).join(', ')}.` : ''];
   box.className = 'crs ' + c; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}${held}`;
