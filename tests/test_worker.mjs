@@ -331,6 +331,12 @@ ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nac
   const old = W.botTick({ ...MR.botNew({ id: 5 }, 0), id: 5 }, { trend: { v: 3, day: '2027-01-01', res: R(M3, { SOL: { brk: true } }) } }, { id: 5, on: true, amt: 1000, lv: 'mid', fee: 0.4 }, M3); ok(!old.changed && !Object.keys(old.z.pos).length, 'Mit Kursen von gestern wird nicht gehandelt');
   await put({ updated: NOW + 83 }); clock = NOW; }
 
+// Coin erst seit Kurzem bei Binance (HYPE): die längere Reihe von Kraken zählt
+{ const bin = n => Array.from({ length: n }, (_, i) => [i * 864e5, '1', '2', '0.5', '1.5', '9']), kra = n => ({ error: [], result: { HYPEUSD: Array.from({ length: n }, (_, i) => [i * 86400, '7', '8', '6', '7', '7', '3', 1]), last: 1 } });
+  const B = (n, m) => ({ json: async url => { if (url.includes('binance')) return bin(n); if (m == null) throw new Error('HTTP 520'); return kra(m); } }), K = (n, m, lim = 420) => W.klines(B(n, m), {}, 'HYPE', '1d', lim);
+  const a = await K(91, 700), b = await K(420, 700), c = await K(91, null), d = await K(91, 50);
+  ok(a.length === 420 && a[0].c === 7 && b.length === 420 && b[0].c === 1.5 && c.length === 91 && d.length === 91 && d[0].c === 1.5, 'Kurze Reihe bei Binance: Kraken ergänzt, ohne Kraken bleibt die kurze'); }
+
 // SHOW=1 zeigt die Nachrichten so, wie sie in Telegram ankommen
 if (process.env.SHOW) { const plain = m => m.text.replace(/<[^>]+>/g, ''), E = sent.filter(m => /Abend-Update ·/.test(m.text || '')), D = sent.filter(m => /Daily Update/.test(m.text || '')); console.log('\n===== ABEND 1\n' + plain(E[0]) + '\n===== ABEND 2\n' + plain(E[1]) + '\n===== MORGEN\n' + (D.length ? plain(D[D.length - 1]) : '–')); }
 console.log(`\nAlle ${pass} Server-Tests bestanden`);

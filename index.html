@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.18">
+<meta name="mr-version" content="2026-12-23.19">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -757,7 +757,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.18"></script>
+<script src="logic.js?v=2026-12-23.19"></script>
 
 <script>
 {
@@ -807,6 +807,12 @@ async function getJSON(url, ms = 12000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
   try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
   finally { clearTimeout(t); }
+}
+// Tages- und Monatskurse: Beim Start laufen zwei Durchgänge kurz nacheinander, der zweite nimmt dieselbe Antwort
+const memo = new Map();
+function getDay(url, ms) {
+  const m = memo.get(url); if (m) return m;
+  const p = getJSON(url, ms); memo.set(url, p); const weg = () => { if (memo.get(url) === p) memo.delete(url); }; p.then(() => setTimeout(weg, 30e3), weg); return p;
 }
 const setStatus = (name, ok, msg = '') => { S.status[name] = { ok, msg, t: Date.now() }; };
 const due = (key, min) => !S.last[key] || Date.now() - S.last[key] > min * 60e3;
@@ -1509,10 +1515,14 @@ function zoneCompute(sym, k) {
   const btc = sym === 'BTC', cm = btc && S.cm && Date.now() - S.cm.at < 4 * 864e5 ? S.cm : null, z = MR.zoneCalc(k, { btc, mvrv: cm && cm.mvrv, puell: cm && cm.puell });
   S.zone[sym] = z; S.zoneH[sym] = z.error ? null : MR.zoneHist(k, { btc });
 }
-async function loadDaily(sym) {
+// Tageskurse von Kraken, wenn Binance einen Coin nicht oder erst seit Kurzem hat (HYPE seit September 2026). Nimmt die längere Reihe
+async function krDay(sym, n = 720) { const j = await getDay(`https://api.kraken.com/0/public/OHLC?pair=${sym === 'BTC' ? 'XBT' : sym}USD&interval=1440`, 12000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error('keine Kerzen'); return rows[1].slice(-n).map(r => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })); }
+async function longDay(sym, get, min, n) { let k = null, err = null; try { k = await get(); } catch (e) { err = e; } if (k && k.length >= min) return k; try { const x = await krDay(sym, n); return k && k.length >= x.length ? k : x; } catch (e) { if (k) return k; throw err || e; } }
+async function loadDaily(sym) { return MR.ltAsset(sym).kind === 'Krypto' && !MR.ltAsset(sym).fut ? longDay(sym, () => binDay(sym), 260) : binDay(sym); }
+async function binDay(sym) {
   const a = MR.ltAsset(sym), base = a.fut ? `${FAPI}/fapi/v1/klines?symbol=${a.pair}&interval=1d&limit=1000` : `${BIN}/klines?symbol=${a.pair}&interval=1d&limit=1000`;
-  let raw = await getJSON(base, 15000);
-  if (raw.length >= 1000) { try { raw = (await getJSON(`${base}&endTime=${raw[0][0] - 1}`, 15000)).concat(raw); } catch (e) {} }
+  let raw = await getDay(base, 15000);
+  if (raw.length >= 1000) { try { raw = (await getDay(`${base}&endTime=${raw[0][0] - 1}`, 15000)).concat(raw); } catch (e) {} }
   return raw.map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
 }
 function ampCompute(sym, k) {
@@ -1548,24 +1558,21 @@ async function loadAmp(force) {
 S.alt = store.get('alt', null); S.altT = 0; S.altPx = {}; S.altPxT = 0;
 const altNow = () => { const w = MR.rotWeek(Date.now()), Z = srvOn() && S.remote && S.remote.state && S.remote.state.alt; return Z && Z.w === w ? Z : S.alt && S.alt.w === w ? S.alt : null; };
 async function loadAlt(force) {
-  const now = Date.now(), day = Math.floor(now / 864e5), w = MR.rotWeek(now), krK = async (sym, n) => { const j = await getJSON(`https://api.kraken.com/0/public/OHLC?pair=${sym === 'BTC' ? 'XBT' : sym}USD&interval=1440`, 12000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error('keine Kerzen'); return rows[1].slice(-n).map(r => ({ t: r[0] * 1000, c: +r[4] })); };
+  const now = Date.now(), day = Math.floor(now / 864e5), w = MR.rotWeek(now);
   if (now - S.altPxT > 5 * 60e3) { S.altPxT = now; try { const j = await getJSON(`https://api.kraken.com/0/public/Ticker?pair=${MR.ALT.A.map(a => a.s + 'USD').join(',')}`, 8000); for (const [k, v] of Object.entries(j.result || {})) { const p = +(v.c || [])[0]; if (p > 0) S.altPx[k.replace(/^X(\w{3})ZUSD$/, '$1USD').replace(/USD$/, '')] = p; } } catch (e) {} }
   if (!S.altBusy && !(altNow() && (altNow() !== S.alt || S.alt.day === day)) && (force || now - S.altT > 15 * 60e3)) {
     S.altT = now; S.altBusy = true; const c = {}, d = {}, list = [{ s: 'BTC' }, ...MR.ALT.A], next = async () => { while (list.length) { const a = list.shift(); try {
-      let k = null; if (!a.kr) try { k = (await getJSON(`${BIN}/klines?symbol=${a.s}USDT&interval=1d&limit=140`, 12000)).map(r => ({ t: +r[0], c: +r[4] })); } catch (e) {}
-      if (!k || k.length < 110) k = await krK(a.s, 140); const at = t => { const x = MR.altStat(k, t); return x && x.d === t - 864e5 ? x : null; }, x = at(w), y = at(day * 864e5); if (x) c[a.s] = x; if (y) d[a.s] = y; } catch (e) {} } };
+      let k = null; if (!a.kr) try { k = (await getDay(`${BIN}/klines?symbol=${a.s}USDT&interval=1d&limit=140`, 12000)).map(r => ({ t: +r[0], c: +r[4] })); } catch (e) {}
+      if (!k || k.length < 110) k = await krDay(a.s, 140); const at = t => { const x = MR.altStat(k, t); return x && x.d === t - 864e5 ? x : null; }, x = at(w), y = at(day * 864e5); if (x) c[a.s] = x; if (y) d[a.s] = y; } catch (e) {} } };
     await Promise.all([next(), next(), next(), next()]); if (c.BTC && Object.keys(c).length >= 11) { S.alt = { w, day, t: now, c, d }; store.set('alt', S.alt); }
     S.altBusy = false; S.altDone = true;
   }
   if (altNow()) S.altDone = true; renderRot();
 }
 // ---------- Trading-Bot (Spielgeld) ----------
-// Tageskurse für die Trend-Regel (Tabelle „Alle Werte“ und Kurse für den Bot). HYPE gibt es bei Binance nicht als Spot, dann hilft Kraken
+// Tageskurse für die Trend-Regel (Tabelle „Alle Werte“ und Kurse für den Bot)
 S.trend = store.get('trend', null); S.trendT = 0;
-async function dayK(sym) {
-  try { return (await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=1d&limit=420`, 15000)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })); }
-  catch (e) { const j = await getJSON(`https://api.kraken.com/0/public/OHLC?pair=${sym === 'BTC' ? 'XBT' : sym}USD&interval=1440`, 12000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw e; return rows[1].slice(-420).map(r => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })); }
-}
+const dayK = sym => longDay(sym, async () => (await getDay(`${BIN}/klines?symbol=${sym}USDT&interval=1d&limit=420`, 15000)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })), 260, 420);
 async function loadTrend(force) {
   if (!force && Date.now() - S.trendT < 15 * 60e3) return;
   S.trendT = Date.now();
@@ -2027,7 +2034,7 @@ async function loadLtOne(sym, now) {
   const a = MR.ltAsset(sym), M = globalThis.MR_METALS || {};
   try {
     const url = a.fut ? `${FAPI}/fapi/v1/klines?symbol=${a.pair}&interval=1M&limit=1000` : `${BIN}/klines?symbol=${a.pair}&interval=1M&limit=1000`;
-    const months = MR.ltMonths(await getJSON(url, 15000), now);
+    const months = MR.ltMonths(await getDay(url, 15000), now);
     if (!months.length) throw new Error('keine Kurse');
     const series = a.wb ? MR.ltMerge({ start: M.start, p: M[a.wb] || [] }, months) : months;
     S.lt.data[sym] = { series, st: MR.ltState(series), price: months[months.length - 1].p };

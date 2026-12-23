@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.15';
+const VERSION = '2026-12-23.16';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD', TAO: 'TAOUSD', RENDER: 'RENDERUSD', VVV: 'VVVUSD', ONDO: 'ONDOUSD', CC: 'CCUSD', HYPE: 'HYPEUSD', SKY: 'SKYUSD', JUP: 'JUPUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -94,13 +94,14 @@ async function kvPut(env, key, val) { await env.KV.put(key, JSON.stringify(val))
 
 // ---------- Kursdaten: Binance, ersatzweise Kraken ----------
 async function klines(B, cache, sym, tf, limit, since) {
-  const tryBinance = cache.src !== 'kraken' || (cache.srcT && Date.now() - cache.srcT > 6 * 3600e3);
+  const tryBinance = cache.src !== 'kraken' || (cache.srcT && Date.now() - cache.srcT > 6 * 3600e3); let short = null;
   if (tryBinance) {
     try {
       const url = `${BIN}/klines?symbol=${sym}USDT&interval=${tf}&limit=${limit}` + (since ? `&startTime=${since}` : '');
       const raw = await B.json(url);
       cache.src = 'binance';
-      return raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+      const k = raw.map(r => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })); if (since || k.length >= Math.min(limit, 260) || !KRAKEN_PAIR[sym]) return k;
+      short = k; // erst seit Kurzem bei Binance (HYPE seit September 2026): Kraken hat mehr Tage
     } catch (e) {
       if (e.status === 451 || e.status === 403) { cache.src = 'kraken'; cache.srcT = Date.now(); }
       else if (!KRAKEN_PAIR[sym]) throw e;
@@ -108,11 +109,12 @@ async function klines(B, cache, sym, tf, limit, since) {
   }
   const pair = KRAKEN_PAIR[sym];
   if (!pair) throw new Error(`${sym} gibt es bei Kraken nicht`);
-  const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${KRAKEN_MIN[tf]}` + (since ? `&since=${Math.floor(since / 1000)}` : ''));
-  if (j.error && j.error.length) throw new Error(j.error.join(', '));
-  const rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v));
-  if (!rows) throw new Error('Kraken: keine Kerzen');
-  return rows[1].slice(-limit).map(r => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] }));
+  let rows; try {
+    const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${KRAKEN_MIN[tf]}` + (since ? `&since=${Math.floor(since / 1000)}` : ''));
+    if (j.error && j.error.length) throw new Error(j.error.join(', '));
+    rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw new Error('Kraken: keine Kerzen');
+  } catch (e) { if (short) return short; throw e; }
+  return short && short.length >= rows[1].length ? short : rows[1].slice(-limit).map(r => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] }));
 }
 
 // ---------- Nachrichten (RSS direkt) ----------
