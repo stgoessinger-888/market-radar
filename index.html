@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.23">
+<meta name="mr-version" content="2026-12-23.24">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -397,6 +397,41 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 </div>
 </section>
 
+<section id="auto" data-p="auto">
+<style>
+.aut p{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}.aut input{width:104px;min-height:36px;padding:0 8px;text-align:right;margin-left:6px}
+.adr{display:grid;gap:12px;max-width:760px;margin-top:10px}.adr label>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}.adr input{width:100%;font-family:ui-monospace,monospace;font-size:14px}
+code.k{background:var(--card);border-radius:6px;padding:2px 6px;font-size:.95em;user-select:all}
+</style>
+<div class="wrap">
+<div class="head"><h2>OKX und Ledger verbinden</h2><p>Dann stehen deine Bestände von selbst im Portfolio. Die App darf nur lesen. Kaufen, verkaufen oder auszahlen kann damit niemand.</p></div>
+<div class="crs" id="auBox"><b>Wird geladen …</b></div>
+<div id="auT"></div>
+<p class="small" id="auMsg" role="status" style="max-width:76ch"></p>
+<h3>OKX</h3>
+<p id="auO" style="max-width:76ch;margin:0"></p>
+<div class="btnrow"><button type="button" id="auOk">Jetzt prüfen</button></div>
+<details class="trd" id="auOs"><summary>Schritt für Schritt: OKX verbinden</summary>
+<p class="small" style="max-width:76ch;margin-top:0"><b>Teil 1: Zugang bei OKX anlegen</b></p>
+<ol class="crl"><li>Öffne die OKX-App und tippe auf das Menü (die neun Punkte).</li><li>Wisch nach unten, tippe auf „API“ und dann auf „API-Schlüssel erstellen“.</li><li>Name: <code class="k">Market Radar</code>. Fragt OKX nach dem Zweck, nimm „API trading“.</li><li>Das Feld für die IP-Adresse bleibt leer.</li><li>Berechtigungen: <b>nur „Lesen“</b> (Read). „Handeln“ und „Auszahlen“ bleiben aus.</li><li>Denk dir eine Passphrase aus und merk sie dir. Du brauchst sie gleich.</li><li>OKX zeigt dir jetzt den API-Schlüssel und den geheimen Schlüssel. Lass die Seite offen, der geheime Schlüssel erscheint nur einmal.</li></ol>
+<p class="small" style="max-width:76ch"><b>Teil 2: Bei Cloudflare hinterlegen</b> (so wie beim Telegram-Schlüssel)</p>
+<ol class="crl" start="8"><li>Öffne <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>, dann „Workers &amp; Pages“, dann „market-radar“.</li><li>Tippe auf „Settings“ und bei „Variables and Secrets“ auf „Add“.</li><li>Als Typ „Secret“ wählen. Leg nacheinander diese drei an:<br><code class="k">OKX_KEY</code> = der API-Schlüssel<br><code class="k">OKX_SECRET</code> = der geheime Schlüssel<br><code class="k">OKX_PASS</code> = deine Passphrase</li><li>Mit „Deploy“ speichern.</li><li>Komm hierher zurück und tippe auf „Jetzt prüfen“.</li></ol>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Schick die Schlüssel niemandem, auch nicht als Bildschirmfoto. Sie gehören nur zu Cloudflare. Löschst du den Zugang bei OKX, ist er sofort wertlos.</p></details>
+<h3>Ledger</h3>
+<div class="crs red" style="max-width:760px"><b style="font-size:18px">Deine 24 Wörter gehören nirgendwo hinein</b><p>Auch nicht hierher. Gebraucht werden nur öffentliche Adressen. Damit sieht man ein Guthaben, bewegen kann man es nicht.</p></div>
+<p id="auL" style="max-width:76ch"></p>
+<form class="adr" id="auF" autocomplete="off"><label><span>Bitcoin: erweiterter öffentlicher Schlüssel (xpub) oder Adresse</span><input data-ad="BTC" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="xpub… oder bc1…"></label><label><span>Ethereum: Adresse</span><input data-ad="ETH" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="0x…"></label><label><span>Solana: Adresse</span><input data-ad="SOL" spellcheck="false" autocapitalize="off" autocomplete="off"></label><label><span>XRP: Adresse</span><input data-ad="XRP" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="r…"></label><div class="btnrow" style="margin:0"><button type="submit" class="btnp" id="auLr">Guthaben lesen</button></div></form>
+<p class="small" id="auLm" role="status" style="max-width:76ch"></p>
+<details class="trd"><summary>Schritt für Schritt: Wo finde ich das am Ledger?</summary>
+<p class="small" style="max-width:76ch;margin-top:0"><b>Bitcoin</b></p>
+<ol class="crl"><li>Öffne die Ledger-App am Handy oder PC und geh zu „Konten“.</li><li>Tippe auf dein Bitcoin-Konto, dann oben rechts auf das Werkzeug.</li><li>Öffne „Erweitert“ oder „Advanced Logs“. Dort steht ein Eintrag <code class="k">xpub</code>.</li><li>Kopier nur den langen Text, der mit xpub beginnt, ohne Anführungszeichen, und füg ihn oben ein.</li></ol>
+<p class="small" style="max-width:76ch"><b>Ethereum, Solana, XRP</b></p>
+<ol class="crl"><li>Tippe beim Konto auf „Empfangen“.</li><li>Kopier die angezeigte Adresse und füg sie oben ein.</li></ol>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Warum xpub? Der Ledger nimmt für jede Zahlung eine neue Bitcoin-Adresse. Nur mit dem xpub sieht die App alle zusammen. Zeig ihn niemandem, sonst sieht er dein Guthaben.</p></details>
+<p class="small mute" style="max-width:76ch;margin-top:14px">Die Adressen bleiben auf diesem Gerät. Das Guthaben kommt von mempool.space und blockstream.info (Bitcoin), publicnode.com (Ethereum und Solana) und xrplcluster.com (XRP). Diese Dienste sehen dabei die Adressen.</p>
+</div>
+</section>
+
 <section id="bot" data-p="bot">
 <style>
 .trd{margin-top:14px}.trd summary::before,.zn summary::before{content:"＋";margin-right:8px;color:var(--mute)}.trd[open] summary::before,.zn details[open] summary::before{content:"－"}.trd summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
@@ -498,6 +533,7 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <div class="wrap">
 <div class="head"><h2>Mein Portfolio</h2><p>Trag ein, was du besitzt. Die Ampel zeigt pro Wert, was deine Regel jetzt vorsieht. Den Kaufpreis musst du nicht eintragen; mit ihm siehst du deinen Gewinn oder Verlust.</p></div>
 <div class="pfwrap"><div id="pfDonut"></div><div class="pfsum" id="pfSum"></div></div>
+<p class="small" id="pfAuto" style="margin:14px 0 0"></p>
 <ul class="todo" id="pfTodo"></ul>
 <div class="scroll"><table class="tbl ltc pft" id="pfTbl"></table></div>
 <form class="spf" id="pfAdd" autocomplete="off">
@@ -894,7 +930,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.23"></script>
+<script src="logic.js?v=2026-12-23.24"></script>
 
 <script>
 {
@@ -935,7 +971,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.auto = MR.cleanAuto(store.get('auto', null)); S.led = MR.cleanLed(store.get('led', null)); S.ledAdr = store.get('ledAdr', {}); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -1297,7 +1333,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderAuto(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1310,7 +1346,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, al: S.al, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, al: S.al, auto: S.auto, led: S.led, cur: S.cur, updated: S.updated });
 // Abgleich: S.base ist der letzte gemeinsame Stand mit dem Server. Haben sich beide Seiten geändert (zweites Gerät, Telegram), wird je Teil zusammengeführt statt überschrieben
 S.base = store.get('base', null); let pushT = null, pushing = false, pushMore = false;
 const setBase = (x, updated) => { S.base = { ...x, updated }; store.set('base', S.base); };
@@ -1341,8 +1377,8 @@ function syncIn(r) {
 }
 function applySettings(r) {
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); if (r.auto) S.auto = MR.cleanAuto(r.auto); if (r.led) S.led = MR.cleanLed(r.led); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['auto', S.auto], ['led', S.led], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1350,8 +1386,8 @@ function applySettings(r) {
 // Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
 function firstSync(r) {
   const R0 = S.rot, P0 = S.plan, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
-  const J0 = S.jr, A0 = S.al; applySettings(r); setBase(localSettings(), r.updated);
-  let ch = false; if (J0.length) { S.jr = MR.cleanJr([...S.jr, ...J0]); store.set('jr', S.jr); ch = true; }
+  const J0 = S.jr, A0 = S.al, L0 = S.led; applySettings(r); setBase(localSettings(), r.updated);
+  let ch = false; if (L0.t > S.led.t) { S.led = L0; store.set('led', S.led); ch = true; } if (J0.length) { S.jr = MR.cleanJr([...S.jr, ...J0]); store.set('jr', S.jr); ch = true; }
   if (A0.length) { S.al = MR.cleanAl([...S.al, ...A0]); store.set('al', S.al); ch = true; }
   if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
   if ((R0.h || R0.amt > 0) && !S.rot.h && !(S.rot.amt > 0)) { S.rot = R0; store.set('rot', S.rot); ch = true; }
@@ -1375,7 +1411,7 @@ async function pull(quiet) {
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
   if (!S.tagT || Date.now() - S.tagT > 3 * 36e5) { S.tagT = Date.now(); api('/api/hist').then(j => { S.tag = j.hist || []; renderPlan(); }).catch(() => {}); }
-  S.pulled = true; renderAl(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
+  S.pulled = true; renderAl(); renderAuto(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1916,6 +1952,47 @@ function renderJr() {
   $('jrY').hidden = !A.years.length; $('jrYears').innerHTML = A.years.length ? `<table class="rot"><thead><tr><th scope="col">Jahr</th><th scope="col">Gewinne</th><th scope="col">Verluste</th><th scope="col">zusammen</th></tr></thead><tbody>${A.years.map(y => `<tr><th scope="row">${y.y}</th><td class="up">${esc(q(y.plus))}</td><td class="down">${esc(q(y.minus))}</td><td class="${cls(y.plus + y.minus)}">${esc(q(y.plus + y.minus))}</td></tr>`).join('')}</tbody></table><p class="small mute" style="max-width:76ch">Nach Gebühren, nur Trades mit Menge${S.cur === 'EUR' ? ', umgerechnet zum heutigen Eurokurs' : ''}. Für die Steuer zählt die Abrechnung deiner Börse oder deines Brokers, das hier ist nur ein Überblick.</p>` : '';
 }
 
+// ---------- OKX und Ledger: Bestände von selbst ins Portfolio ----------
+let auEx = null; // Eingaben bei „woanders“, solange noch nicht übernommen
+const okxR = () => (srvOn() && S.remote && S.remote.okx) || null, autoSrc = () => { const o = okxR(); return { okx: o && o.on && o.t ? o.b : null, led: S.led.b, p: o && o.p }; };
+function autoCalc(ex) { const src = autoSrc(), inf = ltInfo(), px = {}; for (const s of new Set([...Object.keys(src.okx || {}), ...Object.keys(src.led || {}), ...S.auto.s].map(c => c === 'BETH' ? 'ETH' : MR.normSym(c)))) { const p = pxNow(MR.TSYM(s)) || (inf[s] && inf[s].price); if (p) px[MR.TSYM(s)] = p; } return MR.autoPf({ spot: S.spot, rot: S.rot, auto: ex ? { ...S.auto, ex } : S.auto }, src, px, Date.now()); }
+const auTime = t => t ? new Date(t).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nie';
+function autoSave(msg, el = 'auMsg') { S.auto = MR.cleanAuto(S.auto); store.set('auto', S.auto); store.set('led', S.led); store.set('spot', S.spot); touched(); if (msg != null) $(el).textContent = msg; renderAuto(); renderPf(); }
+// Nach dem Lesen der Ledger gleich ins Portfolio, wenn der Abgleich läuft. Fehlt gerade der Stand von OKX, passiert nichts
+function autoApply() { const o = okxR(); if (!S.auto.on || (S.auto.o && !(o && o.on && o.t))) return false; const r = autoCalc(); if (!r.ch.length) return false; S.spot = MR.cleanSpot({ ...S.spot, pf: r.pf }); S.auto.s = r.s; return true; }
+function renderAuto() {
+  const o = okxR(), led = Object.keys(S.led.b).length || S.led.t, act = document.activeElement, on = S.auto.on, r = autoCalc(auEx), da = r.rows.length || Object.keys(r.cash).length, hat = o && o.on && o.t;
+  $('pfAuto').innerHTML = on ? `<span class="dot green" style="display:inline-block;margin-right:8px"></span>Wird automatisch mit ${[S.auto.o ? 'OKX' : '', led ? 'Ledger' : ''].filter(Boolean).join(' und ') || 'deinen Konten'} abgeglichen. <a href="#auto">Ansehen</a>` : '<a href="#auto">Bestände automatisch von OKX und Ledger holen</a>';
+  const box = $('auBox'); box.className = 'crs ' + (on ? 'green' : da ? 'yellow' : ''); const bar = Object.entries(r.cash).map(([c, q]) => `${q.toLocaleString('de-AT', { maximumFractionDigits: 0 })} ${c}`).join(', ');
+  box.innerHTML = on ? `<b>Portfolio gleicht sich von selbst ab</b><p>${S.auto.o ? `OKX: jede Stunde, zuletzt ${auTime(o && o.t)}. ` : ''}${led ? `Ledger: beim Öffnen der App, zuletzt ${auTime(S.led.t)}. ` : ''}Käufe und Verkäufe kommen von selbst dazu.</p><div class="btnrow"><button type="button" data-au="off">Ausschalten</button></div>` : da ? '<b>Bestände gefunden</b><p>Prüf die Liste und tippe auf „Ins Portfolio übernehmen“. Danach läuft der Abgleich von selbst.</p>' : '<b>Noch nichts verbunden</b><p>Fang mit OKX oder mit dem Ledger an. Die Schritte stehen jeweils darunter.</p>';
+  if (!act || !act.closest || !act.closest('#auT')) $('auT').innerHTML = !da ? '' : `<ul class="jrl aut">${r.rows.map(x => `<li><div class="hd"><b>${esc(x.name)}</b><span>${esc(qf(x.sum))}</span></div><p class="mute"><span>${[x.okx ? 'OKX ' + esc(qf(x.okx)) : '', x.led ? 'Ledger ' + esc(qf(x.led)) : '', x.rot > 0 ? `davon ${esc(qf(x.rot))} in der Rotation` : '', !on && x.have && Math.abs(x.have - x.sum) > x.have * 5e-4 ? `<b style="font-weight:600;color:var(--ink)">in der App: ${esc(qf(x.have))}</b>` : ''].filter(Boolean).join(' · ')}</span><label>liegt woanders <input type="number" min="0" step="any" inputmode="decimal" data-ex="${esc(x.s)}" value="${x.ex || ''}" placeholder="0" aria-label="${esc(x.name)}: liegt woanders"></label></p></li>`).join('')}</ul>${bar ? `<p class="small mute" style="max-width:76ch">Dazu Bargeld bei OKX: ${esc(bar)}. Das zählt nicht zum Portfolio. In deinen Töpfen rechnet die App mit ${esc(money0(S.spot.res + S.spot.crash + (S.rot.h ? S.rot.h.C : 0)))} (Nachkauf-Kasse, Crash-Kasse und USDC der Rotation).</p>` : ''}<div class="btnrow"><button type="button" class="btnp" data-au="on">${on ? 'Änderungen speichern' : 'Ins Portfolio übernehmen'}</button></div>`;
+  $('auO').innerHTML = !srvOn() ? 'Verbinde zuerst die App mit deinem Server (Einstellungen).' : !o ? 'Der Server antwortet noch nicht.' : !o.on ? `<span class="dot grey" style="display:inline-block;margin-right:8px"></span>Noch nicht verbunden${o.fehlt && o.fehlt.length < 3 ? `. Bei Cloudflare fehlt noch: ${esc(o.fehlt.join(', '))}` : ''}.` : o.err ? `<span class="dot red" style="display:inline-block;margin-right:8px"></span>${esc(o.err)}` : `<span class="dot ${/trade|withdraw/.test(o.perm || '') ? 'red' : 'green'}" style="display:inline-block;margin-right:8px"></span>${/trade|withdraw/.test(o.perm || '') ? `<b>Achtung: Dieser Zugang darf mehr als lesen.</b> Lösch ihn bei OKX und leg ihn nur mit „Lesen“ neu an.` : `Verbunden, nur Leserecht. Zuletzt gelesen ${auTime(o.t)}.`}`;
+  $('auL').innerHTML = S.led.t ? `<span class="dot green" style="display:inline-block;margin-right:8px"></span>${Object.entries(S.led.b).map(([s, q]) => `${esc(qf(q))} ${esc(MR.ltAsset(s).name)}`).join(', ') || 'Kein Guthaben gefunden'}. Zuletzt gelesen ${auTime(S.led.t)}.` : 'Noch nichts eingetragen. Du kannst auch nur einzelne Felder ausfüllen.';
+  document.querySelectorAll('[data-ad]').forEach(i => { if (i !== act && !i.dataset.neu) i.value = S.ledAdr[i.dataset.ad] || ''; }); $('auOk').disabled = !srvOn();
+}
+let walletP = null; const loadWallet = () => walletP || (walletP = new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'wallet.js?v=1'; s.onload = () => ok(WALLET); s.onerror = () => { walletP = null; bad(new Error('Die Rechenhilfe für den Ledger konnte nicht geladen werden.')); }; document.head.append(s); }));
+let ledBusy = false; async function ledRead(laut) {
+  if (ledBusy) return; ledBusy = true; const say = t => { if (laut) $('auLm').textContent = t; }; try {
+    const W = await loadWallet(), r = await W.lesen(S.ledAdr, say), b = { ...r.b }; for (const s of Object.keys(r.err)) if (S.led.b[s] && S.ledAdr[s]) b[s] = S.led.b[s]; // bei einem Ausfall gilt der alte Stand
+    const vor = MR.canon(S.led.b), gut = Object.keys(r.b).length > 0 || !Object.keys(r.err).length; if (gut) S.led = MR.cleanLed({ t: Date.now(), b }); const neu = gut && autoApply(); if (gut && (neu || MR.canon(S.led.b) !== vor || laut)) autoSave(null); else renderAuto(); if (neu) renderSpot();
+    const st = r.info.SOL && r.info.SOL.stake, L = [...Object.entries(r.b).map(([s, q]) => `${MR.ltAsset(s).name}: ${qf(q)}${s === 'BTC' && r.info.BTC.eine ? ' (nur diese eine Adresse)' : ''}${s === 'SOL' && st ? ` (davon ${qf(st)} gestakt)` : ''}`), ...Object.entries(r.err).map(([s, m]) => `${MR.ltAsset(s).name}: ${m}`)]; say(L.length ? L.join(' · ') + (neu ? ' Ins Portfolio übernommen.' : '') : 'Trag zuerst mindestens eine Adresse ein.');
+  } catch (e) { say(e.message); } ledBusy = false;
+}
+$('auF').addEventListener('input', e => { if (e.target.dataset.ad) e.target.dataset.neu = '1'; });
+$('auF').addEventListener('submit', async e => {
+  e.preventDefault(); const M = t => { $('auLm').textContent = t; }; let W; try { W = await loadWallet(); } catch (x) { return M(x.message); } const A = {}, I = [...document.querySelectorAll('[data-ad]')];
+  for (const i of I) { const p = W.prüfe(i.dataset.ad, i.value); if (p.err) { if (/^STOPP/.test(p.err)) i.value = ''; i.focus(); return M(p.err); } if (p.L) A[i.dataset.ad] = p.L.join(' '); }
+  I.forEach(i => { delete i.dataset.neu; }); for (const s of Object.keys(S.led.b)) if (!A[s]) delete S.led.b[s]; S.ledAdr = A; store.set('ledAdr', A); if (!Object.keys(A).length) { S.led = MR.cleanLed(null); autoSave(null); return M('Trag mindestens eine Adresse ein.'); } $('auLr').disabled = true; await ledRead(true); $('auLr').disabled = false;
+});
+$('auT').addEventListener('input', e => { const s = e.target.dataset.ex; if (!s) return; auEx = { ...(auEx || S.auto.ex), [s]: Math.max(0, +e.target.value || 0) }; const x = autoCalc(auEx).rows.find(y => y.s === s), td = e.target.closest('li').querySelector('.hd span'); if (x && td) td.textContent = qf(x.sum); });
+$('auto').addEventListener('click', e => {
+  const b = e.target.closest('[data-au]'); if (!b) return; if (b.dataset.au === 'off') { S.auto = { ...S.auto, on: false }; auEx = null; autoSave('Abgleich ausgeschaltet. Dein Portfolio bleibt, wie es ist.'); return; }
+  const o = okxR(), r = autoCalc(auEx); S.auto = { on: true, o: !!(o && o.on && o.t), ex: auEx || S.auto.ex, s: r.s, t: Date.now() }; auEx = null; S.spot = MR.cleanSpot({ ...S.spot, pf: r.pf }); b.blur(); autoSave(r.ch.length ? `Übernommen: ${r.ch.map(x => `${x.name} ${qf(x.to)}`).join(', ')}. Den Kaufpreis kannst du im Portfolio nachtragen.` : 'Gespeichert, alles stimmt schon.'); renderSpot();
+});
+$('auOk').addEventListener('click', async () => { $('auMsg').textContent = 'OKX wird gefragt …'; $('auOk').disabled = true; try { const j = await api('/api/okx', 'POST'); S.remote = { ...(S.remote || {}), okx: j.okx }; $('auMsg').textContent = !j.okx.on ? `Bei Cloudflare fehlt noch: ${j.okx.fehlt.join(', ')}.` : j.okx.err ? j.okx.err : 'OKX antwortet, die Bestände sind da.'; } catch (e) { $('auMsg').textContent = 'Fehler: ' + e.message; } renderAuto(); });
+// Ledger im Hintergrund auffrischen, höchstens alle 12 Stunden
+setTimeout(() => { if (Object.keys(S.ledAdr).length && Date.now() - S.led.t > 12 * 36e5 && navigator.onLine !== false) ledRead(false); }, 15000);
+
 // ---------- Kurs-Alarme ----------
 const pxNow = s => { const t = S.tick[s + 'USDT'], O = S.out[kSym(s)], c = S.remote && S.remote.state && (S.remote.state.coins || []).find(x => x.sym === s); return t && +t.lastPrice > 0 ? +t.lastPrice : O && O.price > 0 ? O.price : c && c.price > 0 ? c.price : null; };
 const alSave = msg => { S.al = MR.cleanAl(S.al); store.set('al', S.al); touched(); $('alMsg').textContent = msg; renderAl(); };
@@ -2276,7 +2353,7 @@ function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if 
 function renderSpot() { start(); renderPlan(); renderJr(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
-const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['auto', 'mehr', 'OKX und Ledger'], ['set', 'mehr', 'Einstellungen']];
 S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
 const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
 function pills() {
@@ -2290,7 +2367,7 @@ function go(id, push = true) {
   if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
   document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
   if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
-  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'auto') renderAuto(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
   if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });

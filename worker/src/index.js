@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.20';
+const VERSION = '2026-12-23.21';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -173,6 +173,26 @@ async function loadMacro(B, now, old) {
   return { t: now, v: 4, bad, items: res.filter(Boolean) };
 }
 
+// ---------- OKX: Bestände lesen ----------
+// Zugang nur mit Leserecht, die drei Werte liegen als Geheimnisse bei Cloudflare (OKX_KEY, OKX_SECRET, OKX_PASS). Hier gibt es keinen Befehl zum Kaufen, Verkaufen oder Auszahlen
+const OKX_ERR = { 50100: 'Der API-Zugang ist gesperrt.', 50102: 'Die Uhrzeit passt nicht. Versuch es gleich noch einmal.', 50105: 'Die Passphrase stimmt nicht (OKX_PASS).', 50110: 'Der Zugang ist auf bestimmte IP-Adressen beschränkt. Leg ihn ohne IP-Adresse neu an.', 50111: 'Der API-Schlüssel stimmt nicht (OKX_KEY).', 50113: 'Der geheime Schlüssel stimmt nicht (OKX_SECRET).', 50114: 'Dem Zugang fehlt das Leserecht.', 50119: 'Diesen API-Schlüssel kennt OKX nicht (OKX_KEY). Vielleicht wurde er gelöscht.', 50120: 'Dem Zugang fehlt das Leserecht.' };
+const okxDa = env => !!(env.OKX_KEY && env.OKX_SECRET && env.OKX_PASS), txt = s => new TextEncoder().encode(s);
+async function okxSign(secret, text) { const k = await crypto.subtle.importKey('raw', txt(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, txt(text))))); }
+async function okxGet(B, env, host, path) {
+  const t = new Date().toISOString(), r = await B.fetch(`https://${host}${path}`, { headers: { 'OK-ACCESS-KEY': env.OKX_KEY.trim(), 'OK-ACCESS-SIGN': await okxSign(env.OKX_SECRET.trim(), t + 'GET' + path), 'OK-ACCESS-TIMESTAMP': t, 'OK-ACCESS-PASSPHRASE': env.OKX_PASS.trim(), 'Content-Type': 'application/json' } }, 8000);
+  let j = null; try { j = await r.json(); } catch (e) {} if (!j || j.code == null) throw new Error('OKX antwortet nicht (HTTP ' + r.status + ')'); if (String(j.code) !== '0') { const e = new Error(OKX_ERR[j.code] || `OKX meldet Fehler ${j.code}`); e.code = String(j.code); throw e; } return j.data || [];
+}
+async function okxTask(env, host) {
+  const B = budget(12); if (!okxDa(env)) { const r = await B.fetch('https://eea.okx.com/api/v5/public/time', {}, 6000), j = await r.json().catch(() => null); if (!j || String(j.code) !== '0') throw new Error('HTTP ' + r.status); return { probe: true }; }
+  let err; for (const h of host ? [host] : ['eea.okx.com', 'www.okx.com']) try {
+    const [acc, fund, sav, cfg] = await Promise.all([okxGet(B, env, h, '/api/v5/account/balance'), okxGet(B, env, h, '/api/v5/asset/balances'), okxGet(B, env, h, '/api/v5/finance/savings/balance').catch(() => null), okxGet(B, env, h, '/api/v5/account/config').catch(() => null)]);
+    const b = {}, p = {}, add = (c, v) => { if (c && +v > 0) b[c] = +((b[c] || 0) + +v).toFixed(10); };
+    for (const d of (acc[0] && acc[0].details) || []) { add(d.ccy, d.cashBal != null && d.cashBal !== '' ? d.cashBal : d.eq); if (+d.eq > 0 && +d.eqUsd > 0) p[d.ccy] = +(+d.eqUsd / +d.eq).toPrecision(7); } for (const d of fund) add(d.ccy, d.bal); for (const d of sav || []) add(d.ccy, d.amt);
+    return { host: h, b, p, earn: !!sav, perm: cfg && cfg[0] && cfg[0].perm != null ? String(cfg[0].perm) : null };
+  } catch (e) { err = err || e; if (e.code !== '50119') break; }
+  throw err;
+}
+
 // ---------- Telegram ----------
 const tgApi = (B, env, method, body) => B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 // Knöpfe unter einer Nachricht: Reihen aus [Text, Daten]
@@ -196,7 +216,7 @@ async function tgSend(B, env, chat, text, x = {}) {
 const CMDS = [['heute', 'Das machst du heute, mit Knöpfen'], ['trades', 'Offene Trades ansehen und schließen'], ['alarm', 'Kurs-Alarm, zum Beispiel /alarm gold 3500'], ['geld', 'Was in welchem Topf liegt'], ['ausblick', 'Abend-Update: Prognose und Check deiner Trades'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['crash', 'Kaufkurse für einen Flash Crash'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['woche', 'Wochenrückblick: Trades und Geld'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was du mir schreiben kannst']];
 const TASTEN = { keyboard: [[{ text: '☀️ Heute' }, { text: '🎯 Trades' }, { text: '🔔 Alarme' }], [{ text: '💰 Geld' }, { text: '🌙 Ausblick' }, { text: '❓ Hilfe' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'z. B. Gold short 3750 Stop 3850' };
 const WORTE = { heute: 'heute', update: 'heute', trades: 'trades', trade: 'trades', alarm: 'alarm', alarme: 'alarm', geld: 'geld', konto: 'geld', portfolio: 'geld', ausblick: 'ausblick', abend: 'ausblick', morgen: 'ausblick', rotation: 'rotation', crash: 'crash', bot: 'bot', woche: 'woche', 'wochenrückblick': 'woche', status: 'status', lage: 'status', hilfe: 'hilfe', help: 'hilfe', start: 'start' };
-const dNr = t => Math.floor(t / 864e5), kurz6 = v => String(+(+v).toPrecision(6)), mitGeld = (st, eur) => x => { const v = st.cur === 'EUR' && eur > 0 ? x / eur : x; return de(v, v && Math.abs(v) < 10 ? 2 : 0) + (v === x && !(st.cur === 'EUR' && eur > 0) ? ' $' : ' €'); };
+const mengeT = v => v.toLocaleString('de-AT', { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6 }), dNr = t => Math.floor(t / 864e5), kurz6 = v => String(+(+v).toPrecision(6)), mitGeld = (st, eur) => x => { const v = st.cur === 'EUR' && eur > 0 ? x / eur : x; return de(v, v && Math.abs(v) < 10 ? 2 : 0) + (v === x && !(st.cur === 'EUR' && eur > 0) ? ' $' : ' €'); };
 // Knöpfe zu den Trade-Checks. Alles Nötige steht im Knopf selbst (höchstens 64 Zeichen): Art | Kennung | Werte
 const tradeKb = checks => (checks || []).filter(c => c.id && !/^pos-/.test(c.id) && !['keep', 'nodata'].includes(c.act)).slice(0, 5).flatMap(c => { const p = c.act === 'stopped' || c.act === 'touched' ? c.stop : c.act === 'target' ? c.target : null, w = c.act === 'target' ? 'ziel' : p ? 'stop' : 'plan'; return [...(c.newStop ? [[[`🔒 ${c.name}: Stop ${MR.pxT(c.newStop)} ist gesetzt`, `s|${c.id}|${kurz6(c.newStop)}`]]] : []), [[`✔️ ${c.name} ist zu`, `c|${c.id}|${p ? kurz6(p) : ''}|${w}`], ...(['stopped', 'touched', 'target', 'wait'].includes(c.act) ? [['Ist noch offen', `o|${c.id}`]] : [])]]; });
 // Knöpfe zur Liste „Das machst du heute“
@@ -670,6 +690,7 @@ export class Task extends WorkerEntrypoint {
   trend(syms, now, src, regime) { return trendTask(syms, now, src, regime); }
   out(sym, now, src, since) { return outOne(sym, now, src, since); }
   alt(syms, now, src) { return altTask(syms, now, src); }
+  okx(host) { return okxTask(this.env, host); }
 }
 
 // ---------- Geld-Rotation ----------
@@ -849,7 +870,7 @@ async function watch(env, now = Date.now()) {
 }
 
 // ---------- Einstellungen ----------
-const KEEP = ['trades', 'rot', 'bot', 'plan', 'jr', 'jf', 'al'];
+const KEEP = ['trades', 'rot', 'bot', 'plan', 'jr', 'jf', 'al', 'auto', 'led'];
 function cleanSettings(s) {
   const o = { ...DEFAULTS, ...(s || {}) };
   o.wl = Array.isArray(o.wl) ? o.wl.map(x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean).slice(0, 15) : DEFAULTS.wl;
@@ -871,7 +892,7 @@ function cleanSettings(s) {
   o.bot = MR.cleanBot(o.bot);
   o.plan = MR.cleanPlan(o.plan);
   o.jr = MR.cleanJr(o.jr); o.jf = o.jf != null && +o.jf >= 0 && +o.jf <= 5 ? +o.jf : 0.4;
-  o.al = MR.cleanAl(o.al);
+  o.al = MR.cleanAl(o.al); o.auto = MR.cleanAuto(o.auto); o.led = MR.cleanLed(o.led);
   o.updated = +o.updated || 0;
   return o;
 }
@@ -887,7 +908,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
     if (B.n >= B.max || taskN >= TASK_MAX) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++; taskN++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : name === 'okx' ? okxTask(env, args[0]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log, bot0] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'bot', null)]);
   let st = cleanSettings(settings); const errors = [];
@@ -994,6 +1015,18 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
       await tgSend(B, env, chat, `${ok ? '✅' : '❌'} <b>${esc(MR.meta(e.sym).name)} ${e.dir === 1 ? (e.spot ? 'Kauf' : 'Long') : 'Short'}</b> vom ${viennaParts(e.t).label}: ${what}, ${e.r > 0 ? '+' : e.r < 0 ? '−' : '±'}${de(Math.abs(e.r), 2)} R`);
     }
   }
+  // Bestände bei OKX einmal pro Stunde lesen und mit dem Portfolio abgleichen. Ohne Zugang nur prüfen, ob OKX erreichbar ist
+  if (!ask && !busy && B.left() > 8 && taskN < TASK_MAX - 12 && (!cache.okx || now - cache.okx.v > (okxDa(env) ? 55 * 6e4 : 6 * 36e5) || !!cache.okx.on !== okxDa(env))) {
+    const old = cache.okx || {}; try { const x = await task('okx', okxDa(env) ? old.host : null); cache.okx = x.probe ? { v: now, t: now, probe: true } : { ...x, on: true, v: now, t: now }; } catch (e) { cache.okx = { ...old, on: okxDa(env), v: now, err: e.message.replace(/https?:\S+/g, '') }; }
+    if (cache.okx.err && okxDa(env)) errors.push('OKX: ' + cache.okx.err);
+  }
+  if (!ask && st.auto.on && cache.okx && cache.okx.on && !cache.okx.err && now - cache.okx.t < 20 * 6e4) try {
+    const px = { ...Object.fromEntries(Object.entries((cache.trend && cache.trend.res) || {}).map(([s, x]) => [s, x && x.price])), ...Object.fromEntries(coins.filter(c => c.price > 0).map(c => [c.sym, c.price])) }, src = { okx: cache.okx.b, led: st.led.b, p: cache.okx.p };
+    if (MR.autoPf(st, src, px, now).ch.length) { const f = cleanSettings(await kvFresh(env, 'settings', null)), r = MR.autoPf(f, src, px, now); if (f.auto.on && r.ch.length) {
+      st = await tgSave(env, f, { spot: MR.cleanSpot({ ...f.spot, pf: r.pf }), auto: { ...f.auto, s: r.s } }, now); const big = r.ch.filter(x => x.v == null || x.v >= 10);
+      if (chat && big.length) await tgSend(B, env, chat, `🔄 <b>Portfolio abgeglichen</b>\n${big.slice(0, 8).map(x => `• ${esc(x.name)}: ${x.d > 0 ? '+' : '−'}${mengeT(Math.abs(x.d))}, jetzt ${mengeT(x.to)}`).join('\n')}\nQuelle: OKX und Ledger.`, { disable_notification: true });
+    } }
+  } catch (e) { errors.push('Abgleich: ' + e.message); }
   // Eigene Trades: sofort melden, wenn der Kurs Stop oder Ziel erreicht (je Trade und Eintrag nur einmal).
   // Beim Trend-Trade zählt der Stop erst zum Tagesschluss, deshalb meldet ihn das Daily Update
   if (chat && !ask && N.mine !== false && st.trades.length) {
@@ -1158,6 +1191,8 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
 }
 
 // ---------- Schnittstelle für die App ----------
+// Stand von OKX für die App. fehlt = welche der drei Werte bei Cloudflare noch nicht hinterlegt sind
+const okxState = (x, env) => ({ on: okxDa(env), fehlt: ['OKX_KEY', 'OKX_SECRET', 'OKX_PASS'].filter(k => !env[k]), ...(x && x.on && okxDa(env) ? { t: x.t || null, err: x.err || null, b: x.b || {}, p: x.p || {}, earn: !!x.earn, perm: x.perm || null } : {}) });
 function cors(env) {
   return { 'Access-Control-Allow-Origin': env.APP_ORIGIN || '*', 'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
 }
@@ -1188,6 +1223,7 @@ async function handle(req, env, ctx) {
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
       `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Regel: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
       `Telegram: ${hook && hook.ok ? `antwortet sofort, seit ${at(hook.since)}, geprüft ${at(hook.t)}${hook.err ? `, letzter Fehler: ${hook.err}` : ''}` : `fragt alle 15 Minuten nach${hook && hook.err ? ` (${hook.err})` : ''}`}`,
+      `OKX: ${c.okx ? c.okx.on ? c.okx.err ? `Zugang da, Fehler: ${c.okx.err}` : `Bestände gelesen ${at(c.okx.t)}, ${/trade|withdraw/.test(c.okx.perm || '') ? 'ACHTUNG: Zugang darf mehr als lesen' : 'nur Leserecht'}` : c.okx.err ? `nicht erreichbar (${c.okx.err})` : `erreichbar ${at(c.okx.t)}, noch kein Zugang hinterlegt` : 'noch nicht geprüft'}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
       (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 4).join('; ')}` : ''}` : 'noch keine'}`; })(),
       `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`,
@@ -1202,7 +1238,13 @@ async function handle(req, env, ctx) {
   const tg = await kvGet(env, 'tg', { owner: null, offset: 0 });
   if (path === '/api/state' && req.method === 'GET') {
     const [settings, state, log, fc, cr, hit] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'fc', null), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {})]);
-    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, fc: fc ? { n: fc.n, k: fc.k, days: fc.days.slice(0, 14) } : null, crash: cr && cr.R ? { R: cr.R, t: cr.t, hit: Object.fromEntries(MR.LT.filter(a => hit[a.sym]).map(a => [a.sym, hit[a.sym]])), log: (hit.log || []).slice(0, 12), chk: hit.chk || null } : null, al: hit.al || {}, telegram: { token: !!env.TELEGRAM_TOKEN, direkt: !!(await kvGet(env, 'hook', {})).ok, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
+    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, fc: fc ? { n: fc.n, k: fc.k, days: fc.days.slice(0, 14) } : null, crash: cr && cr.R ? { R: cr.R, t: cr.t, hit: Object.fromEntries(MR.LT.filter(a => hit[a.sym]).map(a => [a.sym, hit[a.sym]])), log: (hit.log || []).slice(0, 12), chk: hit.chk || null } : null, al: hit.al || {}, okx: okxState((await kvGet(env, 'cache', {})).okx, env), telegram: { token: !!env.TELEGRAM_TOKEN, direkt: !!(await kvGet(env, 'hook', {})).ok, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
+  }
+  // Bestände bei OKX sofort lesen (Knopf „Jetzt prüfen“)
+  if (path === '/api/okx' && req.method === 'POST') {
+    if (!okxDa(env)) return json(env, { okx: okxState(null, env) });
+    const cache = await kvGet(env, 'cache', {}), now = Date.now(); try { cache.okx = { ...(await okxTask(env, cache.okx && cache.okx.host)), on: true, v: now, t: now }; } catch (e) { cache.okx = { ...(cache.okx || {}), on: true, v: now, err: e.message.replace(/https?:\S+/g, '') }; }
+    await kvPut(env, 'cache', cache); return json(env, { okx: okxState(cache.okx, env) });
   }
   if (path === '/api/hist' && req.method === 'GET') return json(env, { hist: await kvGet(env, 'hist', []) });
   if (path === '/api/settings' && req.method === 'PUT') {
@@ -1255,4 +1297,4 @@ export default {
   viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
   crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
 }
-export { run, watch, hookSecret, tgText, dayKb, tradeKb, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
+export { run, watch, okxTask, okxSign, hookSecret, tgText, dayKb, tradeKb, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
