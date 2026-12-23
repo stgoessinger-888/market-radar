@@ -987,4 +987,9 @@ export default {
   // Jede Minute die Flash-Crash-Wache, alle 15 Minuten der große Durchlauf
   scheduled: (ev, env, ctx) => { ctx.waitUntil((ev.cron === '* * * * *' ? watch(env, ev.scheduledTime || Date.now()) : run(env, ev.scheduledTime || Date.now(), ctx)).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
 };
+// Noch einmal aufwärmen, jetzt mit den Funktionen von oben: Die Wache läuft jede Minute und soll fast keine Rechenzeit brauchen
+{
+  viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
+  crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
+}
 export { run, watch, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText };
