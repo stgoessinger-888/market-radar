@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.22">
+<meta name="mr-version" content="2026-12-23.23">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -386,6 +386,16 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 </section>
 <dialog id="crDlg" aria-labelledby="crDt"></dialog>
 
+
+<section id="alarm" data-p="alarm">
+<div class="wrap">
+<div class="head"><h2>Kurs-Alarme</h2><p>Bei welchem Kurs willst du Bescheid wissen? Der Server prüft jede Minute und schickt dir sofort eine Nachricht auf Telegram.</p></div>
+<form class="spf" id="alF" autocomplete="off"><label><span>Wert</span><input id="alS" list="taList" placeholder="z. B. Gold"></label><label><span>Kurs in USD</span><input id="alP" type="number" step="any" min="0" inputmode="decimal"></label><label><span>Notiz, optional</span><input id="alN" maxlength="80" placeholder="z. B. Gewinn mitnehmen"></label><button type="submit" class="btnp">Alarm stellen</button></form>
+<p class="small" id="alMsg" role="status" style="max-width:76ch"></p>
+<ul class="jrl" id="alL"></ul>
+<p class="small mute" style="max-width:76ch;margin-top:14px">Geht auch direkt in Telegram: Schreib deinem Bot „Alarm Gold über 4000“.</p>
+</div>
+</section>
 
 <section id="bot" data-p="bot">
 <style>
@@ -884,7 +894,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.22"></script>
+<script src="logic.js?v=2026-12-23.23"></script>
 
 <script>
 {
@@ -925,7 +935,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -1287,7 +1297,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1300,7 +1310,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, al: S.al, cur: S.cur, updated: S.updated });
 // Abgleich: S.base ist der letzte gemeinsame Stand mit dem Server. Haben sich beide Seiten geändert (zweites Gerät, Telegram), wird je Teil zusammengeführt statt überschrieben
 S.base = store.get('base', null); let pushT = null, pushing = false, pushMore = false;
 const setBase = (x, updated) => { S.base = { ...x, updated }; store.set('base', S.base); };
@@ -1331,8 +1341,8 @@ function syncIn(r) {
 }
 function applySettings(r) {
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1340,8 +1350,9 @@ function applySettings(r) {
 // Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
 function firstSync(r) {
   const R0 = S.rot, P0 = S.plan, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
-  const J0 = S.jr; applySettings(r); setBase(localSettings(), r.updated);
+  const J0 = S.jr, A0 = S.al; applySettings(r); setBase(localSettings(), r.updated);
   let ch = false; if (J0.length) { S.jr = MR.cleanJr([...S.jr, ...J0]); store.set('jr', S.jr); ch = true; }
+  if (A0.length) { S.al = MR.cleanAl([...S.al, ...A0]); store.set('al', S.al); ch = true; }
   if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
   if ((R0.h || R0.amt > 0) && !S.rot.h && !(S.rot.amt > 0)) { S.rot = R0; store.set('rot', S.rot); ch = true; }
   if (P0.on && !S.plan.on) { S.plan = P0; store.set('plan', S.plan); ch = true; }
@@ -1357,14 +1368,14 @@ async function pull(quiet) {
       S.synced = true; store.set('synced', true); if (j.settings) { firstSync(j.settings); redraw(); } else { S.base = null; await push(); }
     } else if (j.settings) { if (syncIn(j.settings)) redraw(); } else push();
     setStatus('Server (Cloudflare)', true, j.state ? 'letzter Durchlauf ' + timeStr(j.state.t) + (j.state.errors && j.state.errors.length ? ` · ${j.state.errors.length} Hinweise` : '') : 'wartet auf ersten Durchlauf');
-    setStatus('Telegram', !!j.telegram.owner, j.telegram.owner ? 'verbunden mit ' + j.telegram.owner : j.telegram.token ? 'Schlüssel da, schreib deinem Bot /start' : 'kein TELEGRAM_TOKEN auf dem Server');
+    setStatus('Telegram', !!j.telegram.owner, j.telegram.owner ? 'verbunden mit ' + j.telegram.owner + (j.telegram.direkt ? ', antwortet sofort' : ', antwortet innerhalb von 15 Minuten') : j.telegram.token ? 'Schlüssel da, schreib deinem Bot /start' : 'kein TELEGRAM_TOKEN auf dem Server');
     if (!quiet) $('srvMsg').textContent = 'Verbunden.' + (j.telegram.owner ? ` Telegram: ${j.telegram.owner}${j.telegram.bot ? ' (@' + j.telegram.bot + ')' : ''}.` : j.telegram.bot ? ` Telegram: Schreib @${j.telegram.bot} „/start“.` : '');
   } catch (e) {
     setStatus('Server (Cloudflare)', false, e.message);
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
   if (!S.tagT || Date.now() - S.tagT > 3 * 36e5) { S.tagT = Date.now(); api('/api/hist').then(j => { S.tag = j.hist || []; renderPlan(); }).catch(() => {}); }
-  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
+  S.pulled = true; renderAl(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1849,13 +1860,7 @@ function ensureOut(sym) {
 }
 $('trAdd').addEventListener('submit', e => {
   e.preventDefault(); const num = id => +$(id).value > 0 ? +$(id).value : null, old = S.trades.find(t => t.id === S.tEdit), sym = MR.TSYM(MR.normSym($('taSym').value)), dir = +$('taDir').value, en = num('taE'), stop = num('taS'), target = num('taT'), M = m => { $('taMsg').textContent = m; };
-  if (!sym) return M('Bitte zuerst den Wert eintragen, zum Beispiel Gold oder Bitcoin.');
-  if (!en) return M('Bitte den Einstieg eintragen: zu welchem Kurs hast du eröffnet?');
-  const O0 = S.out[kSym(sym)], tk0 = S.tick[sym + 'USDT'], p0 = tk0 && +tk0.lastPrice > 0 ? +tk0.lastPrice : O0 ? O0.price : null, odd = v => p0 && v && (v / p0 < 0.2 || v / p0 > 5);
-  for (const [v, n] of [[en, 'Einstieg'], [stop, 'Stop'], [target, 'Ziel']]) if (odd(v)) return M(`${n} ${usdPx(v)} passt nicht zum aktuellen Kurs von ${usdPx(p0)}. Gib die Zahl ohne Tausenderpunkt ein, zum Beispiel ${Math.round(p0) || p0}.`);
-  if (p0 && stop && dir * (en - stop) <= 0 && dir * (p0 - stop) <= 0) return M(`Der Stop passt nicht zur Richtung: Bei ${dir === 1 ? 'Long liegt er unter' : 'Short über'} dem Einstieg.`);
-  if (target && dir * (target - en) <= 0) return M(`Das Ziel passt nicht zur Richtung: Bei ${dir === 1 ? 'Long liegt es über' : 'Short unter'} dem Einstieg.`);
-  const t = { id: old ? old.id : `${sym}-${Date.now()}`, sym, dir, e: en, stop, s0: old && old.s0 && old.e === en && old.dir === dir ? old.s0 : stop, target, qty: num('taQ'), t: old ? old.t : Date.now(), ts: old && old.e === en && old.dir === dir && old.stop === stop && old.target === target ? old.ts : Date.now(), src: old ? old.src : 'own' };
+  const O0 = S.out[kSym(sym)], tk0 = S.tick[sym + 'USDT'], p0 = tk0 && +tk0.lastPrice > 0 ? +tk0.lastPrice : O0 ? O0.price : null, R = MR.tradeTry({ sym, dir, e: en, stop, target, qty: num('taQ') }, p0, Date.now(), old); if (R.err) return M(R.err); const t = R.t;
   S.trades = old ? S.trades.map(x => x.id === old.id ? t : x) : [...S.trades, t]; tradeForm(null);
   tradeSave(`${MR.tName(sym)} ${dir === 1 ? 'Long' : 'Short'} gespeichert.${stop ? '' : ' Es fehlt noch ein Stop.'}${srvHint()}`); ensureOut(sym);
 });
@@ -1910,6 +1915,19 @@ function renderJr() {
   $('jrList').innerHTML = L.map(x => `<li><div class="hd"><b>${esc(MR.tName(x.s))} ${x.d === 1 ? 'Long' : 'Short'}</b><span class="mute small">${D(x.t1)}</span><span class="${cls(x.p)}">${P(x.p)}${x.g != null ? ` · ${esc(q(x.g))}` : ''}</span></div><p class="mute">${esc(usdPx(x.e))} → ${esc(usdPx(x.x))}${x.r != null ? ` · ${MR.sg(x.r, 1)} R` : ''}${x.w ? ` · ${esc(MR.JR_WHY[x.w])}` : ''}${x.n ? ` · „${esc(x.n)}“` : ''} <button type="button" class="lnk" data-jd="${esc(x.id)}" style="min-height:0;font-size:13px">Löschen</button></p></li>`).join('') || '<li class="mute">Noch keiner. Tippst du bei einem offenen Trade auf „Geschlossen“, kommt er hierher.</li>';
   $('jrY').hidden = !A.years.length; $('jrYears').innerHTML = A.years.length ? `<table class="rot"><thead><tr><th scope="col">Jahr</th><th scope="col">Gewinne</th><th scope="col">Verluste</th><th scope="col">zusammen</th></tr></thead><tbody>${A.years.map(y => `<tr><th scope="row">${y.y}</th><td class="up">${esc(q(y.plus))}</td><td class="down">${esc(q(y.minus))}</td><td class="${cls(y.plus + y.minus)}">${esc(q(y.plus + y.minus))}</td></tr>`).join('')}</tbody></table><p class="small mute" style="max-width:76ch">Nach Gebühren, nur Trades mit Menge${S.cur === 'EUR' ? ', umgerechnet zum heutigen Eurokurs' : ''}. Für die Steuer zählt die Abrechnung deiner Börse oder deines Brokers, das hier ist nur ein Überblick.</p>` : '';
 }
+
+// ---------- Kurs-Alarme ----------
+const pxNow = s => { const t = S.tick[s + 'USDT'], O = S.out[kSym(s)], c = S.remote && S.remote.state && (S.remote.state.coins || []).find(x => x.sym === s); return t && +t.lastPrice > 0 ? +t.lastPrice : O && O.price > 0 ? O.price : c && c.price > 0 ? c.price : null; };
+const alSave = msg => { S.al = MR.cleanAl(S.al); store.set('al', S.al); touched(); $('alMsg').textContent = msg; renderAl(); };
+function renderAl() {
+  const hit = (S.remote && S.remote.al) || {}; $('alL').innerHTML = S.al.map(a => { const p = pxNow(a.s), t = hit[a.id]; return `<li><div class="hd"><b>${esc(MR.alText(a))}</b><span class="${t ? 'up' : 'mute'}">${t ? 'ausgelöst' : p ? esc(MR.sg((a.p / p - 1) * 100, 1)) + ' % entfernt' : ''}</span></div><p class="mute">${t ? `Am ${new Date(t).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr gemeldet` : a.r ? 'Meldet sich, wenn der Kurs die Marke noch einmal überschreitet' : `Kurs jetzt ${esc(usdPx(p))}`}${a.n ? ` · „${esc(a.n)}“` : ''} ${t ? `<button type="button" class="lnk" data-aln="${esc(a.id)}" style="min-height:0;font-size:13px">Wieder scharf stellen</button> ` : ''}<button type="button" class="lnk" data-alx="${esc(a.id)}" style="min-height:0;font-size:13px">Löschen</button></p></li>`; }).join('') || '<li class="mute">Noch kein Alarm gestellt.</li>';
+}
+$('alF').addEventListener('submit', e => {
+  e.preventDefault(); const M = m => { $('alMsg').textContent = m; }, s = MR.TSYM(MR.normSym($('alS').value)), p = +$('alP').value, p0 = pxNow(s); if (!s) return M('Bitte den Wert eintragen, zum Beispiel Gold.'); if (!MR.KRAKEN[s]) return M(`Für ${MR.tName(s)} gibt es keinen Kurs im Minutentakt, da geht leider kein Alarm.`); if (!(p > 0)) return M('Bitte den Kurs eintragen.');
+  if (p0 && (p / p0 > 10 || p / p0 < 0.1)) return M(`${usdPx(p)} passt nicht zum aktuellen Kurs von ${usdPx(p0)}. Gib die Zahl ohne Tausenderpunkt ein.`); if (S.al.length >= 20) return M('Es sind schon 20 Alarme gestellt. Lösch zuerst einen.');
+  const a = { id: 'a' + Date.now().toString(36), s, p, d: p0 && p < p0 ? -1 : 1, t: Date.now(), n: $('alN').value.trim() }; S.al = [...S.al, a]; $('alF').reset(); alSave(`Alarm gestellt: ${MR.alText(a)}.${srvOn() ? '' : ' Damit er dich erreicht, verbinde die App bei „Mehr“ und „Einstellungen“ mit deinem Server.'}`);
+});
+$('alL').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.alx || b.dataset.aln, a = S.al.find(x => x.id === id); if (!a) return; if (b.dataset.alx) { S.al = S.al.filter(x => x !== a); alSave(`Gelöscht: ${MR.alText(a)}.`); } else { a.id = 'a' + Date.now().toString(36); a.t = Date.now(); a.r = 1; alSave(`Wieder scharf: ${MR.alText(a)}.`); } });
 
 // ---------- Geld-Rotation ----------
 // Monatsstände aus 1 000 $ seit Jänner 2018, gerechnet mit denselben Funktionen (tests/research/rotation)
@@ -2258,7 +2276,7 @@ function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if 
 function renderSpot() { start(); renderPlan(); renderJr(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
-const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
 S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
 const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
 function pills() {
@@ -2272,7 +2290,7 @@ function go(id, push = true) {
   if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
   document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
   if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
-  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
   if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });
