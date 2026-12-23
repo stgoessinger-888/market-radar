@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.25">
+<meta name="mr-version" content="2026-12-23.26">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -863,6 +863,25 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
+<section id="sich" data-p="sich">
+<style>#siL a{grid-template-columns:12px 112px minmax(0,1fr) 10px}#siL span.k{color:var(--mute)}</style>
+<div class="wrap">
+<div class="head"><h2>Sicherung und Zustand</h2><p>Hier siehst du, ob alles läuft. Und du holst zurück, was einmal verloren geht.</p></div>
+<div class="crs" id="siBox"><b>Wird geladen …</b></div>
+<ul class="eye" id="siL" style="max-width:760px"></ul>
+<h3>Deine Sicherungen</h3>
+<p id="siT" style="max-width:76ch;margin:0"></p>
+<div class="btnrow"><button type="button" class="btnp" id="siNow">Jetzt sichern</button><button type="button" id="siSave">Als Datei speichern</button><button type="button" id="siUp">Datei einspielen</button><input type="file" id="siIn" accept="application/json,.json" hidden></div>
+<p class="small" id="siMsg" role="status" style="max-width:76ch"></p>
+<ul class="jrl" id="siBk"></ul>
+<div class="btnrow"><button type="button" class="lnk" id="siMore" hidden>Alle anzeigen</button></div>
+<details class="trd"><summary>Was passiert, wenn der Server ausfällt?</summary>
+<p style="max-width:76ch;margin-top:0">Zwei Wachen passen auf:</p>
+<ol class="crl"><li><b>Die Crash-Wache</b> schaut alle 15 Minuten, ob der große Durchlauf noch kommt. Bleibt er aus, bekommst du eine Nachricht auf Telegram, und eine zweite, sobald alles wieder läuft.</li><li><b>GitHub</b> ruft den Server zweimal pro Stunde von außen an. Antwortet er gar nicht mehr, bekommst du eine E-Mail von GitHub mit dem Betreff „Market Radar: Server antwortet nicht“.</li></ol>
+<p style="max-width:76ch"><b>Was du dann machst:</b> Eine Stunde warten, meistens ist es eine kurze Störung. Hast du Trades offen, schau solange selbst auf deine Stops. Dauert es länger, öffne Claude und schreib „Mein Market-Radar-Server steht.“</p></details>
+</div>
+</section>
+
 <section id="set" data-p="set">
 <style>
 .sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
@@ -909,6 +928,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="report"> <span><b>Daily Update</b> jeden Tag um <select id="ntfHour" aria-label="Uhrzeit Daily Update" style="min-height:34px;padding:0 6px"></select> Uhr: was heute zu tun ist</span></label>
 <label class="chk"><input type="checkbox" data-n="eve"> <span><b>Abend-Update</b> jeden Tag um <select id="ntfEve" aria-label="Uhrzeit Abend-Update" style="min-height:34px;padding:0 6px"></select> Uhr: Ausblick auf morgen und Check deiner Trades</span></label>
 <label class="chk"><input type="checkbox" data-n="week"> <span><b>Wochenrückblick</b> am Sonntag nach dem Abend-Update: was deine Trades gebracht haben</span></label>
+<label class="chk"><input type="checkbox" data-n="bk"> <span><b>Sicherung</b> am Sonntag als Datei: alles, was du eingetragen hast</span></label>
 <label class="chk"><input type="checkbox" data-n="mine"> <span><b>Meine Trades:</b> gleich melden, wenn Stop oder Ziel erreicht ist</span></label>
 <label class="chk"><input type="checkbox" data-n="crash"> <span><b>Flash Crash:</b> Vorwarnung und Kaufkurse sofort melden, geprüft wird jede Minute</span></label>
 <label class="chk"><input type="checkbox" data-n="lt"> Monatscheck (Trendregel) im ersten Daily Update des Monats</label>
@@ -930,7 +950,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.25"></script>
+<script src="logic.js?v=2026-12-23.26"></script>
 
 <script>
 {
@@ -964,7 +984,7 @@ if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
 S.synced = store.get('synced', !!(S.srv.url && S.srv.key)); // schon einmal mit diesem Server abgeglichen?
-const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true, week: true };
+const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true, week: true, bk: true };
 S.notifyCfg = { ...NTF_DEF, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
 S.updated = store.get('updated', 0);
 S.remote = null;
@@ -1333,7 +1353,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderAuto(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderAuto(); renderSich(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1399,7 +1419,7 @@ async function pull(quiet) {
   if (!srvOn()) return;
   try {
     const j = await api('/api/state');
-    S.remote = j;
+    S.remote = j; S.srvErr = null;
     if (!S.synced) {
       S.synced = true; store.set('synced', true); if (j.settings) { firstSync(j.settings); redraw(); } else { S.base = null; await push(); }
     } else if (j.settings) { if (syncIn(j.settings)) redraw(); } else push();
@@ -1407,11 +1427,11 @@ async function pull(quiet) {
     setStatus('Telegram', !!j.telegram.owner, j.telegram.owner ? 'verbunden mit ' + j.telegram.owner + (j.telegram.direkt ? ', antwortet sofort' : ', antwortet innerhalb von 15 Minuten') : j.telegram.token ? 'Schlüssel da, schreib deinem Bot /start' : 'kein TELEGRAM_TOKEN auf dem Server');
     if (!quiet) $('srvMsg').textContent = 'Verbunden.' + (j.telegram.owner ? ` Telegram: ${j.telegram.owner}${j.telegram.bot ? ' (@' + j.telegram.bot + ')' : ''}.` : j.telegram.bot ? ` Telegram: Schreib @${j.telegram.bot} „/start“.` : '');
   } catch (e) {
-    setStatus('Server (Cloudflare)', false, e.message);
+    S.srvErr = navigator.onLine === false ? null : { t: Date.now(), m: e.message, n: ((S.srvErr && S.srvErr.n) || 0) + 1 }; setStatus('Server (Cloudflare)', false, e.message);
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
   if (!S.tagT || Date.now() - S.tagT > 3 * 36e5) { S.tagT = Date.now(); api('/api/hist').then(j => { S.tag = j.hist || []; renderPlan(); }).catch(() => {}); }
-  S.pulled = true; renderAl(); renderAuto(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
+  S.pulled = true; renderAl(); renderAuto(); renderSich(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1993,6 +2013,49 @@ $('auOk').addEventListener('click', async () => { $('auMsg').textContent = 'OKX 
 // Ledger im Hintergrund auffrischen, höchstens alle 12 Stunden
 setTimeout(() => { if (Object.keys(S.ledAdr).length && Date.now() - S.led.t > 12 * 36e5 && navigator.onLine !== false) ledRead(false); }, 15000);
 
+// ---------- Sicherung und Zustand ----------
+S.bk = null; let siAll = false; const vorZeit = min => min < 2 ? 'gerade eben' : min < 100 ? `vor ${min} Minuten` : min < 48 * 60 ? `vor ${Math.round(min / 60)} Stunden` : `vor ${Math.round(min / 1440)} Tagen`, bkTime = t => new Date(t).toLocaleString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+// Läuft der Server? null = kein Server oder noch nichts geladen
+function srvLage(now) {
+  if (!srvOn()) return null; const r = S.remote, st = r && r.state, E = S.srvErr; if (E && E.n >= 2) return { c: 'red', kurz: 'antwortet nicht', t: 'Der Server antwortet nicht', s: `Fehler: ${E.m}. Solange kommen keine Nachrichten auf Telegram.` }; if (!r) return null;
+  const a = st && st.t ? Math.round((now - st.t) / 6e4) : null, k = r.crash && r.crash.chk ? Math.round((now - r.crash.chk) / 6e4) : null, alt = (st && st.alt0) || [];
+  if (a == null) return { c: 'yellow', kurz: 'startet', t: 'Der Server startet gerade', s: 'Der erste Durchlauf kommt innerhalb von 15 Minuten.', a, k, alt };
+  if (a > 50) return { c: 'red', kurz: `rechnet seit ${vorZeit(a).slice(4)} nicht`, t: 'Der Server rechnet gerade nicht', s: `Letzter Durchlauf ${vorZeit(a)}. Meistens behebt sich das von selbst, du bekommst dann eine Nachricht.`, a, k, alt };
+  return alt.length || (k != null && k > 130) ? { c: 'yellow', kurz: 'läuft, ein Teil ist älter', t: 'Läuft, ein Teil ist älter', s: 'Die Regeln rechnen mit dem letzten Stand weiter. Der Server versucht es von selbst wieder.', a, k, alt } : { c: 'green', kurz: 'läuft', t: 'Alles läuft', s: 'Du musst hier nichts tun.', a, k, alt };
+}
+async function bkLoad() { if (!srvOn()) return; try { S.bk = (await api('/api/backup')).list || []; } catch (e) { $('siMsg').textContent = 'Die Liste ist gerade nicht erreichbar: ' + e.message; } renderSich(); }
+function renderSich() {
+  const now = Date.now(), Z = srvLage(now), r = S.remote, on = srvOn(), box = $('siBox'), o = okxR(), T = r && r.telegram, bk = r && r.state && r.state.bk, da = bk ? Math.round((now - Date.parse(bk + 'T02:00Z')) / 36e5) : null; box.className = 'crs ' + (Z ? Z.c : '');
+  box.innerHTML = Z ? `<b>${esc(Z.t)}</b><p>${esc(Z.s)}</p>` : on ? '<b>Wird geladen …</b>' : '<b>Noch kein Server verbunden</b><p>Alles, was du einträgst, liegt nur auf diesem Gerät. Speicher es ab und zu als Datei, oder verbinde den Server bei „Einstellungen“.</p>';
+  const L = !Z || !r ? [] : [['set', 'Durchlauf', Z.a == null ? 'grey' : Z.a > 50 ? 'red' : 'green', Z.a == null ? 'noch keiner' : `${vorZeit(Z.a)}, sonst alle 15 Minuten`], ['crash', 'Crash-Wache', Z.k == null ? 'grey' : Z.k > 130 ? 'red' : 'green', Z.k == null ? 'startet' : Z.k > 130 ? `meldet sich seit ${vorZeit(Z.k).slice(4)} nicht` : 'prüft jede Minute'], ['set', 'Telegram', T && T.owner ? 'green' : 'red', T && T.owner ? `verbunden, antwortet ${T.direkt ? 'sofort' : 'innerhalb von 15 Minuten'}` : 'nicht verbunden'],
+    ['sig', 'Marktdaten', Z.alt.length ? 'yellow' : 'green', Z.alt.length ? Z.alt.map(([n, h]) => `${n} ${h >= 48 ? `${Math.round(h / 24)} Tage` : `${h} Std.`} alt`).join(', ') : 'alles frisch'], ['auto', 'OKX', !o || !o.on ? 'grey' : o.err ? 'red' : 'green', !o || !o.on ? 'nicht verbunden' : o.err ? o.err : 'verbunden, nur lesen'], ['sich', 'Sicherung', da == null ? 'grey' : da > 50 ? 'red' : 'green', da == null ? 'die erste kommt heute Nacht' : `jede Nacht, zuletzt am ${new Date(bk + 'T12:00').toLocaleDateString('de-AT', { day: 'numeric', month: 'long' })}`]];
+  $('siL').innerHTML = L.map(([to, n, c, t]) => `<li><a href="#${to}"><span class="dot ${c}"></span><b>${n}</b><span class="k">${esc(t)}</span><span aria-hidden="true">${to === 'sich' ? '' : '›'}</span></a></li>`).join('');
+  $('siT').textContent = on ? 'Der Server sichert jede Nacht alles, was du eingetragen hast, und hebt es 35 Tage auf. Am Sonntag bekommst du es zusätzlich als Datei auf Telegram.' : 'Ohne Server speicherst du selbst: einmal pro Woche als Datei reicht.'; $('siNow').hidden = !on;
+  const B = S.bk || []; $('siBk').innerHTML = B.slice(0, siAll ? 60 : 5).map(x => `<li><div class="hd"><b>${esc(bkTime(x.t))}</b></div><p class="mute">${/^vor/.test(x.id) ? 'Stand vor dem letzten Zurückholen' : /^hand/.test(x.id) ? 'Von Hand gesichert' : 'Automatisch'} · ${esc(MR.bkText(x))} <button type="button" class="lnk" data-bk="${esc(x.id)}" style="min-height:0;font-size:13px">Zurückholen</button></p></li>`).join('') || (on ? `<li class="mute">${S.bk ? 'Noch keine Sicherung. Die erste kommt heute Nacht, oder du tippst auf „Jetzt sichern“.' : 'Wird geladen …'}</li>` : ''); $('siMore').hidden = siAll || B.length <= 5;
+}
+const siSay = t => { $('siMsg').textContent = t; }, siDa = (j, t) => { applySettings(j.settings); setBase(localSettings(), j.settings.updated); redraw(); siSay(`Erledigt: Der Stand von ${bkTime(t)} ist wieder da. Den Stand davor findest du oben in der Liste.`); bkLoad(); };
+$('siMore').addEventListener('click', () => { siAll = true; renderSich(); });
+$('siNow').addEventListener('click', async () => { siSay('Wird gesichert …'); try { if (dirty()) await push(); await api('/api/backup', 'POST'); siSay('Gesichert.'); bkLoad(); } catch (e) { siSay('Hat nicht geklappt: ' + e.message); } });
+$('siBk').addEventListener('click', async e => {
+  const b = e.target.closest('[data-bk]'), x = b && (S.bk || []).find(y => y.id === b.dataset.bk); if (!x || !confirm(`Stand von ${bkTime(x.t)} zurückholen?\n\nDarin: ${MR.bkText(x)}.\nWas du danach eingetragen hast, verschwindet. Der jetzige Stand wird vorher gesichert.`)) return;
+  siSay('Wird zurückgeholt …'); clearTimeout(pushT); try { if (dirty()) await push(); siDa(await api('/api/backup/restore', 'POST', { id: x.id }), x.t); } catch (err) { siSay('Hat nicht geklappt: ' + err.message); }
+});
+$('siSave').addEventListener('click', async () => {
+  let x = {}; if (srvOn()) try { x = await api('/api/backup/jetzt'); } catch (e) {} const now = Date.now(), f = { ...x, app: 'market-radar', t: now, settings: localSettings() }, a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], { type: 'application/json' })); a.download = `market-radar-sicherung-${new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+  siSay('Gespeichert, die Datei liegt bei deinen Downloads. Darin stehen deine Beträge, also gib sie nicht weiter. Schlüssel und Ledger-Adressen sind nicht dabei.');
+});
+$('siUp').addEventListener('click', () => $('siIn').click());
+$('siIn').addEventListener('change', async () => {
+  const f = $('siIn').files[0]; if (!f) return; let b = null; try { b = JSON.parse(await f.text()); } catch (e) {} $('siIn').value = ''; const i = MR.bkInfo(b); if (!i) return siSay('Das ist keine Sicherung von Market Radar. Die Datei heißt „market-radar-sicherung-…“.');
+  if (!confirm(`Sicherung von ${bkTime(i.t)} einspielen?\n\nDarin: ${MR.bkText(i)}.\nWas jetzt in der App steht, wird ersetzt.`)) return; siSay('Wird eingespielt …'); clearTimeout(pushT);
+  try {
+    if (srvOn()) { if (dirty()) await push(); return siDa(await api('/api/backup/restore', 'POST', { data: b }), i.t); }
+    const s = { ...localSettings(), ...b.settings, updated: Date.now() }; s.wl = (Array.isArray(s.wl) ? s.wl : S.wl).map(x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean).slice(0, 15); if (!s.wl.length) s.wl = DEFAULT_WL.slice(); if (!TFL[s.tf]) s.tf = S.tf; if (!(+s.thr >= 40 && +s.thr <= 95)) s.thr = S.thr; if (!(+s.minCrv > 0)) s.minCrv = S.minCrv; if (!s.pos || typeof s.pos !== 'object') s.pos = {}; if (!s.acct || !(+s.acct.acc >= 0)) s.acct = S.acct;
+    applySettings(s); redraw(); siSay(`Erledigt: Der Stand von ${bkTime(i.t)} ist wieder da.`);
+  } catch (e) { siSay('Hat nicht geklappt: ' + e.message); }
+});
+
 // ---------- Kurs-Alarme ----------
 const pxNow = s => { const t = S.tick[s + 'USDT'], O = S.out[kSym(s)], c = S.remote && S.remote.state && (S.remote.state.coins || []).find(x => x.sym === s); return t && +t.lastPrice > 0 ? +t.lastPrice : O && O.price > 0 ? O.price : c && c.price > 0 ? c.price : null; };
 const alSave = msg => { S.al = MR.cleanAl(S.al); store.set('al', S.al); touched(); $('alMsg').textContent = msg; renderAl(); };
@@ -2353,7 +2416,7 @@ function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if 
 function renderSpot() { start(); renderPlan(); renderJr(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
-const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['auto', 'mehr', 'OKX und Ledger'], ['set', 'mehr', 'Einstellungen']];
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['auto', 'mehr', 'OKX und Ledger'], ['sich', 'mehr', 'Sicherung'], ['set', 'mehr', 'Einstellungen']];
 S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
 const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
 function pills() {
@@ -2367,7 +2430,7 @@ function go(id, push = true) {
   if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
   document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
   if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
-  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'auto') renderAuto(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'auto') renderAuto(); if (P[0] === 'sich') { renderSich(); bkLoad(); } if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
   if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });
@@ -2402,6 +2465,7 @@ function renderStart() {
     ['bot', 'Bot', ...(bv ? [bv.pos.length ? 'green' : 'yellow', `${pc(bv.r)} mit Spielgeld, ${bv.pos.length ? `${bv.pos.length} ${bv.pos.length === 1 ? 'Trade' : 'Trades'} offen` : S.bot.on ? 'wartet' : 'Pause'}`] : ['grey', srvOn() ? 'lädt …' : 'Server verbinden'])],
     ['crash', 'Crash', ...(!I.X ? ['grey', 'lädt …'] : I.X.code === 'calm' ? ['green', `Ruhig, erster Kaufkurs ${usdPx(MR.crashLevels('BTC', I.R.BTC).lv[0])}`] : [I.X.code === 'buy' ? 'red' : 'yellow', I.X.code === 'buy' ? 'Kaufkurs erreicht' : I.X.code === 'pre' ? `Bitcoin fällt schnell: −${crPct(I.X.drop)}` : 'Ein Altcoin stürzt ab'])],
     ['sig', 'Bitcoin', ...kurs('BTC', 'BTC')], ['sig', 'Gold', ...kurs('PAXG', 'GOLD')]];
+  const Z = srvLage(now); if (Z && Z.c === 'red') E.unshift(['sich', 'Server', 'red', Z.kurz]);
   $('stEye').innerHTML = E.map(([to, n, c, t]) => `<li><a href="#${to}"><span class="dot ${c}"></span><b>${n}</b><span>${esc(t)}</span><span aria-hidden="true">›</span></a></li>`).join('');
   $('stPlan').innerHTML = P.on && P.total > 0 ? `<div class="rob" role="img" aria-label="${esc(P.rows.map(x => `${x.name} ${Math.round(x.share * 100)} %`).join(', '))}">${potBar(P.rows, x => x.share)}</div><p class="small" style="margin:6px 0 0"><b>${esc(money0(P.sum))}</b> in ${P.rows.filter(x => x.ist > 0).length} Töpfen. Im schlimmsten Fall wären davon rund ${esc(money0(P.worst))} weg (${Math.round(P.worstPct * 100)} %). <a href="#plan" style="white-space:nowrap">Aufteilung ansehen</a></p>`
     : `<p style="margin:0 0 6px">${V.total > 0 ? `Im Portfolio stehen ${esc(money0(V.total))}${V.pl != null ? ` (${pctS(V.pl, 1)})` : ''}. ` : ''}Leg einmal fest, wie viel Geld in welchen Topf gehört. Dann rechnen alle Teile mit den richtigen Beträgen.</p>${link('plan', 'Geld aufteilen')}`;
