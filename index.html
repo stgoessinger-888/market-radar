@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.7">
+<meta name="mr-version" content="2026-12-23.8">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -597,7 +597,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.7"></script>
+<script src="logic.js?v=2026-12-23.8"></script>
 
 <script>
 {
@@ -1369,7 +1369,8 @@ async function loadAmp(force) {
     try { const k = await loadDaily(sym); if (k.length < 260) throw new Error('zu wenig Tageskurse'); S.amp[sym] = ampCompute(sym, k); zoneCompute(sym, k); outCompute(sym, k); delete S.ampErr[sym]; }
     catch (e) { S.ampErr[sym] = e.message; }
   }));
-  S.ampTest = null; renderSpot();
+  if (!Object.keys(S.amp).length) S.ampT = Date.now() - 4.5 * 60e3; // nichts bekommen: bald noch einmal
+  S.ampTest = null; S.ampDone = true; renderSpot();
   loadTrend(force);
 }
 // ---------- Trend-Trades (Gold und die großen Coins) ----------
@@ -1428,7 +1429,7 @@ function tradeNow(t) {
 }
 function renderTrades() {
   const box = $('trCards'), top = $('tdTrades'); top.hidden = !S.trades.length;
-  if (S.trades.length) { const L = MR.tradeSort(S.trades.map(t => tradeNow(t))), todo = L.filter(x => !['keep', 'nodata'].includes(x.act)); top.innerHTML = `<span class="dot ${todo.length ? todo[0].c : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Trades:</b> ${todo.length ? todo.slice(0, 3).map(x => `${esc(x.name)}: ${esc(x.label)}`).join(' · ') : L.every(x => x.act === 'nodata') ? 'Kurse werden geladen' : 'alle laufen lassen'} <a href="#trades" style="white-space:nowrap">Ansehen</a>`; }
+  if (S.trades.length) { const L = MR.tradeSort(S.trades.map(t => tradeNow(t))), todo = L.filter(x => !['keep', 'nodata'].includes(x.act)); top.innerHTML = `<span class="dot ${todo.length ? todo[0].c : L.every(x => x.act === 'nodata') ? 'grey' : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Trades:</b> ${todo.length ? todo.slice(0, 3).map(x => `${esc(x.name)}: ${esc(x.label)}`).join(' · ') : L.every(x => x.act === 'nodata') ? S.ampDone ? 'Kurse fehlen gerade' : 'Kurse werden geladen …' : 'alle laufen lassen'} <a href="#trades" style="white-space:nowrap">Ansehen</a>`; }
   if (!S.trades.length) { box.innerHTML = '<p class="mute" style="margin:0">Noch kein Trade eingetragen.</p>'; return; }
   box.innerHTML = MR.tradeSort(S.trades.map(t => tradeNow(t))).map(x => {
     const wait = x.act === 'nodata' && !S.ampErr[kSym(x.sym)], ch = [x.pStop != null ? `Stop ${MR.chanceTxt(x.pStop)}` : '', x.pTarget != null ? `Ziel ${MR.chanceTxt(x.pTarget)}` : '', x.pNew != null ? `neuer Stop ${MR.chanceTxt(x.pNew)}` : ''].filter(Boolean).join(', ');
@@ -1479,7 +1480,7 @@ $('trTodo').addEventListener('click', e => {
 // ---------- Ausblick bis morgen ----------
 function renderOut() {
   const rows = SHOW.map(a => [a, S.out[a.sym]]).filter(x => x[1]);
-  $('fcList').innerHTML = rows.length ? rows.map(([a, O]) => { const K = x => MR.kurz(x, O.price), w = O.hi7 - O.lo7, pos = v => Math.max(0, Math.min(100, (v - O.lo7) / w * 100)).toFixed(1); return `<div class="fcr"><div><b>${esc(a.name)}</b> <span class="mute">${K(O.price)} $</span></div><div class="fcb" role="img" aria-label="Bereich bis morgen ${K(O.lo)} bis ${K(O.hi)} Dollar"><i style="left:${pos(O.lo)}%;right:${(100 - pos(O.hi)).toFixed(1)}%"></i><u style="left:${pos(O.price)}%"></u></div><div class="rg">${K(O.lo)} bis ${K(O.hi)} $<div class="small mute" style="font-weight:400">7 Tage: ${K(O.lo7)} bis ${K(O.hi7)} $</div></div></div>`; }).join('') : '<p class="mute">Tageskurse werden geladen …</p>';
+  $('fcList').innerHTML = rows.length ? rows.map(([a, O]) => { const K = x => MR.kurz(x, O.price), w = O.hi7 - O.lo7, pos = v => Math.max(0, Math.min(100, (v - O.lo7) / w * 100)).toFixed(1); return `<div class="fcr"><div><b>${esc(a.name)}</b> <span class="mute">${K(O.price)} $</span></div><div class="fcb" role="img" aria-label="Bereich bis morgen ${K(O.lo)} bis ${K(O.hi)} Dollar"><i style="left:${pos(O.lo)}%;right:${(100 - pos(O.hi)).toFixed(1)}%"></i><u style="left:${pos(O.price)}%"></u></div><div class="rg">${K(O.lo)} bis ${K(O.hi)} $<div class="small mute" style="font-weight:400">7 Tage: ${K(O.lo7)} bis ${K(O.hi7)} $</div></div></div>`; }).join('') : `<p class="mute">${S.ampDone ? 'Die Tageskurse sind gerade nicht erreichbar.' : 'Tageskurse werden geladen …'}</p>`;
   const A = S.amp.BTC, up = A && A.live && MR.UP_NEXT[A.live.verdict.code];
   $('fcDir').innerHTML = up ? `<b>Richtung: ${up[0] > 53 ? 'leicht aufwärts' : up[0] < 47 ? 'leicht abwärts' : 'offen'}.</b> Die Ampel für Bitcoin steht auf „${esc(A.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.` : '';
   const hV = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hour: '2-digit', hour12: false }).format(new Date()), late = hV >= 18;
@@ -1635,7 +1636,7 @@ function renderSpot() { renderToday(); renderTrades(); renderOut(); renderTrend(
 // Text zur Kaufzone in einfachen Worten
 function zoneText(T, ctx) {
   const z = S.zone.BTC, fmt = t => new Date(t).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (T.c === 'grey') return !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich zur Seite legen kannst und wie es aufgeteilt wird.' : 'Die Tageskurse werden noch geladen.';
+  if (T.c === 'grey') return !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich zur Seite legen kannst und wie es aufgeteilt wird.' : 'Die Tageskurse sind gerade nicht erreichbar. Die App versucht es jede Minute noch einmal.';
   if (T.done) return `Du hast diese Woche schon nachgekauft. Der nächste Kauf ist frühestens am ${fmt(S.spot.doneT + 7 * 864e5)} dran, falls die Kaufzone dann noch da ist.`;
   const buys = T.rows.filter(r => r.now > 0.5);
   if (buys.length) return `${buys.map(r => `${r.name} für ${money0(r.now)}`).join(', ')} kaufen, dann erst wieder in einer Woche. ${T.now < T.pot - 0.5 ? `Das ist nur ein Teil deiner Kasse (${money0(T.pot)}), damit Geld übrig bleibt, falls es noch billiger wird.` : 'Das ist dein ganzer Monatsbetrag. Liegt mehr Bargeld für Nachkäufe bereit, trag es unten bei „Kasse“ ein, dann teilt die App es auf mehrere Wochen auf.'}`;
@@ -1668,7 +1669,8 @@ function renderToday() {
   if (T.method === 'zone') ctx.done = T.done;
   document.querySelectorAll('#tdBox .tl i').forEach(i => i.classList.toggle('on', i.classList.contains(lamp)));
   $('tdDate').textContent = 'Spot kaufen heute? · ' + new Date().toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('tdTitle').className = 'c-' + T.c; $('tdTitle').textContent = T.title;
+  const load = !S.ampDone && T.c === 'grey' && !!T.sumW; // beim Öffnen: Kurse sind noch unterwegs
+  $('tdTitle').className = 'c-' + T.c; $('tdTitle').textContent = load ? 'Wird berechnet …' : T.title;
   const M = MR.LT_METHODS[T.method], nm = r => r.name;
   const buys = T.rows.filter(r => r.now > 0.5), waits = T.rows.filter(r => r.wait > 0.5), nextMonth = ct ? monthName(Date.UTC(new Date(ct).getUTCFullYear(), new Date(ct).getUTCMonth() + 2, 1)) : '';
   const txt = {
@@ -1678,10 +1680,11 @@ function renderToday() {
     done: `Du hast den Plan für diesen Monat schon erledigt. Nächste Käufe ab Anfang ${nextMonth}. Bis dahin musst du nichts tun.`,
     grey: !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich anlegst und wie es aufgeteilt wird.' : 'Die Monatskurse konnten noch nicht geladen werden. Bitte gleich noch einmal versuchen.'
   }[T.c];
-  $('tdText').textContent = T.method === 'zone' ? zoneText(T, ctx) : txt;
+  $('tdText').textContent = load ? 'Kurse werden geladen.' : T.method === 'zone' ? zoneText(T, ctx) : txt;
   renderZone();
   $('tdList').innerHTML = T.rows.map(r => {
     const L = r.light, c = T.c === 'done' ? 'done' : L.c;
+    if (!S.ampDone && L.c === 'grey') return `<div class="arow"><span class="dot grey"></span><span><b>${esc(r.name)}</b></span><span class="what mute">lädt …</span></div>`;
     let what = '';
     if (T.c === 'done') what = '<span class="mute">erledigt</span>';
     else {
