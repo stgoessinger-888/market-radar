@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.1">
+<meta name="mr-version" content="2026-12-23.3">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,9 +91,66 @@ body[data-view=easy] .pro{display:none!important}
 <div class="btnrow" style="margin-top:14px"><button type="button" class="btnp" id="tdDone" hidden>Erledigt: Ich habe gekauft</button><span class="small mute" id="tdMsg"></span></div>
 </div>
 </div>
+<p id="tdTrades" style="margin:14px 0 0" hidden></p>
 <div class="alist" id="tdList"></div>
 <div class="zn" id="zoneBox" hidden></div>
 <p class="small mute" id="tdFoot" style="max-width:80ch"></p>
+</div>
+</section>
+
+<section id="trades">
+<style>
+.tcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.tc{border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
+.tc.green{border-left-color:#22c55e}.tc.yellow{border-left-color:#facc15}.tc.red{border-left-color:#ef4444}
+.tct{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:baseline}.tct b{font-family:"Space Grotesk",Inter,sans-serif;font-size:20px}.tct span{font-weight:600;font-variant-numeric:tabular-nums}
+.tca{font-weight:600;font-size:18px;line-height:1.3}.tc p{margin:0}
+.tcg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card);border-radius:10px;padding:10px;font-variant-numeric:tabular-nums}.tcg span{display:block;font-size:12px;color:var(--mute)}.tcg b{font-weight:600;font-size:14px}
+.tcw{list-style:none;margin:0;padding:0;font-size:13px;display:grid;gap:4px}.tcw li{display:grid;grid-template-columns:16px minmax(0,1fr)}.tcw i{font-style:normal;font-weight:700}
+.tcb{display:flex;flex-wrap:wrap;gap:8px}.tcb button{min-height:40px;font-size:15px;padding:0 12px}
+#trAdd input,#trAdd select{width:150px}@media(max-width:600px){#trAdd label{width:calc(50% - 5px)}#trAdd input,#trAdd select{width:100%}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Meine offenen Trades</h2><p>Trag ein, was du gerade offen hast. Hier und jeden Abend auf Telegram steht dann, ob du laufen lassen, den Stop nachziehen oder schließen solltest.</p></div>
+<div class="tcs" id="trCards"></div>
+<h3 id="trFormT">Trade eintragen</h3>
+<form class="spf" id="trAdd" autocomplete="off">
+<label><span>Wert</span><input id="taSym" list="taList" placeholder="z. B. Gold"></label>
+<datalist id="taList"><option value="Gold"><option value="Bitcoin (BTC)"><option value="Ethereum (ETH)"><option value="Solana (SOL)"><option value="XRP (XRP)"><option value="BNB (BNB)"><option value="Cardano (ADA)"><option value="Chainlink (LINK)"><option value="Avalanche (AVAX)"><option value="Litecoin (LTC)"></datalist>
+<label><span>Richtung</span><select id="taDir"><option value="1">Long (steigt)</option><option value="-1">Short (fällt)</option></select></label>
+<label><span>Einstieg in USD</span><input id="taE" type="number" step="any" min="0" inputmode="decimal"></label>
+<label><span>Stop in USD</span><input id="taS" type="number" step="any" min="0" inputmode="decimal"></label>
+<label><span>Ziel in USD, optional</span><input id="taT" type="number" step="any" min="0" inputmode="decimal"></label>
+<label><span>Menge, optional</span><input id="taQ" type="number" step="any" min="0" inputmode="decimal"></label>
+<button type="submit" class="btnp" id="taOk">Eintragen</button><button type="button" id="taCancel" hidden>Abbrechen</button>
+</form>
+<p class="small mute" id="taMsg"></p>
+<details class="trd"><summary>Was bringt es, Trades am Abend anzupassen?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit rund 5.000 Bitcoin-Trades aus den Signalen der App (2018 bis Dezember 2026), jeden Abend mit anderen Regeln:</p>
+<ul class="small" style="max-width:76ch;margin:0;padding-left:18px"><li><b>Jeden Abend alles schließen</b> war klar am schlechtesten.</li><li><b>Stop nachziehen oder auf den Einstieg setzen</b> änderte den Gewinn im Schnitt kaum, die Rückschläge wurden höchstens etwas kleiner.</li><li><b>Die Hälfte früh verkaufen</b> kostete eher Gewinn.</li><li><b>Schließen, sobald die Ampel dagegen steht,</b> war im Schnitt weder besser noch schlechter.</li><li><b>1-Std.-Signale</b> verloren nach Kosten leicht, <b>4-Std.-Signale</b> waren bei Bitcoin leicht im Plus.</li><li><b>Trend-Trades:</b> Der Stop zählt zum Tagesschluss. Eine feste Stop-Order bei der Börse ist sicherer, brachte im Test aber rund ein Viertel weniger Gewinn.</li></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Deshalb greift der Check nur ein, wenn es einen klaren Grund gibt, und schlägt nie einen weiter entfernten Stop vor. Keine Garantie, keine Anlageberatung.</p></details>
+</div>
+</section>
+
+<section id="morgen">
+<style>
+.fcr{display:grid;grid-template-columns:190px minmax(0,1fr) 210px;gap:4px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.fcr b{font-weight:600}.fcr .rg{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.fcb{position:relative;height:14px;border-radius:7px;background:var(--card);border:1px solid var(--line)}
+.fcb i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--hold);opacity:.55}.fcb u{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
+.fc2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}.fc2 ul{list-style:none;margin:0;padding:0}.fc2 li{padding:9px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.fcr{grid-template-columns:minmax(0,1fr) auto}.fcr .fcb{grid-column:1/-1;grid-row:2}.fc2{grid-template-columns:1fr}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Ausblick bis morgen</h2><p>So weit bewegt sich der Kurs in 24 Stunden üblicherweise. Mit rund 80 % Wahrscheinlichkeit bleibt er im blauen Bereich, der Strich ist der Kurs jetzt. Der ganze Balken gilt für 7 Tage.</p></div>
+<div id="fcList"></div>
+<p id="fcDir" style="max-width:76ch"></p>
+<div class="fc2"><div><h3>Was ansteht</h3><ul id="fcEv"></ul></div><div><h3>Wichtigste Nachrichten</h3><ul id="fcNews"></ul></div></div>
+<details class="trd"><summary>Wie gut sind diese Prognosen?</summary>
+<p class="small" style="max-width:76ch;margin-top:0"><b>Wie weit:</b> gut vorhersagbar. An 3.637&nbsp;Abenden (Bitcoin, 2017 bis Dezember 2026) blieb der Kurs in 81 von 100 Fällen volle 24 Stunden im Bereich, in jedem Jahr zwischen 77 und 84. Auch die Chance, dass ein Stop erreicht wird, passte: vorhergesagt 15&nbsp;%, eingetreten 15&nbsp;%; vorhergesagt 35&nbsp;%, eingetreten 37&nbsp;%.</p>
+<p class="small" style="max-width:76ch"><b>Wohin:</b> nicht vorhersagbar. Die Ampel lag 2023 bis 2026 für den nächsten Tag in genau 50 von 100 Fällen richtig, das ist ein Münzwurf. Deshalb steht hier kein Kursziel.</p>
+<p class="small" id="fcHit" style="max-width:76ch"></p>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">An etwa jedem fünften Tag verlässt der Kurs den Bereich, bei überraschenden Meldungen auch deutlich. Keine Garantie, keine Anlageberatung.</p></details>
 </div>
 </section>
 
@@ -518,9 +575,10 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="news"> Risikomeldungen (Hacks, Pleiten, …)</label>
 <label class="chk"><input type="checkbox" data-n="results"> Ergebnis, wenn ein Signal Ziel oder Stop erreicht</label>
 <label class="chk"><input type="checkbox" data-n="report"> <span><b>Daily Update</b> jeden Tag um <select id="ntfHour" aria-label="Uhrzeit Daily Update" style="min-height:34px;padding:0 6px"></select> Uhr: was heute zu tun ist</span></label>
+<label class="chk"><input type="checkbox" data-n="eve"> <span><b>Abend-Update</b> jeden Tag um <select id="ntfEve" aria-label="Uhrzeit Abend-Update" style="min-height:34px;padding:0 6px"></select> Uhr: Ausblick auf morgen und Check deiner Trades</span></label>
 <label class="chk"><input type="checkbox" data-n="lt"> Monatscheck (Trendregel) im ersten Daily Update des Monats</label>
 </div>
-<style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
+<style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
 </div>
 <div class="pro">
 <label>Datenquellen</label>
@@ -537,7 +595,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.1"></script>
+<script src="logic.js?v=2026-12-23.3"></script>
 
 <script>
 {
@@ -570,12 +628,14 @@ if (!S.wl.length) S.wl = DEFAULT_WL.slice();
 if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
-S.notifyCfg = { lt: true, dailyHour: 7, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
+const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21 };
+S.notifyCfg = { ...NTF_DEF, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
 S.updated = store.get('updated', 0);
 S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
+S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -930,7 +990,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { renderHero(); renderTrades(); renderOut(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -943,7 +1003,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, cur: S.cur, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -953,8 +1013,8 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify || S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -978,9 +1038,10 @@ async function pull(quiet) {
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
-  const h = $('ntfHour');
-  if (!h.options.length) h.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i}">${String(i).padStart(2, '0')}:00</option>`).join('');
-  h.value = String(S.notifyCfg.dailyHour == null ? 7 : S.notifyCfg.dailyHour);
+  for (const [id, v] of [['ntfHour', S.notifyCfg.dailyHour == null ? 7 : S.notifyCfg.dailyHour], ['ntfEve', S.notifyCfg.eveHour == null ? 21 : S.notifyCfg.eveHour]]) {
+    const h = $(id); if (!h.options.length) h.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i}">${String(i).padStart(2, '0')}:00</option>`).join('');
+    h.value = String(v);
+  }
 }
 $('srvUrl').value = S.srv.url; $('srvKey').value = S.srv.key; renderNotify();
 $('srvConnect').addEventListener('click', () => {
@@ -1004,6 +1065,7 @@ $('ntf').addEventListener('change', e => {
   const c = e.target;
   if (c.dataset.n) S.notifyCfg[c.dataset.n] = c.checked;
   if (c.id === 'ntfHour') S.notifyCfg.dailyHour = +c.value;
+  if (c.id === 'ntfEve') S.notifyCfg.eveHour = +c.value;
   store.set('notifyCfg', S.notifyCfg); touched();
 });
 
@@ -1282,12 +1344,13 @@ function ampCompute(sym, k) {
   const live = MR.rateAt(P, n - 1, { fg: a.kind === 'Krypto' && S.fg ? S.fg.value : null, funding: a.kind === 'Krypto' ? S.fund[sym] : undefined });
   return { P, live, state: MR.rateState(P, n - 2), price: k[n - 1].c, chg24: k[n - 2] ? k[n - 1].c / k[n - 2].c - 1 : null, t: Date.now() };
 }
+function outCompute(sym, k) { const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
 async function loadAmp(force) {
   if (!force && Date.now() - S.ampT < 5 * 60e3) return;
   S.ampT = Date.now();
   await Promise.allSettled([loadFgHistory(), loadCm()]);
   await Promise.allSettled(ltSyms().map(async sym => {
-    try { const k = await loadDaily(sym); if (k.length < 260) throw new Error('zu wenig Tageskurse'); S.amp[sym] = ampCompute(sym, k); zoneCompute(sym, k); delete S.ampErr[sym]; }
+    try { const k = await loadDaily(sym); if (k.length < 260) throw new Error('zu wenig Tageskurse'); S.amp[sym] = ampCompute(sym, k); zoneCompute(sym, k); outCompute(sym, k); delete S.ampErr[sym]; }
     catch (e) { S.ampErr[sym] = e.message; }
   }));
   S.ampTest = null; renderSpot();
@@ -1305,20 +1368,21 @@ async function loadTrend(force) {
     await Promise.all([next(), next(), next(), next()]);
     S.trend = { t: now, res }; store.set('trend', S.trend);
   } catch (e) { const st = S.remote && S.remote.state && S.remote.state.trend; if (st && st.res) S.trend = { t: st.t, res: st.res }; }
-  renderTrend();
+  renderTrend(); renderTrades();
 }
 function renderTrend() {
   if ($('trAcc') !== document.activeElement) $('trAcc').value = +fromUsd(S.acct.acc).toFixed(2);
   if ($('trRisk') !== document.activeElement) $('trRisk').value = Math.min(2, S.acct.risk);
   if (!S.trend || !S.trend.res) return;
   const P = MR.trendPlan(S.trend.res), li = (c, h) => `<li><span class="dot ${c}"></span><span>${h}</span></li>`, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }), names = x => x.map(y => y.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+  const take = sym => S.trades.some(t => t.sym === sym) ? '' : `<button type="button" data-take="${esc(sym)}" style="min-height:34px;font-size:14px;padding:0 10px;margin-top:4px">Habe ich offen</button>`;
   const top = P.entry.length ? ['green', `Heute eröffnen: ${names(P.entry)}`] : P.exit.length ? ['red', `Heute schließen: ${names(P.exit)}`] : P.n ? ['yellow', 'Heute kein neuer Trade'] : ['grey', 'Tageskurse fehlen gerade'];
   $('trTop').innerHTML = `<span class="dot ${top[0]}"></span><b class="c-${top[0]}">${esc(top[1])}</b>`;
   const out = [];
-  for (const x of P.entry) { const z = MR.trendSize(x.e, x.s0, S.acct); out.push(li('green', `<b>${esc(x.name)}: Long eröffnen.</b> Einstieg etwa ${esc(money(x.price))}, Stop ${esc(money(x.s0))}${z ? `, Größe höchstens ${esc(money0(z.value))} (≈ ${qf(z.qty)} ${x.sym === 'PAXG' ? 'Unzen' : esc(x.sym)}). Beim Stop verlierst du etwa ${esc(money0(z.loss))}` : ''}. Ohne Hebel.`)); }
+  for (const x of P.entry) { const z = MR.trendSize(x.e, x.s0, S.acct); out.push(li('green', `<b>${esc(x.name)}: Long eröffnen.</b> Einstieg etwa ${esc(money(x.price))}, Stop ${esc(money(x.s0))}${z ? `, Größe höchstens ${esc(money0(z.value))} (≈ ${qf(z.qty)} ${x.sym === 'PAXG' ? 'Unzen' : esc(x.sym)}). Beim Stop verlierst du etwa ${esc(money0(z.loss))}` : ''}. Ohne Hebel. ${take(x.sym)}`)); }
   for (const x of P.exit) out.push(li('red', `<b>${esc(x.name)}: schließen,</b> falls du ihn hast. Der Trend ist gebrochen${x.last ? `, Ergebnis laut Regel ${MR.sg(x.last.r, 1)} R` : ''}.`));
   if (P.skip.length) out.push(li('grey', `Auch ausgebrochen, aber auslassen, weil schon 5 Trades offen sind: ${esc(names(P.skip))}.`));
-  for (const x of P.open) out.push(li('green', `<b>${esc(x.name)}: offen seit ${esc(dt(x.since))},</b> ${MR.sg(x.r, 1)} R. Stop jetzt auf ${esc(money(x.stop))} nachziehen. Nicht neu einsteigen.`));
+  for (const x of P.open) out.push(li('green', `<b>${esc(x.name)}: offen seit ${esc(dt(x.since))},</b> ${MR.sg(x.r, 1)} R. Stop jetzt auf ${esc(money(x.stop))} nachziehen. Nicht neu einsteigen. ${take(x.sym)}`));
   if (P.btcUp === false) out.push(li('yellow', 'Bitcoin liegt unter seiner 200-Tage-Linie. Deshalb sind neue Coin-Trades gesperrt, nur Gold ist erlaubt.'));
   if (!P.entry.length && P.near.length) out.push(li('grey', `Nah am Ausbruch: ${P.near.slice(0, 4).map(x => `${esc(x.name)} (es fehlen ${MR.de(Math.abs(x.dist) * 100, 1)} %)`).join(', ')}.`));
   if (!out.length) out.push(li('grey', 'Kein Wert ist ausgebrochen. Nicht traden ist hier die richtige Entscheidung.'));
@@ -1334,6 +1398,81 @@ $('trAcct').addEventListener('input', e => {
   const v = +e.target.value; if (e.target.id === 'trAcc' && v >= 0) S.acct.acc = toUsd(v); else if (e.target.id === 'trRisk' && v > 0) S.acct.risk = Math.min(v, 2); else return;
   store.set('acct', S.acct); touched(); renderTrend();
 });
+// ---------- Meine offenen Trades ----------
+const usdPx = v => MR.pxT(v), amt = usd => { const v = toCur(usd); return v.toLocaleString('de-AT', { maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0, minimumFractionDigits: Math.abs(v) < 100 ? 2 : 0 }).replace(/^-/, '−') + (S.cur === 'EUR' && S.eur ? ' €' : ' $'); };
+function tradeCtx(t) {
+  const k = kSym(t.sym), A = S.amp[k], now = Date.now(), items = (S.news && S.news.items) || [], d = S.data[t.sym], h4 = d && d.an && (d.an.mtfAll || []).find(x => x.label === '4 Std.');
+  const today = new Date(now).toDateString(), ev = MR.agenda(now, now + 26 * 3600e3).filter(e => e.impact === 'hoch').map(e => ({ ...e, when: `${new Date(e.t).toDateString() === today ? 'Heute' : 'Morgen'} ${timeStr(e.t)} Uhr` }));
+  return { amp: A && A.live ? { total: A.live.total, verdict: A.live.verdict } : null, t4: h4 ? h4.dir : null, rule: S.trend && S.trend.res && Date.now() - S.trend.t < 30 * 3600e3 ? S.trend.res[t.sym] : null, news: MR.newsFor(items, MR.meta(t.sym), now), ev, now, acc: S.acct.acc, m: amt };
+}
+function tradeNow(t) {
+  const O = S.out[kSym(t.sym)], tk = S.tick[t.sym + 'USDT']; if (!O) return MR.tradeCheck(t, null);
+  const D = S.data[t.sym], bars = D && D.k ? [...O.bars, ...D.k.slice(-200).map(b => [b.t, b.l, b.h])] : O.bars; // Tageskerzen und, falls geladen, die feineren Kerzen
+  return MR.tradeCheck(t, { ...O, bars, price: tk && +tk.lastPrice > 0 ? +tk.lastPrice : O.price }, tradeCtx(t));
+}
+function renderTrades() {
+  const box = $('trCards'), top = $('tdTrades'); top.hidden = !S.trades.length;
+  if (S.trades.length) { const L = MR.tradeSort(S.trades.map(t => tradeNow(t))), todo = L.filter(x => !['keep', 'nodata'].includes(x.act)); top.innerHTML = `<span class="dot ${todo.length ? todo[0].c : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Trades:</b> ${todo.length ? todo.slice(0, 3).map(x => `${esc(x.name)}: ${esc(x.label)}`).join(' · ') : L.every(x => x.act === 'nodata') ? 'Kurse werden geladen' : 'alle laufen lassen'} <a href="#trades" style="white-space:nowrap">Ansehen</a>`; }
+  if (!S.trades.length) { box.innerHTML = '<p class="mute" style="margin:0">Noch kein Trade eingetragen.</p>'; return; }
+  box.innerHTML = MR.tradeSort(S.trades.map(t => tradeNow(t))).map(x => {
+    const wait = x.act === 'nodata' && !S.ampErr[kSym(x.sym)], ch = [x.pStop != null ? `Stop ${MR.chanceTxt(x.pStop)}` : '', x.pTarget != null ? `Ziel ${MR.chanceTxt(x.pTarget)}` : '', x.pNew != null ? `neuer Stop ${MR.chanceTxt(x.pNew)}` : ''].filter(Boolean).join(', ');
+    return `<article class="tc ${x.c}"><div class="tct"><b>${esc(x.name)} ${x.side}</b>${x.pl != null ? `<span class="${cls(x.pl)}">${MR.sg(x.pl * 100, 1)} %${x.r != null ? ` · ${MR.sg(x.r, 1)} R` : ''}${x.plAbs != null ? ` · ${x.plAbs > 0 ? '+' : ''}${esc(amt(x.plAbs))}` : ''}</span>` : ''}</div>
+<div class="tca">${esc(wait ? 'Kurse werden geladen …' : x.label)}</div>${wait ? '' : `<p class="small">${esc(x.text)}</p>`}
+<div class="tcg"><div><span>Kurs</span><b>${esc(usdPx(x.price))}</b></div><div><span>Einstieg</span><b>${esc(usdPx(x.e))}</b></div><div><span>Stop</span><b>${esc(usdPx(x.stop))}</b></div><div><span>Ziel</span><b>${esc(usdPx(x.target))}</b></div></div>
+${ch ? `<p class="small">Chance in den nächsten 24 Stunden: ${esc(ch)}</p>` : ''}${x.why.length ? `<ul class="tcw">${x.why.map(w => `<li><i class="c-${w.c}">${w.c === 'green' ? '▲' : w.c === 'red' ? '▼' : '●'}</i><span>${esc(w.text)}</span></li>`).join('')}</ul>` : ''}
+<div class="tcb">${x.newStop ? `<button type="button" class="btnp" data-tstop="${esc(x.id)}" data-v="${x.newStop}">Stop ${esc(usdPx(x.newStop))} übernehmen</button>` : ''}${x.act === 'touched' || (x.act === 'wait' || x.act === 'target') ? `<button type="button" data-topen="${esc(x.id)}">Ist noch offen</button>` : ''}<button type="button" data-tedit="${esc(x.id)}">Ändern</button><button type="button" data-tclose="${esc(x.id)}">Geschlossen</button></div></article>`;
+  }).join('');
+}
+const tradeSave = msg => { S.trades = MR.cleanTrades(S.trades); store.set('trades', S.trades); touched(); if (msg != null) $('taMsg').textContent = msg; renderTrades(); renderTrend(); };
+const srvHint = () => srvOn() ? '' : ' Damit auch das Abend-Update deine Trades kennt, verbinde die App unten bei „Einstellungen“ mit deinem Server.';
+function tradeForm(t) {
+  S.tEdit = t ? t.id : null; $('trFormT').textContent = t ? `${MR.tName(t.sym)} ändern` : 'Trade eintragen'; $('taOk').textContent = t ? 'Speichern' : 'Eintragen'; $('taCancel').hidden = !t;
+  $('taSym').value = t ? MR.tName(t.sym) + (t.sym === 'PAXG' ? '' : ` (${t.sym})`) : ''; $('taDir').value = t ? String(t.dir) : '1'; $('taE').value = t ? t.e : ''; $('taS').value = t && t.stop ? t.stop : ''; $('taT').value = t && t.target ? t.target : ''; $('taQ').value = t && t.qty ? t.qty : '';
+}
+function ensureOut(sym) {
+  const k = kSym(sym); if (S.out[k]) return;
+  loadDaily(k).then(d => { if (d.length < 260) throw new Error('kurz'); S.amp[k] = ampCompute(k, d); outCompute(k, d); delete S.ampErr[k]; renderTrades(); }).catch(() => { S.ampErr[k] = 'nicht gefunden'; $('taMsg').textContent = `Für ${MR.tName(sym)} gibt es bei Binance keine Kurse. Der Trade ist gespeichert, wird aber nicht geprüft.`; renderTrades(); });
+}
+$('trAdd').addEventListener('submit', e => {
+  e.preventDefault(); const num = id => +$(id).value > 0 ? +$(id).value : null, old = S.trades.find(t => t.id === S.tEdit), sym = MR.TSYM(MR.normSym($('taSym').value)), dir = +$('taDir').value, en = num('taE'), stop = num('taS'), target = num('taT'), M = m => { $('taMsg').textContent = m; };
+  if (!sym) return M('Bitte zuerst den Wert eintragen, zum Beispiel Gold oder Bitcoin.');
+  if (!en) return M('Bitte den Einstieg eintragen: zu welchem Kurs hast du eröffnet?');
+  const O0 = S.out[kSym(sym)], tk0 = S.tick[sym + 'USDT'], p0 = tk0 && +tk0.lastPrice > 0 ? +tk0.lastPrice : O0 ? O0.price : null, odd = v => p0 && v && (v / p0 < 0.2 || v / p0 > 5);
+  for (const [v, n] of [[en, 'Einstieg'], [stop, 'Stop'], [target, 'Ziel']]) if (odd(v)) return M(`${n} ${usdPx(v)} passt nicht zum aktuellen Kurs von ${usdPx(p0)}. Gib die Zahl ohne Tausenderpunkt ein, zum Beispiel ${Math.round(p0) || p0}.`);
+  if (p0 && stop && dir * (en - stop) <= 0 && dir * (p0 - stop) <= 0) return M(`Der Stop passt nicht zur Richtung: Bei ${dir === 1 ? 'Long liegt er unter' : 'Short über'} dem Einstieg.`);
+  if (target && dir * (target - en) <= 0) return M(`Das Ziel passt nicht zur Richtung: Bei ${dir === 1 ? 'Long liegt es über' : 'Short unter'} dem Einstieg.`);
+  const t = { id: old ? old.id : `${sym}-${Date.now()}`, sym, dir, e: en, stop, s0: old && old.s0 && old.e === en && old.dir === dir ? old.s0 : stop, target, qty: num('taQ'), t: old ? old.t : Date.now(), ts: old && old.e === en && old.dir === dir && old.stop === stop && old.target === target ? old.ts : Date.now(), src: old ? old.src : 'own' };
+  S.trades = old ? S.trades.map(x => x.id === old.id ? t : x) : [...S.trades, t]; tradeForm(null);
+  tradeSave(`${MR.tName(sym)} ${dir === 1 ? 'Long' : 'Short'} gespeichert.${stop ? '' : ' Es fehlt noch ein Stop.'}${srvHint()}`); ensureOut(sym);
+});
+$('taCancel').addEventListener('click', () => { tradeForm(null); $('taMsg').textContent = ''; });
+$('trCards').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const id = b.dataset.tstop || b.dataset.topen || b.dataset.tedit || b.dataset.tclose, t = S.trades.find(x => x.id === id); if (!t) return;
+  if (b.dataset.topen) { t.ts = Date.now(); tradeSave(`${MR.tName(t.sym)}: weiter offen. Ab jetzt wird neu geprüft, ob Stop oder Ziel berührt werden.`); }
+  else if (b.dataset.tstop) { t.stop = +b.dataset.v; t.ts = Date.now(); if (!t.s0) t.s0 = t.stop; tradeSave(`Stop für ${MR.tName(t.sym)} in der App auf ${usdPx(t.stop)} gesetzt. Ändere ihn jetzt auch bei deiner Börse oder deinem Broker, das macht die App nicht für dich.`); $('taMsg').scrollIntoView({ block: 'center' }); }
+  else if (b.dataset.tedit) { tradeForm(t); $('trFormT').scrollIntoView({ block: 'start' }); }
+  else if (confirm(`${MR.tName(t.sym)} ${t.dir === 1 ? 'Long' : 'Short'} aus der Liste nehmen? Nur in der App, bei der Börse schließt du selbst.`)) { S.trades = S.trades.filter(x => x.id !== id); if (S.tEdit === id) tradeForm(null); tradeSave(`${MR.tName(t.sym)} ist aus der Liste.`); }
+});
+$('trTodo').addEventListener('click', e => {
+  const b = e.target.closest('[data-take]'); if (!b) return; const sym = b.dataset.take, x = S.trend && S.trend.res && S.trend.res[sym]; if (!x || !x.e) return;
+  const z = x.code === 'entry' ? MR.trendSize(x.e, x.s0, S.acct) : null;
+  S.trades = [...S.trades, { id: `${sym}-${Date.now()}`, sym, dir: 1, e: MR.tick(x.e), stop: MR.tick(x.code === 'entry' ? x.s0 : x.stop), s0: MR.tick(x.s0), target: null, qty: z ? +z.qty.toPrecision(4) : null, t: Date.now(), ts: Date.now(), src: 'trend' }];
+  tradeSave(`${MR.tName(sym)} Long eingetragen. Stimmen Einstieg, Stop oder Menge nicht genau, tippe auf „Ändern“.${srvHint()}`); ensureOut(sym); $('trades').scrollIntoView({ block: 'start' });
+});
+
+// ---------- Ausblick bis morgen ----------
+function renderOut() {
+  const rows = SHOW.map(a => [a, S.out[a.sym]]).filter(x => x[1]);
+  $('fcList').innerHTML = rows.length ? rows.map(([a, O]) => { const K = x => MR.kurz(x, O.price), w = O.hi7 - O.lo7, pos = v => Math.max(0, Math.min(100, (v - O.lo7) / w * 100)).toFixed(1); return `<div class="fcr"><div><b>${esc(a.name)}</b> <span class="mute">${K(O.price)} $</span></div><div class="fcb" role="img" aria-label="Bereich bis morgen ${K(O.lo)} bis ${K(O.hi)} Dollar"><i style="left:${pos(O.lo)}%;right:${(100 - pos(O.hi)).toFixed(1)}%"></i><u style="left:${pos(O.price)}%"></u></div><div class="rg">${K(O.lo)} bis ${K(O.hi)} $<div class="small mute" style="font-weight:400">7 Tage: ${K(O.lo7)} bis ${K(O.hi7)} $</div></div></div>`; }).join('') : '<p class="mute">Tageskurse werden geladen …</p>';
+  const A = S.amp.BTC, up = A && A.live && MR.UP_NEXT[A.live.verdict.code];
+  $('fcDir').innerHTML = up ? `<b>Richtung: ${up[0] > 53 ? 'leicht aufwärts' : up[0] < 47 ? 'leicht abwärts' : 'offen'}.</b> Die Ampel für Bitcoin steht auf „${esc(A.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.` : '';
+  const now = Date.now(), ev = MR.agenda(now, now + 9 * 864e5), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now), D = e => new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }) + (e.day ? '' : ', ' + timeStr(e.t) + ' Uhr');
+  $('fcEv').innerHTML = [...ev, ...(big ? [big] : [])].map(e => `<li><b>${esc(D(e))}</b> ${esc(e.name)}${e.impact === 'hoch' ? ' <span class="c-red small">wichtig</span>' : ''}<div class="small mute">${esc(e.text || MR.EV_INFO[e.type] || '')}</div></li>`).join('') || '<li class="mute">In den nächsten Tagen steht nichts Wichtiges an.</li>';
+  const N = MR.newsTop((S.news && S.news.items) || [], now, S.trades.map(t => t.sym), 4);
+  $('fcNews').innerHTML = N.top.map(it => `<li><a href="${esc(/^https:\/\//.test(it.link || '') ? it.link : '#')}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a><div class="small mute">${esc(it.src || '')}, ${timeStr(it.t)} Uhr${it.s > 0 ? ' · <span class="up">positiv</span>' : it.s < 0 ? ' · <span class="down">negativ</span>' : ''}</div></li>`).join('') + (N.n ? `<li class="small mute">Letzte 24 Stunden: ${N.n} Meldungen, ${N.pos} positiv, ${N.neg} negativ</li>` : '<li class="mute">Keine passenden Meldungen in den letzten 24 Stunden.</li>');
+  const fc = S.remote && S.remote.fc;
+  $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
+}
 function gaugeSvg(v) {
   const cx = 110, cy = 100, r = 84, ang = x => Math.PI * (1 - (x + 1) / 2), pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
   const seg = (a, b, col) => { const [x0, y0] = pt(a, r), [x1, y1] = pt(b, r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="16" fill="none"/>`; };
@@ -1426,7 +1565,8 @@ document.querySelector('.seg').addEventListener('click', e => {
 });
 applyView();
 // Werte, für die Monatskurse geladen werden: große Werte und alles im Portfolio
-const ltSyms = () => [...new Set([...SHOW.map(a => a.sym), ...S.spot.pf.map(e => e.sym)])];
+const kSym = s => s === 'PAXG' ? 'GOLD' : s; // Gold heißt bei den Tageskursen GOLD, bei Trades PAXG
+const ltSyms = () => [...new Set([...SHOW.map(a => a.sym), ...S.spot.pf.map(e => e.sym), ...S.trades.map(t => kSym(t.sym))])];
 async function loadLtOne(sym, now) {
   const a = MR.ltAsset(sym), M = globalThis.MR_METALS || {};
   try {
@@ -1471,7 +1611,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderTrades(); renderOut(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten
@@ -1499,8 +1639,9 @@ ${H && H.cur && z.zone !== 'normal' && !hot ? `<p class="small" style="margin:0 
 <details${open ? ' open' : ''}><summary>Wie gut war das bisher?</summary>
 <p class="small" style="margin-top:0">Geprüft mit Bitcoin-Tageskursen von 2013 bis Mai 2026. So stand Bitcoin ein Jahr später:</p>
 <div class="znt small"><span></span><b>Nach Kaufzonen-Tagen</b><b>Nach Tagen ohne Signal</b><span>Im Plus</span><span class="up">99 % der Tage</span><span>67 % der Tage</span><span>In der Mitte</span><span class="up">+93 %</span><span>+67 %</span><span>Schlechtester Fall</span><span>−27 %</span><span class="down">−84 %</span></div>
-<p class="small">100 pro Monat seit 2018, nur in der Kaufzone gekauft und bei Überhitzung Teilgewinne mitgenommen: 8,9-fach, tiefster Rückgang 53 %. Zum Vergleich der Sparplan: 4,9-fach, Rückgang 81 %. Seit 2022 lag der Sparplan knapp vorne (1,9-fach gegen 1,7-fach), aber mit 67 % statt 36 % Rückgang.</p>
-<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Der Test endet im Mai 2026. Seither ist Bitcoin weiter gefallen, die laufende Kaufzone steckt in diesen Zahlen noch nicht drin. Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
+<p class="small">Und als Plan gerechnet: 100 pro Monat, gekauft nur in der Kaufzone, Stand 22.12.2026. In Klammern der tiefste Rückgang zwischendurch:</p>
+<div class="znt small"><span>Beginn</span><b>Kaufzone</b><b>Sparplan</b><span>Anfang 2016</span><span>7,1-fach (65&nbsp;%)</span><span class="up">12,4-fach (83&nbsp;%)</span><span>Anfang 2018</span><span class="up">4,6-fach (65&nbsp;%)</span><span>2,8-fach (82&nbsp;%)</span><span>Anfang 2022</span><span class="up">1,14-fach (61&nbsp;%)</span><span>1,06-fach (67&nbsp;%)</span><span>Anfang 2024</span><span>0,66-fach (49&nbsp;%)</span><span>0,62-fach (66&nbsp;%)</span></div>
+<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Diese zweite Tabelle nutzt nur die Kurs-Signale, weil die Testdaten für MVRV und Puell im Mai enden. Die Kaufzonen-Tage vom Februar und März 2026 (Kurs rund 67.000 $) liegen derzeit rund 30 % im Minus. Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
 }
 function renderToday() {
   const ctx = todayCtx(), T = MR.spotToday(S.spot, ltInfo(), ctx), ct = closeNow();

@@ -33,7 +33,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.2';
+const VERSION = '2026-12-23.3';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -323,6 +323,7 @@ async function outOne(sym, now, src, since) {
   const [d, h] = await Promise.all([klines(B, K(), sym, '1d', 720), klines(B, K(), sym, '1h', 720).catch(() => [])]);
   const O = MR.outlook(d, { now, price: h.length ? h[h.length - 1].c : null });
   if (O.error) return null;
+  O.bars = O.bars.concat(h.slice(-30).map(r => [r.t, r.l, r.h]));
   const win = (a, b) => { const x = h.filter(r => r.t >= a - 12e4 && r.t < b - 12e4); return x.length ? { h: Math.max(...x.map(r => r.h)), l: Math.min(...x.map(r => r.l)), o: x[0].o, n: x.length } : null; };
   const day = win(now - 864e5, now + 36e5); if (day) O.chg24 = O.price / day.o - 1;
   if (since) { const y = win(since, since + 864e5); if (y && y.n >= 20) O.y = [y.l, y.h]; }
@@ -387,16 +388,16 @@ function dailyText(o) {
 
   // Offene Trades
   if (o.checks && o.checks.length) {
-    const act = o.checks.filter(x => x.c === 'red' || x.c === 'yellow'), rest = o.checks.filter(x => x.c === 'green');
+    const act = MR.tradeSort(o.checks).filter(x => x.act !== 'keep'), rest = o.checks.filter(x => x.act === 'keep');
     for (const x of act.slice(0, 6)) todo.push(`${tradeHead(x)}: <b>${esc(x.label)}</b>\n    ${esc(x.text)}`);
     if (rest.length) todo.push(`🟢 Laufen lassen: ${rest.map(x => `${esc(x.name)} ${x.side}${x.r != null ? ` ${MR.sg(x.r, 1)} R` : ''}`).join(', ')}`);
   }
   // 3. Trend-Trades mit Tageskerzen (Gold und die großen Coins)
-  const TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, acct = o.acct || {};
+  const TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, acct = o.acct || {}, own = new Set((o.checks || []).filter(x => x.src === 'trend').map(x => x.sym)); // eingetragene Trend-Trades stehen schon oben
   if (TP) {
-    for (const x of TP.exit.slice(0, 4)) todo.push(`🟠 <b>Trend-Trade schließen: ${esc(x.name)}</b>, falls du ihn hast. Der Trend ist gebrochen (Ergebnis laut Regel ${MR.sg(x.last ? x.last.r : 0, 1)} R).`);
+    for (const x of TP.exit.filter(x => !own.has(x.sym)).slice(0, 4)) todo.push(`🟠 <b>Trend-Trade schließen: ${esc(x.name)}</b>, falls du ihn hast. Der Trend ist gebrochen (Ergebnis laut Regel ${MR.sg(x.last ? x.last.r : 0, 1)} R).`);
     for (const x of TP.entry) { const z = MR.trendSize(x.e, x.s0, acct); todo.push(`🟢 <b>Trend-Trade eröffnen: ${esc(x.name)} Long</b>\n    Einstieg etwa ${usd(x.price)} · Stop ${usd(x.s0)}${z ? ` · Größe höchstens ${mon(z.value)} (${de(z.risk, 1)} % Risiko auf ${mon(acct.acc)} Konto)` : ''} · kein Hebel`); }
-    if (TP.open.length) todo.push(`📈 Offen laut Trend-Regel, Stop nachziehen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} ${MR.sg(x.r, 1)} R, Stop ${usd(x.stop)}`).join(' · ')}`);
+    const op = TP.open.filter(x => !own.has(x.sym)); if (op.length) todo.push(`📈 Offen laut Trend-Regel, Stop nachziehen: ${op.slice(0, 5).map(x => `${esc(x.name)} ${MR.sg(x.r, 1)} R, Stop ${usd(x.stop)}`).join(' · ')}`);
     if (!TP.entry.length && !TP.exit.length) todo.push(`⚪ <b>Trading: heute nichts Neues.</b> Kein Trend-Signal bei Gold und den ${TP.n - 1} großen Coins.${TP.btcUp === false ? ' Bitcoin liegt unter seiner 200-Tage-Linie, deshalb sind neue Coin-Trades gesperrt.' : ''}`);
   }
   for (const c of (coins || []).filter(c => c.code === 'exit' && !(o.checks || []).some(x => x.sym === MR.TSYM(c.sym))).slice(0, 3)) todo.push(`🟠 Deine Position <b>${esc(c.name)}</b>: ${esc(c.label)}`);
@@ -428,7 +429,7 @@ function dailyText(o) {
   L.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
   return L.join('\n');
 }
-// Offene Trades: aus „Meine Trades“, dazu Positionen aus der Watchlist, bei denen nur Long oder Short eingetragen ist
+// Offene Trades: aus „Meine offenen Trades“, dazu Positionen aus der Watchlist, bei denen nur Long oder Short eingetragen ist
 function openTrades(st) {
   return [...st.trades, ...Object.entries(st.pos).filter(([s, v]) => v !== 'none' && !st.trades.some(t => t.sym === MR.TSYM(s))).map(([s, v]) => ({ id: 'pos-' + s, sym: MR.TSYM(s), dir: v === 'short' ? -1 : 1, e: null, stop: null, s0: null, target: null, qty: null, t: 0, src: 'own' }))].slice(0, 20);
 }
@@ -438,7 +439,7 @@ function tradeChecks(o) {
   const { trades, O, A, cache, items, now, st, eur } = o, end = now + 26 * 3600e3, today = viennaParts(now).day;
   const ev = MR.agenda(now, end).filter(e => e.impact === 'hoch').map(e => ({ ...e, when: `${viennaParts(e.t).day === today ? 'Heute' : 'Morgen'} ${viennaParts(e.t).time} Uhr` }));
   const res = cache.trend && now - cache.trend.t < 30 * 3600e3 ? cache.trend.res : {};
-  return trades.map(t => MR.tradeCheck(t, O[t.sym], { amp: A[t.sym] && { total: A[t.sym].live.total, verdict: A[t.sym].live.verdict }, t4: O[t.sym] ? O[t.sym].t4 : null, rule: res[t.sym], news: MR.newsFor(items, MR.meta(t.sym), now), ev, acc: st.acct.acc, m: x => eur ? de(x / eur, 0) + ' €' : de(x, 0) + ' $' }));
+  return trades.map(t => MR.tradeCheck(t, O[t.sym], { amp: A[t.sym] && { total: A[t.sym].live.total, verdict: A[t.sym].live.verdict }, t4: O[t.sym] ? O[t.sym].t4 : null, rule: res[t.sym], news: MR.newsFor(items, MR.meta(t.sym), now), ev, now, acc: st.acct.acc, m: x => eur ? de(x / eur, 0) + ' €' : de(x, 0) + ' $' }));
 }
 const DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' };
 const tradeHead = x => `${DOT[x.c]} <b>${esc(x.name)} ${x.side}</b>${x.pl != null ? ` ${MR.sg(x.pl * 100, 1)} %` : ''}${x.r != null ? ` (${MR.sg(x.r, 1)} R)` : ''}`;
@@ -449,24 +450,26 @@ function eveText(o) {
   // 1. Offene Trades
   L.push('', '<b>👉 Deine offenen Trades</b>');
   const C = tradeChecks(o);
-  if (!C.length) L.push('Keine eingetragen. Hast du Trades offen, trag sie in der App bei „Meine Trades“ ein. Dann steht hier jeden Abend, ob du laufen lassen, den Stop nachziehen oder schließen solltest.');
-  C.sort((a, b) => ['red', 'yellow', 'grey', 'green'].indexOf(a.c) - ['red', 'yellow', 'grey', 'green'].indexOf(b.c)).slice(0, 8).forEach((x, i) => {
+  if (!C.length) L.push('Keine eingetragen. Hast du Trades offen, trag sie in der App bei „Meine offenen Trades“ ein. Dann steht hier jeden Abend, ob du laufen lassen, den Stop nachziehen oder schließen solltest.');
+  MR.tradeSort(C).slice(0, 8).forEach((x, i) => {
     const ch = [x.pStop != null ? `Stop ${MR.chanceTxt(x.pStop)}` : null, x.pTarget != null ? `Ziel ${MR.chanceTxt(x.pTarget)}` : null, x.pNew != null ? `neuer Stop ${MR.chanceTxt(x.pNew)}` : null].filter(Boolean);
     L.push(`${i + 1}. ${tradeHead(x)}: <b>${esc(x.label)}</b>`, `    ${esc(x.text)}`);
     if (ch.length) L.push(`    Chance bis morgen Abend: ${esc(ch.join(' · '))}`);
     const w = x.why.filter(q => q.c !== 'green').concat(x.why.filter(q => q.c === 'green')).slice(0, 3); if (w.length) L.push('    ' + w.map(q => `${q.c === 'green' ? '▲' : q.c === 'red' ? '▼' : '●'} ${esc(q.text)}`).join('\n    '));
   });
 
+  if (C.some(x => x.newStop)) L.push('Den Stop änderst du bei deiner Börse. Danach in der App auf „übernehmen“ tippen, damit das nächste Update stimmt.');
+
   // 2. Prognose bis morgen Abend
   const core = ['BTC', 'ETH', 'SOL', 'XRP', 'PAXG'], K = MR.kurz;
   L.push('', `<b>🔮 Prognose bis morgen ${at} Uhr</b>`, 'In diesem Bereich bleibt der Kurs mit rund 80 % Wahrscheinlichkeit:');
-  for (const s of [...core, ...trades.map(t => t.sym)].filter((x, i, a) => a.indexOf(x) === i)) { const q = O[s]; if (q) L.push(`• <b>${esc(MR.tName(s))}</b> ${K(q.price)} $${q.chg24 != null ? ` (heute ${MR.sg(q.chg24 * 100, 1)} %)` : ''}: ${K(q.lo)} bis ${K(q.hi)} $`); }
+  for (const s of [...core, ...trades.map(t => t.sym)].filter((x, i, a) => a.indexOf(x) === i)) { const q = O[s]; if (q) L.push(`• <b>${esc(MR.tName(s))}</b> ${K(q.price)} $${q.chg24 != null ? ` (heute ${MR.sg(q.chg24 * 100, 1)} %)` : ''}: ${K(q.lo, q.price)} bis ${K(q.hi, q.price)} $`); }
   const b = O.BTC, a = A.BTC;
   if (b) {
     const up = a && MR.UP_NEXT[a.live.verdict.code];
     if (up) L.push(`Richtung: ${up[0] >= 47 && up[0] <= 53 ? 'offen' : up[0] > 53 ? 'leicht aufwärts' : 'leicht abwärts'}. Die Ampel für Bitcoin steht auf „${esc(a.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.`);
-    L.push(`Unter ${K(b.lo)} $ wäre der Tag ungewöhnlich schwach, über ${K(b.hi)} $ ungewöhnlich stark. Dann nicht hinterherlaufen und Stops stehen lassen.`);
-    L.push(`In 7 Tagen (80 %): Bitcoin zwischen ${K(b.lo7)} und ${K(b.hi7)} $.`);
+    L.push(`Unter ${K(b.lo, b.price)} $ wäre der Tag ungewöhnlich schwach, über ${K(b.hi, b.price)} $ ungewöhnlich stark. Dann nicht hinterherlaufen und Stops stehen lassen.`);
+    L.push(`In 7 Tagen (80 %): Bitcoin zwischen ${K(b.lo7, b.price)} und ${K(b.hi7, b.price)} $.`);
     if (b.wdf < 0.8) L.push(`${esc(wdT)} ist meist ein ruhiger Tag, die Spannen sind deshalb kleiner.`);
   }
 
@@ -486,7 +489,7 @@ function eveText(o) {
     const g = TP.all.find(x => x.sym === 'PAXG'), gd = g && O.PAXG && g.code === 'out' ? g.hi55 / O.PAXG.price - 1 : null, near = TP.near.filter(x => x.sym !== 'PAXG').slice(0, 3);
     if (TP.btcUp === false) L.push('• Trend-Trades: neue Coin-Trades bleiben gesperrt, solange Bitcoin unter seiner 200-Tage-Linie liegt.');
     else if (near.length) L.push(`• Trend-Trades: nah am Ausbruch sind ${near.map(x => `${esc(x.name)} (ab ${K(x.hi55)} $)`).join(', ')}.`);
-    if (gd != null) L.push(gd > 0 ? `• Gold: Ausbruch ab ${K(g.hi55)} $, es fehlen ${de(gd * 100, 1)} %.${g.up200 ? '' : ' Außerdem muss Gold über seiner 200-Tage-Linie liegen.'}` : '• Gold liegt gerade über seinem 55-Tage-Hoch. Entscheidend ist der Tagesschluss um 1 Uhr.');
+    if (gd != null) L.push(gd > 0 ? `• Gold: Ausbruch ab ${K(g.hi55)} $, es fehlen ${de(gd * 100, 1)} %.${g.up200 ? '' : ' Außerdem muss Gold über seiner 200-Tage-Linie liegen.'}` : `• Gold liegt gerade über seinem 55-Tage-Hoch. Entscheidend ist der Tagesschluss um ${MR.closeAt(now)}.`);
     if (TP.open.length && !trades.length) L.push(`• Laut Trend-Regel offen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} (Stop ${usd(x.stop)})`).join(', ')}.`);
   }
 

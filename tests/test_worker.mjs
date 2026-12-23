@@ -168,7 +168,7 @@ mkt = true; bear = false; const priceAt = (sym, t) => hours(sym).filter(b => b[0
 const e1 = Date.UTC(2027, 1, 11, 20, 0), pG = priceAt('PAXG', e1), pB = priceAt('BTC', e1), pE = priceAt('ETH', e1);
 cacheKV = JSON.parse(store.get('cache')); cacheKV.src = 'binance'; cacheKV.trend = { day: '2027-02-11', t: e1 - 12 * 3600e3, res: { PAXG: { code: 'in', since: e1 - 9e8, e: pG * 0.9, s0: pG * 0.87, stop: pG * 0.96, r: 3, strength: 1.1, dist: 0, btcUp: null, up200: true }, ETH: { code: 'out', hi55: pE * 1.03, dist: -0.03, up200: true, btcUp: true } } }; cacheKV.htf = {}; delete cacheKV.news; delete cacheKV.fg; store.set('cache', JSON.stringify(cacheKV));
 await req('/api/settings', 'PUT', { settings: { cur: 'EUR', wl: ['BTC', 'ETH', 'PAXG'], pos: { BTC: 'none' }, acct: { acc: 2000, risk: 1, lev: 1 }, trades: [
-  { sym: 'Gold', dir: 1, e: pG * 0.9, stop: pG * 0.87, target: pG * 1.2, t: e1 - 9e8, src: 'trend' }, { sym: 'BTC', dir: -1, e: pB * 0.95, stop: pB * 0.99, qty: 0.1 }, { sym: 'ETHUSDT', dir: 1, e: pE * 0.99, qty: 1 }, { sym: '', e: 5 } ],
+  { sym: 'Gold', dir: 1, e: pG * 0.9, stop: pG * 0.87, target: pG * 1.2, t: e1 - 9e8, src: 'trend' }, { sym: 'BTC', dir: -1, e: pB * 0.95, stop: pB * 0.99, qty: 0.1, t: e1 - 4 * 36e5, ts: e1 - 4 * 36e5 }, { sym: 'ETHUSDT', dir: 1, e: pE * 0.99, qty: 1 }, { sym: '', e: 5 } ],
   spot: { v: 2, method: 'zone', amt: 250, w: { BTC: 100 } }, updated: NOW + 9 } });
 ok((await (await req('/api/state')).json()).settings.trades.length === 3, 'Offene Trades werden gespeichert und bereinigt');
 { const keep = JSON.parse(store.get('settings')), { trades, ...rest } = keep; await req('/api/settings', 'PUT', { settings: { ...rest, updated: NOW + 9 } }); ok(JSON.parse(store.get('settings')).trades.length === 3, 'Ältere App-Version ohne Trades löscht sie nicht'); }
@@ -186,6 +186,7 @@ let fcKV = JSON.parse(store.get('fc')); ok(fcKV.days.length === 1 && Object.keys
 clock = Date.UTC(2027, 1, 12, 6, 0); nA = sent.length; await W.run(env, clock, ctx); const mMsg = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t)); console.log('  ' + mMsg.split('\n').filter(x => /Long|Short/.test(x)).join('\n  '));
 ok(/Gold Long/.test(mMsg) && /Ethereum Long/.test(mMsg), 'Daily Update prüft offene Trades mit');
 clock = e1 + 864e5; nA = sent.length; await W.run(env, clock, ctx); const eMsg2 = sent.slice(nA).map(m => m.text).find(t => /Abend-Update/.test(t));
+ok(/Bitcoin Short[^\n]*Stop (wurde berührt\. Noch offen\?|erreicht)/.test(eMsg2) && /noch offen/.test(eMsg2), 'Am nächsten Abend: berührter Stop wird nachgefragt'); ok(/tippe in der App/.test(eMsg2), 'Hinweis, die App nachzuführen');
 const day1 = hours('BTC').filter(b => b[0] >= e1 && b[0] < e1 + 864e5), hitB = Math.min(...day1.map(b => b[3])) >= fcKV.days[0].x.BTC[1] && Math.max(...day1.map(b => b[2])) <= fcKV.days[0].x.BTC[2];
 fcKV = JSON.parse(store.get('fc')); console.log('  ' + eMsg2.split('\n').find(x => /Prognose von gestern/.test(x)), fcKV.n, fcKV.k);
 ok(/Prognose von gestern: \d von 5 im Bereich/.test(eMsg2) && fcKV.n === 5 && fcKV.days.length === 2 && fcKV.days[1].r.BTC === (hitB ? 1 : 0), 'Am nächsten Abend wird die Prognose mit den echten Kursen verglichen');
@@ -208,4 +209,6 @@ ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');
 const env2 = { ...env, SYNC_KEY: undefined }; r = await W.handle(new Request('https://x.workers.dev/api/state'), env2, {}); ok(r.status === 503, 'Ohne SYNC_KEY auf dem Server: klare Meldung');
 ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nachrichten');
+// SHOW=1 zeigt die Nachrichten so, wie sie in Telegram ankommen
+if (process.env.SHOW) { const plain = m => m.text.replace(/<[^>]+>/g, ''), E = sent.filter(m => /Abend-Update ·/.test(m.text || '')), D = sent.filter(m => /Daily Update/.test(m.text || '')); console.log('\n===== ABEND 1\n' + plain(E[0]) + '\n===== ABEND 2\n' + plain(E[1]) + '\n===== MORGEN\n' + (D.length ? plain(D[D.length - 1]) : '–')); }
 console.log(`\nAlle ${pass} Server-Tests bestanden`);

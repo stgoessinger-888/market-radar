@@ -871,7 +871,7 @@ const MR = (() => {
     let hit = 0; for (let i = cnt - T; i < cnt; i++) { const f = 0.25 + 0.75 * fac(new Date(k[full - cnt + i + 1].t).getUTCDay()); if (lo[i] >= a10 * f && hi[i] <= a90 * f) hit++; }
     const L = srt(lo), H = srt(hi), K = srt(wk), qs = a => Array.from({ length: 41 }, (_, i) => +qSorted(a, i / 40).toFixed(4)), rng = (f, a, b, key) => { let x = k[b][key]; for (let i = a; i < b; i++) x = f(x, k[i][key]); return x; };
     return { price, S, wdf, lo: price * (1 + qSorted(L, 0.1) * S), hi: price * (1 + qSorted(H, 0.9) * S), lo7: price * (1 + qSorted(K, 0.1) * S0), hi7: price * (1 + qSorted(K, 0.9) * S0),
-      qLo: qs(L), qHi: qs(H), atr: m(j, 14) * price, lo3: rng(Math.min, last - 2, last, 'l'), hi3: rng(Math.max, last - 2, last, 'h'), hit: hit / T, hitN: T, days: cnt, t: now };
+      qLo: qs(L), qHi: qs(H), atr: m(j, 14) * price, lo3: rng(Math.min, last - 2, last, 'l'), hi3: rng(Math.max, last - 2, last, 'h'), hit: hit / T, hitN: T, days: cnt, t: now, bars: k.slice(-30).map(b => [b.t, b.l, b.h]) };
   }
   // Chance, dass ein bestimmter Kurs in den nächsten 24 Stunden erreicht wird
   function hitChance(O, level) {
@@ -880,7 +880,7 @@ const MR = (() => {
     let c; if (z <= q[0]) c = 0; else if (z >= q[n]) c = 1; else { let i = 0; while (i < n - 1 && q[i + 1] < z) i++; c = (i + (z - q[i]) / ((q[i + 1] - q[i]) || 1)) / n; }
     return z < 0 ? c : 1 - c;
   }
-  const chanceTxt = p => p == null ? '–' : p < 0.03 ? 'unter 3 %' : p > 0.9 ? 'über 90 %' : `etwa ${p < 0.1 ? Math.round(p * 100) : Math.round(p * 20) * 5} %`;
+  const chanceTxt = p => p == null ? '–' : p < 0.03 ? 'unter 3\u00a0%' : p > 0.9 ? 'über 90\u00a0%' : `etwa ${p < 0.1 ? Math.round(p * 100) : Math.round(p * 20) * 5}\u00a0%`;
   // Anteil der Tage, an denen Bitcoin 1 bzw. 7 Tage später höher stand, je Ampel-Stufe (2016 bis Dez. 2026)
   const UP_NEXT = { ssell: [49, 49], sell: [49, 49], neutral: [52, 54], buy: [53, 54], sbuy: [54, 62] };
 
@@ -891,14 +891,19 @@ const MR = (() => {
     for (const x of Array.isArray(list) ? list : []) {
       if (!x || typeof x !== 'object' || out.length >= 20) continue;
       const sym = TSYM(normSym(x.sym)), e = num(x.e), stop = num(x.stop); if (!sym || !e) continue;
-      out.push({ id: String(x.id || `${sym}-${Math.round(+x.t || 0)}`).replace(/[^\w-]/g, '').slice(0, 40), sym, dir: +x.dir === -1 ? -1 : 1, e, stop, s0: num(x.s0) || stop, target: num(x.target), qty: num(x.qty), t: Math.max(0, +x.t || 0), src: ['trend', 'signal'].includes(x.src) ? x.src : 'own' });
+      out.push({ id: String(x.id || `${sym}-${Math.round(+x.t || 0)}`).replace(/[^\w-]/g, '').slice(0, 40), sym, dir: +x.dir === -1 ? -1 : 1, e, stop, s0: num(x.s0) || stop, target: num(x.target), qty: num(x.qty), t: Math.max(0, +x.t || 0), ts: Math.max(0, +x.ts || +x.t || 0), src: ['trend', 'signal'].includes(x.src) ? x.src : 'own' });
     }
     return out;
   }
-  // Runde Kurse für Prognosen (rund 0,2 % genau, mehr wäre Scheingenauigkeit)
-  const kurz = x => { if (!(x > 0)) return '–'; const s = Math.pow(10, Math.floor(Math.log10(x) - 2.3)); return de(Math.round(x / s) * s, s < 1 ? Math.round(-Math.log10(s)) : 0); };
-  // Preis so runden, wie man ihn als Order eingibt
-  const tick = x => { const s = x >= 1e4 ? 10 : x >= 1e3 ? 1 : x >= 100 ? 0.1 : x >= 1 ? 0.01 : 0.0001; return +(Math.round(x / s) * s).toFixed(4); };
+  // Runde Kurse für Prognosen (rund 0,2 % genau, mehr wäre Scheingenauigkeit). ref: Kurs, nach dem gerundet wird, damit ein Bereich einheitlich aussieht
+  const kurz = (x, ref) => { if (!(x > 0)) return '–'; const s = Math.pow(10, Math.floor(Math.log10(ref > 0 ? ref : x) - 2.3)); return de(Math.round(x / s) * s, s < 1 ? Math.round(-Math.log10(s)) : 0); };
+  // Preis so runden, wie man ihn als Order eingibt (vier gültige Stellen), und so anzeigen
+  const tick = x => { const s = Math.pow(10, Math.floor(Math.log10(x)) - 3); return +(Math.round(x / s) * s).toPrecision(4); };
+  const pxT = v => v == null || !isFinite(v) ? '–' : de(v, v >= 1000 ? 0 : v >= 10 ? 2 : v >= 1 ? 3 : 4) + '\u00a0$';
+  // Tagesschluss der Kryptobörsen (0 Uhr UTC) in Wiener Zeit: im Winter 1 Uhr, im Sommer 2 Uhr
+  const closeAt = now => `${+new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hour: '2-digit', hour12: false }).format(new Date((Math.floor(now / 864e5) + 1) * 864e5)) % 24} Uhr`;
+  // Reihenfolge der Trades: das Dringendste zuerst
+  const ACT_ORD = ['stopped', 'close', 'touched', 'target', 'risk', 'set', 'wait', 'trail', 'wind', 'nodata', 'keep'], tradeSort = L => L.slice().sort((a, b) => ACT_ORD.indexOf(a.act) - ACT_ORD.indexOf(b.act));
   // Was tun mit einem offenen Trade? O = Ausblick des Werts, ctx: { amp: Ampel (total, verdict), t4: 4-Std.-Trend, rule: Trend-Regel, news, ev: nächste Termine, acc: Kontogröße, m: Betrag → Text }
   // Aus dem Test mit rund 5.000 Bitcoin-Trades (2018 bis Dez. 2026): Jeden Abend alles zu schließen kostete am meisten. Nachziehen, Einstand oder
   // Schließen bei Gegenwind änderten den Gewinn im Schnitt kaum. Deshalb: nur eingreifen, wenn es einen klaren Grund gibt, und den Stop nie lockern.
@@ -913,26 +918,32 @@ const MR = (() => {
     if (ctx.news && !warn && ctx.news.rel >= 2 && Math.abs(ctx.news.sent) > 0.15) { const g = Math.sign(ctx.news.sent) === d; why.push({ c: g ? 'green' : 'red', text: `Nachrichten zu ${B.name} eher ${ctx.news.sent > 0 ? 'positiv' : 'negativ'}` }); }
     for (const x of ctx.ev || []) if (x.impact === 'hoch') why.push({ c: 'yellow', text: `${x.when || ''} ${x.name}: Rund um den Termin springt der Kurs oft${{ cpi: ', bei Bitcoin im Schnitt 1,8-mal so stark wie sonst', fomc: ', bei Bitcoin im Schnitt 2,1-mal so stark wie sonst', nfp: ', bei Bitcoin im Schnitt 1,4-mal so stark wie sonst' }[x.type] || ''}`.trim() });
     const loss = t.qty && t.stop && e ? t.qty * Math.max(0, d * (e - t.stop)) : null;
-    if (loss && ctx.acc > 0 && loss / ctx.acc > 0.03) why.push({ c: 'red', text: `Beim Stop verlierst du ${m$(loss)}, das sind ${de(loss / ctx.acc * 100, 0)} % deines Kontos. Üblich sind 1 bis 2 %` });
-    // Neuer Stop: beim Trend-Trade laut Regel, sonst hinter Hoch/Tief der letzten 3 Tage (mindestens eine übliche Tagesspanne Abstand).
+    if (loss && ctx.acc > 0 && loss / ctx.acc > 0.03) why.push({ c: 'red', text: `Beim Stop verlierst du ${m$(loss)}, das sind ${de(loss / ctx.acc * 100, 0)} % von deinem Konto (${m$(ctx.acc)}). Üblich sind 1 bis 2 %` });
+    // Neuer Stop: beim Trend-Trade laut Regel, sonst knapp hinter Hoch/Tief der letzten 3 Tage (mindestens eine übliche Tagesspanne Abstand).
     // Ist der Trade eine Tagesspanne im Plus, mindestens auf den Einstieg
-    let cand = trend && ctx.rule.code === 'in' ? ctx.rule.stop : d === 1 ? Math.min(O.lo3, p - A) : Math.max(O.hi3, p + A);
+    let cand = trend && ctx.rule.code === 'in' ? ctx.rule.stop : d === 1 ? Math.min(O.lo3 - 0.1 * A, p - A) : Math.max(O.hi3 + 0.1 * A, p + A);
     if (!trend && e && d * (p - e) >= A && d * (cand - e) < 0) cand = e;
     cand = tick(cand);
     const out = (c, act, label, text, x = {}) => ({ ...B, c, act, label, text, ...x }), au = t.sym === 'PAXG' ? ' Goldkurs vom Token PAXG, vergleich ihn kurz mit deinem Broker.' : '';
-    if (t.target && d * (p - t.target) >= 0) return out('green', 'target', 'Ziel erreicht: Gewinn mitnehmen', `Der Kurs (${px(p)}) hat dein Ziel (${px(t.target)}) erreicht.${au}`);
-    if (t.stop && d * (p - t.stop) <= 0) return out('red', 'stopped', 'Stop erreicht: schließen', `Der Kurs (${px(p)}) liegt ${d === 1 ? 'unter' : 'über'} deinem Stop (${px(t.stop)}). Ist der Trade noch offen, jetzt schließen. Ist er schon zu, tippe in der App auf „Geschlossen“.${au}`);
+    // Seit der letzten Änderung berührt? Es zählen nur Kerzen, die danach begonnen haben
+    let tl = p, th = p; if (t.ts) for (const [b, l, h] of O.bars || []) if (b >= t.ts) { if (l < tl) tl = l; if (h > th) th = h; }
+    const bad = d === 1 ? tl : th, good = d === 1 ? th : tl, side2 = d === 1 ? 'unter' : 'über', rule = trend && ['in', 'entry'].includes(ctx.rule.code), done = 'Ist er schon zu, tippe in der App auf „Geschlossen“';
+    if (t.target && d * (p - t.target) >= 0) return out('green', 'target', 'Ziel erreicht: Gewinn mitnehmen', `Der Kurs (${pxT(p)}) hat dein Ziel (${pxT(t.target)}) erreicht.${au}`);
+    if (rule && t.stop && d * (bad - t.stop) <= 0) return out('yellow', 'wait', 'Unter dem Stop: Tagesschluss zählt', `Der Kurs war bei ${pxT(bad)}, dein Stop liegt bei ${pxT(t.stop)}. Mit fester Stop-Order ist der Trade schon zu. Ohne Order zählt nach der Trend-Regel der Tagesschluss um ${closeAt(ctx.now || Date.now())}: Liegt er unter dem Stop, am Morgen schließen.${au}`);
+    if (t.stop && d * (p - t.stop) <= 0) return out('red', 'stopped', 'Stop erreicht: schließen', `Der Kurs (${pxT(p)}) liegt ${side2} deinem Stop (${pxT(t.stop)}). Ist der Trade noch offen, jetzt schließen. ${done}.${au}`);
     if (trend && ['exit', 'out'].includes(ctx.rule.code)) return out('red', 'close', 'Schließen: Trend gebrochen', `Nach der Trend-Regel ist der Trade vorbei: Der Tagesschluss lag unter dem Stop oder unter dem 20-Tage-Tief.`);
+    if (t.stop && d * (bad - t.stop) <= 0) return out('red', 'touched', 'Stop wurde berührt. Noch offen?', `Der Kurs war kurz bei ${pxT(bad)}, also ${side2} deinem Stop (${pxT(t.stop)}). ${done}. Ist er noch offen, fehlt eine Stop-Order bei deiner Börse: Setz sie jetzt oder schließ den Trade.${au}`);
+    if (t.target && d * (good - t.target) >= 0) return out('green', 'target', 'Ziel wurde erreicht. Noch offen?', `Der Kurs war bei ${pxT(good)}, dein Ziel ist ${pxT(t.target)}. ${done}. Ist er noch offen, nimm den Gewinn mit oder zieh den Stop nach.${au}`);
     if (warn) return out('red', 'risk', 'Risikomeldung: schließen prüfen', `„${warn.title}“ (${warn.src}). Prüfe, ob das deinen Trade betrifft. Im Zweifel verkleinern oder schließen.`);
-    if (!e && !t.stop) return v != null && v < -0.1 ? out('yellow', 'wind', 'Gegenwind: Stop prüfen', 'Die Indikatoren zeigen gegen dich. Trag Einstieg und Stop in der App bei „Meine Trades“ ein, dann rechnet das Update genauer.')
-      : out('green', 'keep', 'Laufen lassen', 'Einstieg und Stop fehlen noch. Trag sie in der App bei „Meine Trades“ ein, dann rechnet das Update genauer.');
-    if (!t.stop) return out('red', 'set', `Stop setzen bei ${px(cand)}`, 'Ohne Stop kann ein einziger Trade sehr viel Geld kosten. Der Vorschlag liegt hinter dem Hoch oder Tief der letzten 3 Tage.', { newStop: cand, pNew: hitChance(O, cand) });
+    if (!e && !t.stop) return v != null && v < -0.1 ? out('yellow', 'wind', 'Gegenwind: Stop prüfen', 'Die Indikatoren zeigen gegen dich. Trag Einstieg und Stop in der App bei „Meine offenen Trades“ ein, dann rechnet das Update genauer.')
+      : out('green', 'keep', 'Laufen lassen', 'Einstieg und Stop fehlen noch. Trag sie in der App bei „Meine offenen Trades“ ein, dann rechnet das Update genauer.');
+    if (!t.stop) return out('red', 'set', `Stop setzen bei ${pxT(cand)}`, 'Ohne Stop kann ein einziger Trade sehr viel Geld kosten. Der Vorschlag liegt ' + (trend ? 'dort, wo ihn die Trend-Regel hat.' : `knapp ${d === 1 ? 'unter dem Tief' : 'über dem Hoch'} der letzten 3 Tage.`), { newStop: cand, pNew: hitChance(O, cand) });
     if ((trend || (r != null ? r >= 1 : d * (p - e) >= A)) && d * (cand - t.stop) > 0.2 * A && d * (p - cand) > 0) {
       const safe = e ? d * (cand - e) / e : 0;
-      return out('yellow', 'trail', `Stop nachziehen: ${px(t.stop)} → ${px(cand)}`, safe > 0.001 ? `Damit sind mindestens ${de(safe * 100, 1)} % Gewinn gesichert.` : Math.abs(safe) <= 0.001 ? 'Damit steigst du im schlimmsten Fall ungefähr ohne Verlust aus.' : 'Damit wird der mögliche Verlust kleiner.', { newStop: cand, pNew: hitChance(O, cand) });
+      return out('yellow', 'trail', `Stop nachziehen: ${pxT(t.stop)} → ${pxT(cand)}`, safe > 0.001 ? `Damit sind mindestens ${de(safe * 100, 1)} % Gewinn gesichert.` : Math.abs(safe) <= 0.001 ? 'Damit steigst du im schlimmsten Fall ungefähr ohne Verlust aus.' : 'Damit wird der mögliche Verlust kleiner.', { newStop: cand, pNew: hitChance(O, cand) });
     }
     if (v != null && (v < -0.5 || (v < -0.1 && ctx.t4 === -d))) return out('yellow', 'wind', 'Gegenwind: Stop nicht lockern', 'Die Indikatoren zeigen gegen dich. Nicht nachkaufen und den Stop nie weiter weg setzen. Lieber aussteigen ist auch in Ordnung: Im Test war das hier im Schnitt weder besser noch schlechter.');
-    return out('green', 'keep', 'Laufen lassen', 'Der Stop bleibt, wo er ist.');
+    return out('green', 'keep', 'Laufen lassen', rule ? `Der Stop bleibt, wo er ist. Nach der Trend-Regel zählt er erst zum Tagesschluss um ${closeAt(ctx.now || Date.now())}.` : 'Der Stop bleibt, wo er ist.');
   }
 
   // ---------- Nachrichten für den Ausblick ----------
@@ -1432,6 +1443,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

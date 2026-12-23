@@ -1,0 +1,12 @@
+// Prüft die Funktion aus der App selbst auf echten Bitcoin-Kursen: Prognose um 20 Uhr UTC, dann 24 Stunden abwarten
+const F = require('./fc.js'); const { daily, agg, N, c, day, MR } = F; const { performance } = require('perf_hooks');
+let n = 0, k = 0, bins = Array.from({ length: 10 }, () => [0, 0, 0]), ms = 0, n7 = 0, k7 = 0;
+for (let i = 1100; i < N - 1; i++) { const t = daily[i].t, part = agg(t / 1000, 20), nx = agg(t / 1000 + 20 * 3600, 24); if (!part || !nx) continue; const kl = daily.slice(i - 719, i).concat([part]); const t0 = performance.now(), O = MR.outlook(kl, { now: t + 20 * 36e5 }); ms += performance.now() - t0; n++; if (nx.l >= O.lo && nx.h <= O.hi) k++;
+  if (i + 7 < N) { const e7 = agg(t / 1000 + 20 * 3600 + 6 * day, 24); if (e7) { n7++; if (e7.c >= O.lo7 && e7.c <= O.hi7) k7++; } }
+  for (const x of [0.985, 0.97, 0.95, 0.92, 1.015, 1.03, 1.05, 1.08]) { const L = O.price * x, p = MR.hitChance(O, L), h = x < 1 ? nx.l <= L : nx.h >= L, b = bins[Math.min(9, Math.floor(p * 10))]; b[0]++; b[1] += p; b[2] += h ? 1 : 0; } }
+console.log(`Im 80-%-Bereich: ${(k / n * 100).toFixed(1)} % von ${n} Abenden · 7 Tage: ${(k7 / n7 * 100).toFixed(1)} % · Ø ${(ms / n).toFixed(2)} ms je Aufruf`);
+console.log('Chance vorhergesagt → eingetreten: ' + bins.filter(b => b[0] > 50).map(b => `${(b[1] / b[0] * 100).toFixed(0)} → ${(b[2] / b[0] * 100).toFixed(0)} % (${b[0]})`).join(' · '));
+const O = MR.outlook(daily.slice(-720), { now: Date.now() }); console.log({ price: O.price, lo: Math.round(O.lo), hi: Math.round(O.hi), lo7: Math.round(O.lo7), hi7: Math.round(O.hi7), S: O.S.toFixed(4), wdf: O.wdf.toFixed(2), atr: Math.round(O.atr), hit: O.hit.toFixed(2), n: O.hitN });
+console.log(MR.agenda(Date.now(), Date.now() + 40 * 864e5).map(e => new Date(e.t).toLocaleString('de-AT', { timeZone: 'Europe/Vienna', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ' + e.name + ' [' + e.impact + ']').join('\n'));
+// Trefferquote je Jahr mit der Funktion aus der App
+{ const Y = {}; for (let i = 1100; i < N - 1; i++) { const t = daily[i].t, part = agg(t / 1000, 20), nx = agg(t / 1000 + 20 * 3600, 24); if (!part || !nx) continue; const O = MR.outlook(daily.slice(i - 719, i).concat([part]), { now: t + 20 * 36e5 }), y = new Date(t).getUTCFullYear(); Y[y] = Y[y] || [0, 0]; Y[y][0]++; if (nx.l >= O.lo && nx.h <= O.hi) Y[y][1]++; } console.log(Object.entries(Y).map(([y, [a, b]]) => `${y}: ${(b / a * 100).toFixed(0)} %`).join(' · ')); }

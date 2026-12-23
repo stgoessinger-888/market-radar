@@ -380,24 +380,35 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const T = MR.cleanTrades([{ sym: 'gold', dir: 1, e: 100, stop: 95, t: 5 }, { sym: 'BTCUSDT', dir: '-1', e: '200', stop: 'x', target: -3 }, { sym: 'ETH' }, null, { sym: 'SOL', e: 50, dir: 1, stop: 48, s0: 45, src: 'trend', id: 'a<b>' }]);
   ok(T.length === 3 && T[0].sym === 'PAXG' && T[0].s0 === 95 && T[1].dir === -1 && T[1].stop === null && T[1].target === null && T[2].s0 === 45 && T[2].id === 'ab', 'Offene Trades werden bereinigt (Gold = PAXG, falsche Werte raus)');
   const o = { price: 110, S: 0.03, atr: 3, lo3: 106, hi3: 112, qLo: O.qLo, qHi: O.qHi }, tr = (x, c) => MR.tradeCheck({ id: 'x', sym: 'BTC', dir: 1, e: 100, stop: 95, s0: 95, target: null, qty: null, t: 0, src: 'own', ...x }, o, c), up = { total: 0.4, verdict: { label: 'Kaufen' } }, dn = { total: -0.4, verdict: { label: 'Verkaufen' } };
-  let c = tr({}, { amp: up }); ok(c.act === 'trail' && c.newStop === 106 && Math.abs(c.r - 2) < 1e-9 && /6,0 % Gewinn/.test(c.text), 'Trade im Plus: Stop unter das Tief der letzten 3 Tage nachziehen');
+  let c = tr({}, { amp: up }); ok(c.act === 'trail' && c.newStop === 105.7 && Math.abs(c.r - 2) < 1e-9 && /5,7 % Gewinn/.test(c.text), 'Trade im Plus: Stop unter das Tief der letzten 3 Tage nachziehen');
   c = tr({ stop: 106 }, { amp: up }); ok(c.act === 'keep' && c.c === 'green' && c.pStop > 0 && c.pStop < 1, 'Stop schon eng genug: laufen lassen');
   c = tr({ e: 109, stop: 104, s0: 104 }, { amp: up }); ok(c.act === 'keep', 'Unter +1 R bleibt der Stop, wo er ist');
   c = tr({ stop: 111 }, {}); ok(c.act === 'stopped' && c.c === 'red', 'Stop erreicht: schließen');
   c = tr({ target: 109 }, {}); ok(c.act === 'target' && c.c === 'green', 'Ziel erreicht: Gewinn mitnehmen');
-  c = tr({ e: 109, stop: null, s0: null }, {}); ok(c.act === 'set' && c.newStop === 106, 'Ohne Stop: Vorschlag hinter dem 3-Tage-Tief');
+  c = tr({ e: 109, stop: null, s0: null }, {}); ok(c.act === 'set' && c.newStop === 105.7 && /unter dem Tief/.test(c.text), 'Ohne Stop: Vorschlag knapp unter dem 3-Tage-Tief');
   c = tr({ e: 109, stop: 104, s0: 104 }, { amp: dn, t4: -1 }); ok(c.act === 'wind' && c.c === 'yellow' && c.why.filter(w => w.c === 'red').length === 2, 'Indikatoren dagegen: Gegenwind, Stop nicht lockern');
   c = tr({ e: 109, stop: 104, s0: 104 }, { news: { warn: { title: 'Börse gehackt', src: 'X' } } }); ok(c.act === 'risk' && c.c === 'red', 'Risikomeldung zum Wert: schließen prüfen');
   c = tr({ src: 'trend' }, { rule: { code: 'exit' } }); ok(c.act === 'close', 'Trend-Trade: Trend gebrochen, schließen');
   c = tr({ src: 'trend' }, { rule: { code: 'in', stop: 103 } }); ok(c.act === 'trail' && c.newStop === 103, 'Trend-Trade: Stop laut Trend-Regel');
   c = MR.tradeCheck({ sym: 'BTC', dir: -1, e: 120, stop: 126, s0: 126, src: 'own' }, o, {}); ok(c.act === 'trail' && c.newStop === 113 && Math.abs(c.pl - 1 / 12) < 1e-9, 'Short: Stop nach unten nachziehen, Gewinn richtig gerechnet');
-  c = tr({ e: 109, stop: 100, s0: 100, qty: 20 }, { acc: 1000 }); ok(c.why.some(w => /18 % deines Kontos/.test(w.text)), 'Zu großes Risiko wird gemeldet');
+  c = tr({ e: 109, stop: 100, s0: 100, qty: 20 }, { acc: 1000 }); ok(c.why.some(w => /18 % von deinem Konto \(1.000 \$\)/.test(w.text)), 'Zu großes Risiko wird gemeldet');
   ok(MR.tradeCheck({ sym: 'QQQ', dir: 1, e: 1 }, null).act === 'nodata' && MR.tradeCheck({ sym: 'BTC', dir: 1, e: null, stop: null, src: 'own' }, o, { amp: dn }).act === 'wind', 'Fehlende Kurse und unvollständige Positionen brechen nichts');
   c = tr({ e: 109, stop: 104, s0: 104 }, { ev: [{ type: 'cpi', name: 'US-Inflation (CPI)', impact: 'hoch', when: 'Morgen 14:30 Uhr' }] }); ok(c.why.some(w => /Morgen 14:30 Uhr US-Inflation .*1,8-mal/.test(w.text)), 'Wichtiger Termin steht beim Trade');
+  // Zwischendurch berührt: Es zählen nur Kerzen nach dem Eintrag
+  const bars = [[1000, 90, 111], [2000, 99, 118], [3000, 108, 111]], tb = (x, c) => MR.tradeCheck({ id: 'x', sym: 'BTC', dir: 1, e: 109, stop: 104, s0: 104, target: null, qty: null, t: 1500, ts: 1500, src: 'own', ...x }, { ...o, bars }, { now: Date.UTC(2026, 11, 23, 20), ...c });
+  c = tb({}); ok(c.act === 'touched' && c.c === 'red' && /99,00\s\$/.test(c.text), 'Stop zwischendurch berührt: nachfragen, ob der Trade noch offen ist');
+  ok(tb({ ts: 2500 }).act === 'keep' && tb({ ts: 0 }).act === 'keep', 'Ältere Kerzen zählen nicht, ohne Zeitpunkt keine Meldung');
+  c = tb({ target: 117, stop: 95, s0: 95 }); ok(c.act === 'target' && /118,00/.test(c.text), 'Ziel zwischendurch erreicht: nachfragen');
+  c = tb({ src: 'trend' }, { rule: { code: 'in', stop: 104 } }); ok(c.act === 'wait' && c.c === 'yellow' && /Tagesschluss um 1 Uhr/.test(c.text), 'Trend-Trade unter dem Stop: Der Tagesschluss zählt');
+  c = MR.tradeCheck({ sym: 'BTC', dir: -1, e: 109, stop: 115, s0: 115, src: 'own', ts: 1500 }, { ...o, bars }, {}); ok(c.act === 'touched' && /über deinem Stop/.test(c.text), 'Short: Stop oben berührt');
+  ok(MR.closeAt(Date.UTC(2026, 11, 23, 20)) === '1 Uhr' && MR.closeAt(Date.UTC(2026, 6, 23, 20)) === '2 Uhr', 'Tagesschluss: im Winter 1 Uhr, im Sommer 2 Uhr');
+  ok(MR.tradeSort([{ act: 'keep' }, { act: 'trail' }, { act: 'stopped' }]).map(x => x.act).join() === 'stopped,trail,keep', 'Das Dringendste zuerst');
+  ok(O.bars.length === 30 && O.bars[29][0] === K[719].t, 'Ausblick liefert die letzten 30 Tage mit');
   // Nachrichten
   const N = [{ title: 'Bitcoin crash deepens as outflows grow', t: now - 36e5, src: 'A', link: 'https://a', s: -1 }, { title: 'Crypto exchange hacked, funds stolen', t: now - 2 * 36e5, src: 'B', link: 'https://b', s: -1 }, { title: 'Neue Bäckerei eröffnet', t: now - 36e5, src: 'C', link: 'https://c', s: 0 }, { title: 'Goldpreis steigt weiter', t: now - 3 * 36e5, src: 'D', link: 'https://d', s: 1 }, { title: 'Bitcoin alt', t: now - 40 * 36e5, src: 'E', link: 'https://e', s: 1 }], nt = MR.newsTop(N, now, ['PAXG'], 2);
   ok(nt.n === 3 && nt.pos === 1 && nt.neg === 2 && /hacked/.test(nt.top[0].title) && /Goldpreis/.test(nt.top[1].title), 'Nachrichten: Risiko zuerst, dann eigene Werte, Unwichtiges raus');
-  ok(MR.kurz(44989) === (45000).toLocaleString('de-AT') && MR.kurz(0.74163) === '0,742' && MR.chanceTxt(0.01) === 'unter 3 %' && MR.chanceTxt(0.137) === 'etwa 15 %' && MR.chanceTxt(0.95) === 'über 90 %', 'Runde Kurse und Chancen');
+  ok(MR.tick(1.68732) === 1.687 && MR.tick(28765.4) === 28770 && MR.tick(0.16234) === 0.1623 && MR.tick(3946.2) === 3946 && MR.pxT(1.687) === '1,687\u00a0$' && MR.kurz(199.5, 220) === '200', 'Orderpreise mit vier Stellen, Bereiche einheitlich gerundet');
+  ok(MR.kurz(44989) === (45000).toLocaleString('de-AT') && MR.kurz(0.74163) === '0,742' && MR.chanceTxt(0.01) === 'unter 3\u00a0%' && MR.chanceTxt(0.137) === 'etwa 15\u00a0%' && MR.chanceTxt(0.95) === 'über 90\u00a0%', 'Runde Kurse und Chancen');
 }
 console.log(fails ? `\n${fails} Tests fehlgeschlagen` : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);
