@@ -71,7 +71,7 @@ ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet 
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
-ok(cmdSet.join('|') === 'ausblick,crash,rotation,bot,status,hilfe' && JSON.parse(store.get('tg')).cmds === 6, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
+ok(cmdSet.join('|') === 'ausblick,crash,rotation,bot,woche,status,hilfe' && JSON.parse(store.get('tg')).cmds === 7, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
 const daily1 = sent.find(m => /Daily Update ·/.test(m.text));
 console.log('  ' + (daily1 ? daily1.text : 'kein Daily Update').split('\n').join('\n  '));
 ok(daily1 && /(👉 .*zu tun|✅ Heute musst du nichts tun|dringend)/.test(daily1.text) && /Alles im Blick/.test(daily1.text) && /Bitcoin/.test(daily1.text) && /US-Inflation|keine wichtigen US-Termine/.test(daily1.text) && /Markt/.test(daily1.text), 'Daily Update ab 7 Uhr Wiener Zeit: To-do, Bitcoin, Termine, Markt');
@@ -330,6 +330,18 @@ ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nac
   // Veraltete Kurse: nicht handeln
   const old = W.botTick({ ...MR.botNew({ id: 5 }, 0), id: 5 }, { trend: { v: 3, day: '2027-01-01', res: R(M3, { SOL: { brk: true } }) } }, { id: 5, on: true, amt: 1000, lv: 'mid', fee: 0.4 }, M3); ok(!old.changed && !Object.keys(old.z.pos).length, 'Mit Kursen von gestern wird nicht gehandelt');
   await put({ updated: NOW + 83 }); clock = NOW; }
+
+// Trade-Tagebuch, Tagesstand und Wochenrückblick am Sonntag
+{ const K = k => JSON.parse(store.get(k) || 'null'), So = Date.UTC(2027, 5, 13), h = 36e5; // Sonntag, Sommerzeit: 21 Uhr Wien = 19 Uhr UTC
+  const J = [{ id: 'a', s: 'PAXG', d: -1, e: 4000, x: 3880, q: 0.5, st: 4060, t0: So - 5 * 864e5, t1: So - 3 * 864e5, f: 0.1, w: 'ziel' }, { id: 'b', s: 'BTC', d: 1, e: 60000, x: 59000, q: 0.01, st: 59000, t0: So - 2 * 864e5, t1: So - 864e5, f: 0.1, w: 'stop' }, { id: 'c', s: 'BTC', d: 1, e: 60000, x: 61000, q: 0.01, t0: 1, t1: So - 40 * 864e5, f: 0.1, w: 'plan', n: 'x<b>' }];
+  await req('/api/settings', 'PUT', { settings: { cur: 'USD', wl: ['BTC', 'ETH', 'PAXG'], spot: { method: 'zone', amt: 100, res: 500, w: { BTC: 100 }, pf: [{ sym: 'BTC', qty: 0.1, avg: 50000 }] }, jr: J, updated: Date.now() + 1e11 } }); ok(K('settings').jr.length === 3, 'Tagebuch wird gespeichert');
+  let c = K('cache'); c.reportDay = null; c.eveDay = null; c.weekDay = null; store.set('cache', JSON.stringify(c)); clock = So - 864e5 + 5 * h; await W.run(env, clock, ctx); const H = K('hist'); ok(H.length >= 1 && H[H.length - 1].length === 11 && H[H.length - 1][1] > 500 && H[H.length - 1][8] > 0, 'Tagesstand mit dem Daily Update gespeichert');
+  clock = So + 5 * h; await W.run(env, clock, ctx);
+  store.set('hist', JSON.stringify([['2027-06-05', 1000, 1000, 0, 0, 0, 0, 1000, 50000, 4000, 7000], ['2027-06-12', 1100, 1100, 0, 0, 0, 0, 1010, 45000, 4100, 7070]]));
+  clock = So + 19 * h; let i = sent.length; await W.run(env, clock, ctx); ok(!sent.slice(i).some(m => /Wochenrückblick ·/.test(m.text)), 'Sonntag 21 Uhr: zuerst das Abend-Update'); clock += 15 * 6e4; i = sent.length; await W.run(env, clock, ctx); const w = (sent.slice(i).find(m => /Wochenrückblick ·/.test(m.text)) || {}).text || ''; console.log('  ' + w.split('\n').join('\n  '));
+  ok(/7\. Juni bis 13\. Juni/.test(w) && /2 beendet, 1 im Plus/.test(w) && /Gold Short \+/.test(w) && /Seit Beginn: 3 Trades/.test(w) && /Bitcoin −10,0 %, Gold \+2,5 %/.test(w) && /\+100 \$ seit Samstag/.test(w) && /Bot \(Spielgeld\): 1\D?010 \$, diese Woche \+1,0 %/.test(w), 'Wochenrückblick 15 Minuten später: Trades, Geld, Markt, Bot');
+  clock += 15 * 6e4; i = sent.length; await W.run(env, clock, ctx); ok(!sent.slice(i).some(m => /Wochenrückblick ·/.test(m.text)), 'Wochenrückblick nur einmal'); tgQueue = ['/woche']; clock += 15 * 6e4; i = sent.length; await W.run(env, clock, ctx); ok(sent.slice(i).some(m => /Wochenrückblick ·/.test(m.text)), '/woche liefert ihn jederzeit');
+  ok((await (await req('/api/hist')).json()).hist.length >= 2, 'App bekommt den Verlauf'); }
 
 // Coin erst seit Kurzem bei Binance (HYPE): die längere Reihe von Kraken zählt
 { const bin = n => Array.from({ length: n }, (_, i) => [i * 864e5, '1', '2', '0.5', '1.5', '9']), kra = n => ({ error: [], result: { HYPEUSD: Array.from({ length: n }, (_, i) => [i * 86400, '7', '8', '6', '7', '7', '3', 1]), last: 1 } });

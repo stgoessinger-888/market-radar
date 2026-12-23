@@ -403,6 +403,17 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const cross = bars(i => i < 300 ? 150 - i * 0.1 : 120 + (i - 300) * 2), full = MR.btcRegime(cross), gap = MR.btcRegime(cross.filter((_, i) => i < 250 || i > 265)), at = (r, i) => r.s[MR.dayN(T0b + i * day) - r.d0]; ok([290, 300, 330, 399].every(i => at(gap, i) === at(full, i)), 'Bitcoin-Filter: fehlende Tage verschieben nichts');
   const zz = { ...MR.botNew(cfg, T), n: 12, win: 6, dd: 0.1 }, rd = MR.botReady(zz, { g: 50, r: 0.05, dd: 0.1 }, T + 100 * D1, 'mid'); ok(rd.ok && rd.n === 4 && MR.botReady(zz, { g: -1, r: -0.001, dd: 0.3 }, T + 100 * D1, 'mid').n === 2, 'Bot: vier Punkte, bevor echtes Geld ein Thema ist');
 }
+// ---------- Trade-Tagebuch und Abgleich ----------
+{
+  const near = (a, b) => Math.abs(a - b) < 1e-9; let c = MR.jrCalc({ d: 1, e: 100, x: 110, q: 2, st: 95, f: 0.4 }); ok(near(c.p, 0.1 - 0.004 * 2.1) && near(c.g, 200 * c.p) && near(c.fee, 200 * 0.004 * 2.1) && near(c.r, c.p / 0.05), 'Tagebuch: Gewinn, Gebühren und R');
+  c = MR.jrCalc({ d: -1, e: 100, x: 90, f: 0 }); ok(near(c.p, 0.1) && c.g === null && c.r === null, 'Tagebuch: Short ohne Menge nur in Prozent');
+  const J = MR.cleanJr([{ s: 'gold', e: 1, x: 2, t1: 5, n: 'x'.repeat(300), w: 'quatsch', f: 99 }, { s: 'BTC', e: 0, x: 2 }, null, { s: 'BTC', e: 1, x: 2, id: 'a<b', t1: 9 }, { s: 'BTC', e: 1, x: 2, id: 'ab', t1: 1 }]); ok(J.length === 2 && J[0].id === 'ab' && J[1].s === 'PAXG' && J[1].n.length === 140 && J[1].w === '' && J[1].f === 0, 'Tagebuch: Einträge werden bereinigt, doppelte fallen weg');
+  const t = (s, d, g, w, i) => ({ id: 'i' + i, s, d, e: 100, x: 100 + d * g, q: 1, f: 0, w, t1: Date.UTC(2026, 5, i + 1) }), L = [t('PAXG', -1, 10, 'ziel', 1), t('PAXG', -1, 8, 'ziel', 2), t('PAXG', -1, 9, 'plan', 3), t('BTC', 1, -20, 'bauch', 4), t('BTC', 1, -12, 'bauch', 5), t('BTC', 1, 2, 'bauch', 6)], S = MR.jrStats(L), T = MR.jrTips(S);
+  ok(S.n === 6 && S.win === 4 && near(S.g, -3) && S.grp[0].k === 'Gold Short' && S.grp[1].k === 'Bitcoin Long' && near(S.grp[1].g, -30) && S.curve.length === 6 && near(S.curve[5][1], -3) && S.years[0].y === 2026, 'Tagebuch: Auswertung je Wert und Richtung'); ok(/Gold Short bringt dir am meisten/.test(T[0].t) && /Bitcoin Long kostet dich/.test(T[1].t) && /Aus dem Bauch/.test(T[2].t) && MR.jrTips(MR.jrStats(L.slice(0, 3)))[0].c === 'grey' && !MR.jrTips(MR.jrStats([])).length, 'Tagebuch: Hinweise erst ab 5 Trades');
+  ok(MR.jrStats(L, { from: Date.UTC(2026, 5, 6) }).n === 2, 'Tagebuch: nur ein Zeitraum');
+  const b = { updated: 1, a: 1, k: { x: 1, y: 2 }, l: [{ id: 1, v: 1 }, { id: 2, v: 1 }, { id: 3, v: 1 }] }, l = { a: 1, k: { y: 2, x: 5 }, l: [{ id: 1, v: 9 }, { id: 3, v: 1 }, { id: 7, v: 7 }] }, s = { updated: 5, a: 4, k: { x: 1, y: 3 }, l: [{ id: 1, v: 1 }, { id: 2, v: 1 }, { id: 3, v: 3 }, { id: 8, v: 8 }] }, M = MR.mergeSettings(b, l, s);
+  ok(M.a === 4 && M.k.x === 5 && MR.canon(M.l.sort((p, q) => p.id - q.id)) === MR.canon([{ id: 1, v: 9 }, { id: 3, v: 3 }, { id: 7, v: 7 }, { id: 8, v: 8 }]) && MR.canon({ b: 1, a: [2, { d: 1, c: 2 }] }) === '{"a":[2,{"c":2,"d":1}],"b":1}', 'Abgleich: beide Seiten bleiben, Gelöschtes bleibt gelöscht');
+}
 // ---------- Ein Plan für das ganze Geld, eine Liste für heute ----------
 {
   const st = P => P.steps.map(x => x.k + Math.round(x.amt)).join(), J = Date.UTC(2027, 0, 5);

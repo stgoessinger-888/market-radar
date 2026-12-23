@@ -1209,6 +1209,52 @@ const MR = (() => {
       { ok: z.n > 0 && V.g > 0, text: `Nach Gebühren im Plus (${V.g > 0 ? '+' : V.g < 0 ? '−' : '±'}${de(Math.abs(V.r) * 100, 1)} %)` }, { ok: V.dd <= max && days >= 14, text: `Größter Rückgang höchstens ${de(max * 100, 0)} % (bisher ${de(V.dd * 100, 0)} %)` }];
     return { ok: L.every(x => x.ok), n: L.filter(x => x.ok).length, L };
   }
+  // ---------- Trade-Tagebuch ----------
+  // Ein Eintrag je beendetem Trade: s Wert, d Richtung, e Einstieg, x Ausstieg, q Menge, st Stop beim Start, t0/t1 Beginn und Ende, f Gebühr je Kauf und Verkauf in %, w warum beendet, n Notiz
+  const JR_WHY = { ziel: 'Ziel erreicht', stop: 'Stop erreicht', plan: 'Von Hand, nach Plan', bauch: 'Von Hand, aus dem Bauch' };
+  // Ergebnis nach Gebühren: p in Prozent (0,05 = 5 %), g in Dollar (nur mit Menge), fee in Dollar, r als Vielfaches des Risikos bis zum Stop
+  function jrCalc(x) {
+    const d = x.d === -1 ? -1 : 1, k = x.x / x.e, f = (x.f || 0) / 100, p = d * (k - 1) - f * (1 + k), risk = x.st > 0 && d * (x.e - x.st) > 0 ? Math.abs(1 - x.st / x.e) : null, v = x.q > 0 ? x.q * x.e : null;
+    return { p, g: v != null ? v * p : null, fee: v != null ? v * f * (1 + k) : null, r: risk ? p / risk : null };
+  }
+  function cleanJr(list) {
+    const num = v => +v > 0 && +v < 1e12 ? +v : null, out = [], ids = new Set();
+    for (const x of Array.isArray(list) ? list : []) {
+      if (!x || typeof x !== 'object') continue; const s = TSYM(normSym(x.s)), e = num(x.e), a = num(x.x); if (!s || !e || !a) continue;
+      const id = String(x.id || `${s}-${Math.round(+x.t1 || 0)}`).replace(/[^\w-]/g, '').slice(0, 40); if (ids.has(id)) continue; ids.add(id);
+      out.push({ id, s, d: +x.d === -1 ? -1 : 1, e, x: a, q: num(x.q), st: num(x.st), t0: Math.max(0, +x.t0 || 0), t1: Math.max(0, +x.t1 || 0), f: x.f != null && +x.f >= 0 && +x.f <= 5 ? +x.f : 0, w: JR_WHY[x.w] ? x.w : '', n: String(x.n || '').slice(0, 140), src: ['trend', 'signal'].includes(x.src) ? x.src : 'own' });
+    }
+    return out.sort((a, b) => b.t1 - a.t1).slice(0, 400);
+  }
+  // Auswertung. o: { from, to } in ms
+  function jrStats(list, o = {}) {
+    const L = cleanJr(list).filter(x => (!o.from || x.t1 >= o.from) && (!o.to || x.t1 < o.to)).map(x => ({ ...x, ...jrCalc(x) })), sum = (a, f) => a.reduce((p, x) => p + (f(x) || 0), 0), avg = (a, f) => a.length ? sum(a, f) / a.length : null;
+    const box = a => { const W = a.filter(x => x.p > 0), V = a.filter(x => x.p <= 0), m = a.filter(x => x.g != null), gw = sum(W, x => x.g), gv = -sum(V, x => x.g); return { n: a.length, win: W.length, g: m.length ? sum(m, x => x.g) : null, fee: m.length ? sum(m, x => x.fee) : null, p: avg(a, x => x.p), pw: avg(W, x => x.p), pv: avg(V, x => x.p), r: avg(a.filter(x => x.r != null), x => x.r), rn: a.filter(x => x.r != null).length, pf: gv > 0 ? gw / gv : null, gross: m.length ? sum(m, x => x.g + x.fee) : null }; };
+    const by = f => { const M = {}; for (const x of L) { const k = f(x); if (k == null) continue; (M[k] = M[k] || []).push(x); } return Object.entries(M).map(([k, a]) => ({ k, name: a[0].name || k, ...box(a) })).sort((a, b) => (b.g != null ? b.g : b.p * 1e-3) - (a.g != null ? a.g : a.p * 1e-3)); };
+    const grp = by(x => `${tName(x.s)} ${x.d === 1 ? 'Long' : 'Short'}`), years = {}; for (const x of L) { const y = new Date(x.t1).getFullYear(), q = years[y] = years[y] || { y, n: 0, plus: 0, minus: 0, fee: 0 }; q.n++; if (x.g > 0) q.plus += x.g; else if (x.g < 0) q.minus += x.g; q.fee += x.fee || 0; }
+    const best = L.slice().sort((a, b) => (b.g != null ? b.g : 0) - (a.g != null ? a.g : 0) || b.p - a.p); let c = 0; const curve = L.slice().reverse().map(x => [x.t1, c += x.g != null ? x.g : 0]);
+    return { ...box(L), L, grp, why: by(x => x.w ? JR_WHY[x.w] : null), years: Object.values(years).sort((a, b) => b.y - a.y), best: best[0] || null, worst: L.length > 1 ? best[best.length - 1] : null, curve };
+  }
+  // Was fällt auf? Höchstens vier Sätze, erst ab 5 Trades. m = Betrag als Text
+  function jrTips(S, m = v => de(v, 0) + ' $') {
+    const T = [], q = v => (v > 0 ? '+' : '−') + m(Math.abs(v)), P = v => sg(v * 100, 1) + ' %'; if (S.n < 5) return S.n ? [{ c: 'grey', t: `Noch zu wenige Trades für ein Urteil (${S.n}). Ab 5 stehen hier die ersten Hinweise, wirklich verlässlich wird es ab etwa 20.` }] : [];
+    const G = S.grp.filter(x => x.n >= 3 && x.g != null), hi = G[0], lo = G[G.length - 1];
+    if (hi && hi.g > 0) T.push({ c: 'green', t: `${hi.name} bringt dir am meisten: ${hi.n} Trades, ${q(hi.g)}.` }); if (lo && lo.g < 0) T.push({ c: 'red', t: `${lo.name} kostet dich am meisten: ${lo.n} Trades, ${q(lo.g)}. Lass das eine Weile weg oder geh kleiner rein.` });
+    const b = S.why.find(x => x.k === JR_WHY.bauch), rest = S.why.filter(x => x.k !== JR_WHY.bauch), rn = rest.reduce((a, x) => a + x.n, 0), rp = rn ? rest.reduce((a, x) => a + x.p * x.n, 0) / rn : null; if (b && b.n >= 3 && rn >= 3) T.push({ c: b.p < rp ? 'red' : 'yellow', t: `Aus dem Bauch beendet: im Schnitt ${P(b.p)} je Trade, nach Plan ${P(rp)}.` });
+    if (S.pw != null && S.pv != null && S.pw < -S.pv && S.win / S.n < 0.65) T.push({ c: 'yellow', t: `Deine Gewinner sind kleiner als deine Verlierer (${P(S.pw)} gegen ${P(S.pv)}). Nimm Gewinne später mit oder setz den Stop enger.` });
+    if (S.gross > 0 && S.fee / S.gross > 0.25) T.push({ c: 'yellow', t: `Gebühren fressen ${Math.min(100, Math.round(S.fee / S.gross * 100))} % deines Gewinns. Handle seltener oder mit Limit-Orders.` }); else if (S.gross != null && S.gross > 0 && S.g < 0) T.push({ c: 'red', t: 'Ohne Gebühren wärst du im Plus. Handle seltener oder mit Limit-Orders.' });
+    if (S.n < 20) T.push({ c: 'grey', t: `Das sind erst ${S.n} Trades. Verlässlich wird das Bild ab etwa 20.` }); return T.slice(0, 5);
+  }
+  // Abgleich zwischen Geräten und Telegram: b = letzter gemeinsamer Stand, l = hier, r = Server. Einträge mit id werden einzeln verglichen, damit nichts verloren geht
+  const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [c]) => a < c ? -1 : 1)) : v);
+  const mergeKey = (b, l, r) => {
+    const eq = (x, y) => canon(x) === canon(y); if (eq(l, b)) return r; if (eq(r, b) || r === undefined) return l;
+    if (!(Array.isArray(l) && Array.isArray(r) && [...l, ...r].every(x => x && x.id))) return l;
+    const M = a => new Map((Array.isArray(a) ? a : []).map(x => [x.id, x])), B = M(b), Lm = M(l), R = M(r), o = [];
+    for (const id of new Set([...Lm.keys(), ...R.keys()])) { const x = Lm.get(id), y = R.get(id), z = B.get(id); if (x && y) o.push(eq(x, z) ? y : x); else if (x ? !z || !eq(x, z) : !z || !eq(y, z)) o.push(x || y); }
+    return o;
+  };
+  const mergeSettings = (b, l, r) => { const o = { ...r }; for (const k of Object.keys(l)) if (k !== 'updated') o[k] = mergeKey(b ? b[k] : undefined, l[k], r[k]); return o; };
   // ---------- Ein Plan für das ganze Geld ----------
   // Fünf Töpfe, damit derselbe Betrag nicht zweimal verplant wird. S langfristig (Spot), R Rotation, T Trading, K Crash-Kasse, C Bargeld.
   // r = Test 2019 bis 21.12.2026 mit Ausgleich einmal im Jahr: [% pro Jahr, größter Rückgang, % pro Jahr seit 2022, Rückgang seit 2022]. S = Bitcoin durchgehend gehalten, T = Regel des Bots, K und C = 2 % Zinsen (tests/research/plan)
@@ -1760,6 +1806,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;
