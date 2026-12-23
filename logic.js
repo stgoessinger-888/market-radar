@@ -789,16 +789,18 @@ const MR = (() => {
   }
 
 
-  // ---------- Trend-Trades mit Tageskerzen: Gold und die großen Coins ----------
+  // ---------- Trend-Regel mit Tageskerzen: Gold und die 10 größten Coins (Grundlage für den Trading-Bot) ----------
   // Einstieg: Tagesschluss über dem höchsten Schluss der 55 Tage davor und über der 200-Tage-Linie. Bei Coins muss auch Bitcoin über seiner 200-Tage-Linie liegen.
   // Stop: 3× ATR unter dem Einstieg, wandert mit dem höchsten Schluss nach oben. Ausstieg: Schluss unter dem Stop oder unter dem tiefsten Schluss der 20 Tage davor.
   // Konto: 1 % Risiko je Trade, höchstens 25 % des Kontos in einem Wert, höchstens 5 Trades gleichzeitig, kein Hebel.
-  // Test 2018 bis Mai 2026 (16 Coins + Gold, 0,2 % Kosten je Seite): 24 % pro Jahr, tiefster Rückgang 15 %. Alle 12 geprüften Varianten waren 2018–2021 und 2022–2026 im Plus.
+  // Test 2019 bis Dezember 2026 mit den jeweils 10 größten Coins von damals, auch abgestürzten, und 0,5 % Kosten je Seite: 17 % pro Jahr, tiefster Rückgang 13 % (tests/research/bot).
+  // Der frühere Test mit der heutigen Coin-Liste und 0,2 % Kosten war mit 24 % pro Jahr zu gut.
   const TREND = { n: 55, m: 20, k: 3, max: 5, cap: 0.25 };
-  const TRADE = ['PAXG', 'BTC', 'ETH', 'XRP', 'BNB', 'SOL', 'TRX', 'ADA', 'BCH', 'LINK', 'XLM', 'LTC', 'AVAX', 'SUI', 'HBAR', 'TON', 'DOT', 'UNI', 'AAVE', 'NEAR', 'ETC'];
+  // Die 10 größten Coins nach Marktwert und Umsatz (Rang = der schlechtere von beiden), ohne Dollar-Coins, Memes und anonyme Coins. Stand BOT.t, alle paar Monate erneuern
+  const TRADE = ['PAXG', 'BTC', 'ETH', 'XRP', 'SOL', 'BNB', 'TRX', 'HYPE', 'ADA', 'LINK', 'LTC'];
   const dayN = t => Math.floor(t / 864e5);
   // Bitcoin über der 200-Tage-Linie, je Tag als Zeichenkette (1 = ja), damit es klein bleibt
-  function btcRegime(k) { const c = k.map(x => x.c), s2 = sma(c, 200); return { d0: dayN(k[0].t), s: c.map((x, i) => s2[i] == null ? '-' : x > s2[i] ? '1' : '0').join('') }; }
+  function btcRegime(k) { const c = k.map(x => x.c), s2 = sma(c, 200), d0 = dayN(k[0].t), s = new Array(dayN(k[k.length - 1].t) - d0 + 1).fill('-'); k.forEach((x, i) => { if (s2[i] != null) s[dayN(x.t) - d0] = x.c > s2[i] ? '1' : '0'; }); return { d0, s: s.join('') }; } // fehlt ein Tag, verschiebt sich nichts
   const regimeUp = (R, t) => { if (!R) return false; const v = R.s[dayN(t) - R.d0]; return v === '1'; };
   function trendTrade(k, o = {}) {
     const n = k.length, now = o.now || Date.now(); if (n < 215) return { code: 'nodata', error: 'Zu wenig Tageskurse' };
@@ -810,7 +812,8 @@ const MR = (() => {
         if (c[i] < pos.stop || c[i] < L[i - 1]) { last = { t: k[i].t, i, e: pos.e, x: c[i], r: (c[i] - pos.e) / (pos.e - pos.s0), t0: pos.t }; pos = null; }
       } else if (c[i] > H[i - 1] && c[i] > s200[i] && A[i] && (o.gold || regimeUp(o.btc, k[i].t))) pos = { i, t: k[i].t, e: c[i], atr: A[i], s0: c[i] - TREND.k * A[i], stop: c[i] - TREND.k * A[i], hi: c[i] };
     }
-    const price = c[n - 1], out = { price, close: c[end], t: k[end].t, hi55: H[end], lo20: L[end], s200: s200[end], up200: c[end] > s200[end], btcUp: o.gold ? null : regimeUp(o.btc, k[end].t), dist: price / H[end] - 1, atr: A[end], strength: c[end] / s200[end] };
+    const price = c[n - 1], out = { price, close: c[end], t: k[end].t, hi55: H[end], lo20: L[end], s200: s200[end], up200: c[end] > s200[end], btcUp: o.gold ? null : regimeUp(o.btc, k[end].t), dist: price / H[end] - 1, atr: A[end], strength: c[end] / s200[end],
+      loP: L[end - 1], brk: c[end] > H[end - 1] && c[end] > s200[end] && !!A[end] && (!!o.gold || regimeUp(o.btc, k[end].t)) }; // für den Bot: Ausstieg unter loP, Einstieg bei brk
     if (pos) return { ...out, code: pos.i === end ? 'entry' : 'in', since: pos.t, e: pos.e, s0: pos.s0, stop: Math.max(pos.stop, L[end]), r: (price - pos.e) / (pos.e - pos.s0) };
     return { ...out, code: last && last.i === end ? 'exit' : 'out', last: last && { t: last.t, r: last.r, x: last.x, e: last.e, t0: last.t0 } };
   }
@@ -1129,6 +1132,83 @@ const MR = (() => {
     return { X, moves, xs: Object.values(X).reduce((a, x) => a + x, 0) / U };
   }
   const ALT_WHY = { aus: 'Chancen-Topf ausgeschaltet', btc: 'Bitcoin ist unter seiner 100-Tage-Linie', liste: 'nicht mehr auf der Liste', linie: 'unter seiner 100-Tage-Linie', gewinn: 'Gewinn mitnehmen', neu: 'neuer Ausbruch, stärker als Bitcoin' };
+  // ---------- Trading-Bot (Spielgeld) ----------
+  // Kauft und verkauft selbst, aber nur auf dem Papier, mit Gebühren. Nur Long, kein Hebel, drei Bausteine:
+  // 1. Coins: die 10 größten. Kauf, wenn der Tag über dem höchsten Schluss der 55 Tage davor und über der 200-Tage-Linie schließt und Bitcoin über seiner 200-Tage-Linie liegt.
+  //    Stop 3× ATR unter dem Kauf, wandert mit dem höchsten Schluss nach oben. Verkauf, wenn der Tag unter dem Stop oder unter dem tiefsten Schluss der 20 Tage davor schließt.
+  // 2. Gold und 3. Aktien (S&P 500): einmal pro Woche. Schließt die Woche über der 200-Tage-Linie, wird gekauft, darunter verkauft.
+  // r = Risiko je Coin-Trade, cap = höchster Anteil je Coin, b = Anteil für Gold und für Aktien, dd = üblicher größter Rückgang im Test. slip = Aufschlag für den Kursunterschied
+  // Test 2019 bis Dezember 2026: tests/research/bot
+  const BOT = {
+    lv: { low: { r: 0.005, cap: 0.25, b: 0.15, dd: 0.1, name: 'Vorsichtig' }, mid: { r: 0.01, cap: 0.25, b: 0.25, dd: 0.18, name: 'Ausgewogen' }, high: { r: 0.02, cap: 0.33, b: 0.25, dd: 0.27, name: 'Mutig' } },
+    max: 5, slip: 0.001, min: 5, t: Date.UTC(2026, 11, 23), A: TRADE.filter(s => s !== 'PAXG'), B: [{ k: 'G', s: 'PAXG' }, { k: 'A', s: 'SP500' }], need: { n: 10, days: 90 }
+  };
+  const botName = s => s === 'PAXG' ? 'Gold' : s === 'SP500' ? 'Aktien (S&P 500)' : meta(s).name;
+  function cleanBot(x) {
+    const s = x && typeof x === 'object' ? x : {}, a = +s.amt, f = +s.fee;
+    return { on: s.on !== false, amt: a > 0 && isFinite(a) ? Math.min(1e7, Math.max(20, a)) : 1000, lv: BOT.lv[s.lv] ? s.lv : 'mid', fee: s.fee != null && s.fee !== '' && f >= 0 && f <= 3 ? f : 0.4, id: +s.id > 0 ? +s.id : 0 };
+  }
+  // Neues Spielgeld-Konto. wk = zuletzt geprüfte Woche für Gold und Aktien, day = letzter geprüfter Tag, eq = [Tag, Kontostand]
+  function botNew(cfg, now) { const c = cleanBot(cfg); return { v: 1, id: c.id, t0: now, start: c.amt, cash: c.amt, pos: {}, log: [], ev: [], eq: [], fees: 0, n: 0, win: 0, hi: c.amt, dd: 0, day: 0, wk: {} }; }
+  // Was der Bot für einen Schritt braucht: Trend-Ergebnisse (trendTrade je Wert), Wochenstand der Rotation (Gold, Aktien) und Kurse px = { G, A }
+  function botData(res, rot, px) {
+    const R = res || {}, ok = BOT.A.filter(s => R[s] && R[s].code && R[s].code !== 'nodata' && R[s].atr > 0), up = x => x && x.p > 0 && x.sma > 0 ? { up: x.p > x.sma, p: x.p, sma: x.sma } : null;
+    return { day: R.BTC && R.BTC.t && ok.length >= 7 ? dayN(R.BTC.t) : 0, btcUp: R.BTC ? R.BTC.btcUp : null, coins: Object.fromEntries(ok.map(s => [s, { c: R[s].close, p: R[s].price, at: R[s].atr, lo: R[s].loP, brk: !!R[s].brk, str: R[s].strength }])), px: px || {}, week: rot ? { w: rot.w, G: up(rot.st && rot.st.G), A: up(rot.st && rot.st.A) } : null };
+  }
+  // Ein Schritt: Coins einmal je Tagesschluss, Gold und Aktien einmal je Woche. Beliebig oft aufrufbar, doppelt gehandelt wird nicht
+  function botStep(old, cfg, D, now) {
+    const c = cleanBot(cfg), L = BOT.lv[c.lv], f = c.fee / 100 + BOT.slip, z = JSON.parse(JSON.stringify(old)), ev = [], X = D.coins || {};
+    const price = s => { const b = BOT.B.find(q => q.s === s), p = b ? D.px && D.px[b.k] : X[s] && X[s].p; return p > 0 ? p : null; };
+    const total = () => z.cash + Object.entries(z.pos).reduce((a, [s, q]) => { const p = price(s); if (p) q.l = p; return a + q.q * q.l; }, 0);
+    const sell = (s, why) => { const q = z.pos[s], p = price(s) || q.l, v = q.q * p, fee = v * f, got = v - fee; z.cash += got; z.fees += fee; z.n++; if (got > q.c) z.win++; const r = { s, t0: q.t, t1: now, e: q.e, x: p, c: q.c, g: got - q.c, r: got / q.c - 1, why }; z.log.unshift(r); delete z.pos[s]; ev.push({ t: now, k: 'sell', s, p, v, g: r.g, r: r.r, why }); };
+    const buy = (s, amt, x) => { const p = price(s), v = Math.min(amt, z.cash / (1 + f)); if (!p || v < BOT.min) return false; const fee = v * f; z.cash -= v + fee; z.fees += fee; z.pos[s] = { q: v / p, e: p, c: v + fee, t: now, l: p, ...x }; ev.push({ t: now, k: 'buy', s, p, v, st: x && x.st || null }); return true; };
+    const daily = D.day > (z.day || 0); let weekly = false;
+    if (daily) for (const s of Object.keys(z.pos)) { // Coins: Stop nachziehen, dann prüfen
+      const q = z.pos[s], x = X[s]; if (!q.at) continue; if (!BOT.A.includes(s)) { sell(s, 'liste'); continue; } if (!x) continue;
+      q.hi = Math.max(q.hi, x.c); q.st = Math.max(q.st, q.hi - TREND.k * q.at); if (x.c < q.st) sell(s, 'stop'); else if (x.lo != null && x.c < x.lo) sell(s, 'tief');
+    }
+    const W = D.week; if (W) for (const pass of [0, 1]) for (const b of BOT.B) { // erst verkaufen, dann kaufen
+      const x = W[b.k]; if (!x || z.wk[b.k] === W.w) continue; const has = !!z.pos[b.s];
+      if (!pass) { if (has && !x.up) sell(b.s, 'linie'); } else { if (!has && x.up && c.on) { if (!price(b.s)) continue; buy(b.s, total() * L.b, { line: +x.sma.toPrecision(6) }); } else if (z.pos[b.s]) z.pos[b.s].line = +x.sma.toPrecision(6); z.wk[b.k] = W.w; weekly = true; }
+    }
+    if (daily) {
+      if (c.on) for (const [s, x] of Object.entries(X).filter(([s, x]) => x.brk && !z.pos[s]).sort((a, b) => b[1].str - a[1].str)) { // neue Ausbrüche, stärkste zuerst
+        if (Object.values(z.pos).filter(q => q.at).length >= BOT.max) break; const d = TREND.k * x.at; if (d >= x.p) continue; const V = total();
+        buy(s, Math.min(V * L.r / d * x.p, V * L.cap), { at: x.at, s0: x.p - d, st: x.p - d, hi: x.p });
+      }
+      z.day = D.day;
+    }
+    const V = total(); if (daily || weekly || ev.length) { const d = D.day || z.day || dayN(now); if (z.eq.length && z.eq[z.eq.length - 1][0] === d) z.eq[z.eq.length - 1][1] = +V.toFixed(2); else z.eq.push([d, +V.toFixed(2)]); if (z.eq.length > 750) z.eq = z.eq.slice(-750); z.hi = Math.max(z.hi, V); z.dd = Math.max(z.dd, 1 - V / z.hi); z.t = now; }
+    z.log = z.log.slice(0, 60); z.ev = ev.concat(z.ev || []).slice(0, 20); return { z, ev, changed: daily || weekly || ev.length > 0 };
+  }
+  // Kontostand mit Kursen von jetzt: px = { SYM: Kurs }
+  function botView(z, px = {}) {
+    const P = Object.entries(z.pos).map(([s, q]) => { const p = px[s] > 0 ? px[s] : q.l, v = q.q * p; return { s, name: botName(s), q: q.q, e: q.e, p, v, c: q.c, g: v - q.c, r: v / q.c - 1, st: q.st || null, line: q.line || null, t: q.t, coin: !!q.at }; }).sort((a, b) => b.v - a.v), total = z.cash + P.reduce((a, x) => a + x.v, 0);
+    return { total, g: total - z.start, r: total / z.start - 1, pos: P, inv: total > 0 ? 1 - z.cash / total : 0, dd: Math.max(z.dd, 1 - total / Math.max(z.hi, total)), fees: z.fees, n: z.n, win: z.win };
+  }
+  const BOT_WHY = { stop: 'Stop erreicht', tief: 'tiefster Schluss seit 20 Tagen', linie: 'Woche unter der 200-Tage-Linie geschlossen', liste: 'nicht mehr unter den 10 größten Coins' };
+  // Worauf der Bot gerade wartet, je Baustein: c = Farbe, text = ein Satz
+  function botWait(z, res, rot, px = {}) {
+    const R = res || {}, b = R.BTC, open = Object.entries((z && z.pos) || {}), out = [], pc = x => de(Math.abs(x) * 100, Math.abs(x) < 0.1 ? 1 : 0) + ' %';
+    if (b && b.s200 > 0) {
+      const p = b.price, n = open.filter(([, q]) => q.at).length, near = BOT.A.map(s => ({ s, x: R[s] })).filter(o => o.x && o.x.code !== 'nodata' && o.x.up200 && !(z && z.pos[o.s])).sort((x, y) => y.x.dist - x.x.dist)[0];
+      if (b.btcUp === false) out.push({ k: 'C', c: 'red', name: 'Coins', text: `gesperrt, weil Bitcoin ${pc(p / b.s200 - 1)} unter seiner 200-Tage-Linie liegt (${kurz(b.s200)} $).` });
+      else out.push({ k: 'C', c: n ? 'green' : 'yellow', name: 'Coins', text: `${n ? `${n} offen. ` : ''}${near ? `Am nächsten am Ausbruch: ${botName(near.s)}${near.x.dist < 0 ? `, es fehlen ${pc(near.x.dist)}` : ''}.` : 'Kein Coin liegt über seiner 200-Tage-Linie.'}` });
+    } else out.push({ k: 'C', c: 'grey', name: 'Coins', text: 'Kurse fehlen gerade.' });
+    for (const y of BOT.B) {
+      const x = rot && rot.st && rot.st[y.k], has = !!(z && z.pos[y.s]), nm = y.k === 'G' ? 'Gold' : 'Aktien'; if (!x) { out.push({ k: y.k, c: 'grey', name: nm, text: 'Kurs fehlt gerade.' }); continue; }
+      const up = x.p > x.sma, d = pc(x.p / x.sma - 1), ab = y.k === 'G' ? ` Kauf ab einem Wochenschluss über rund ${kurz(x.sma)} $.` : ' Kauf nach einem Wochenschluss darüber.';
+      out.push({ k: y.k, c: has ? 'green' : up ? 'yellow' : 'red', name: nm, text: has ? `gekauft, liegt ${d} ${up ? 'über' : 'unter'} der 200-Tage-Linie.` : up ? `${d} über der 200-Tage-Linie, Kauf beim nächsten Wochen-Check.` : `${d} unter der 200-Tage-Linie.${ab}` });
+    }
+    return out;
+  }
+  // Läuft er wie im Test? Vier Punkte, erst dann lohnt sich der Gedanke an echtes Geld
+  function botReady(z, V, now, lv) {
+    const days = Math.floor((now - z.t0) / 864e5), max = (BOT.lv[lv] || BOT.lv.mid).dd, L = [
+      { ok: days >= BOT.need.days, text: `Läuft seit ${BOT.need.days} Tagen (bisher ${days})` }, { ok: z.n >= BOT.need.n, text: `${BOT.need.n} abgeschlossene Trades (bisher ${z.n})` },
+      { ok: z.n > 0 && V.g > 0, text: `Nach Gebühren im Plus (${V.g > 0 ? '+' : V.g < 0 ? '−' : '±'}${de(Math.abs(V.r) * 100, 1)} %)` }, { ok: V.dd <= max && days >= 14, text: `Größter Rückgang höchstens ${de(max * 100, 0)} % (bisher ${de(V.dd * 100, 0)} %)` }];
+    return { ok: L.every(x => x.ok), n: L.filter(x => x.ok).length, L };
+  }
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
   function newsTop(items, now, syms = [], max = 3) {
@@ -1618,7 +1698,7 @@ const MR = (() => {
     XRP: ['XRP', ['xrp', 'ripple']], BNB: ['BNB', ['bnb']], DOGE: ['Dogecoin', ['dogecoin', 'doge']], ADA: ['Cardano', ['cardano']],
     LINK: ['Chainlink', ['chainlink']], AVAX: ['Avalanche', ['avalanche', 'avax']], DOT: ['Polkadot', ['polkadot']],
     LTC: ['Litecoin', ['litecoin']], TRX: ['Tron', ['tron', 'trx']], SUI: ['Sui', ['sui']], TON: ['Toncoin', ['toncoin']],
-    PAXG: ['Gold', ['gold', 'paxg', 'goldpreis']], BCH: ['Bitcoin Cash', ['bitcoin cash', 'bch']], XLM: ['Stellar', ['stellar', 'xlm']], HBAR: ['Hedera', ['hedera', 'hbar']],
+    PAXG: ['Gold', ['gold', 'paxg', 'goldpreis']], BCH: ['Bitcoin Cash', ['bitcoin cash', 'bch']], XLM: ['Stellar', ['stellar', 'xlm']], HBAR: ['Hedera', ['hedera', 'hbar']], HYPE: ['Hyperliquid', ['hyperliquid']],
     UNI: ['Uniswap', ['uniswap']], AAVE: ['Aave', ['aave']], NEAR: ['Near', ['near protocol']], ETC: ['Ethereum Classic', ['ethereum classic']]
   };
   function meta(sym) {
@@ -1626,6 +1706,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

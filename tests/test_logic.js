@@ -363,6 +363,46 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const res = Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LINK'].map((x, i) => [x, { code: i < 4 ? 'in' : 'entry', since: i, strength: i, btcUp: true, up200: true, dist: 0 }])), P = MR.trendPlan(res);
   ok(P.open.length === 4 && P.entry.length === 1 && P.entry[0].sym === 'LINK' && P.skip.length === 1, 'Höchstens 5 Trend-Trades gleichzeitig, der stärkste zuerst');
 }
+// ---------- Trading-Bot mit Spielgeld ----------
+{
+  const T0b = Date.UTC(2025, 0, 1);
+  const D1 = 864e5, T = Date.UTC(2026, 0, 5), C = (p, o = {}) => ({ c: p, p, at: p * 0.04, lo: p * 0.8, brk: false, str: 0, ...o }), near = (a, b, e = 1e-6) => Math.abs(a - b) < e, day0 = MR.dayN(T);
+  const D = (day, coins, o = {}) => ({ day: day0 + day, btcUp: true, coins, px: {}, week: null, ...o }), cfg = { amt: 1000, lv: 'mid', fee: 0.4 }, F = 0.005;
+  let c = MR.cleanBot({ amt: '5', lv: 'x', fee: 'abc' }); ok(c.amt === 20 && c.lv === 'mid' && c.fee === 0.4 && c.on && MR.cleanBot(null).amt === 1000 && MR.cleanBot({ fee: 0 }).fee === 0 && MR.cleanBot({ on: false }).on === false && MR.cleanBot({ amt: 1e12 }).amt === 1e7, 'Bot: Einstellungen werden bereinigt');
+  let z = MR.botNew(cfg, T), r = MR.botStep(z, cfg, D(0, { SOL: C(100, { brk: true, str: 2 }), ETH: C(50) }), T); z = r.z;
+  // Risiko 1 % = 10 $, Stop 3 × 4 $ = 12 $ unter dem Kauf → 83,33 $
+  ok(r.ev.length === 1 && r.ev[0].k === 'buy' && near(r.ev[0].v, 10 / 12 * 100) && near(z.pos.SOL.st, 88) && near(z.cash, 1000 - r.ev[0].v * (1 + F)) && near(z.fees, r.ev[0].v * F), 'Bot: Kaufgröße nach Risiko, Gebühr wird abgezogen');
+  ok(MR.botStep(z, cfg, D(0, { SOL: C(70) }), T + 36e5).ev.length === 0, 'Bot: je Tag nur eine Prüfung');
+  r = MR.botStep(z, cfg, D(1, { SOL: C(130) }), T + D1); ok(!r.ev.length && near(r.z.pos.SOL.st, 118) && near(r.z.pos.SOL.hi, 130), 'Bot: Stop wandert mit dem höchsten Schluss nach oben');
+  r = MR.botStep(r.z, cfg, D(2, { SOL: C(120) }), T + 2 * D1); ok(!r.ev.length && near(r.z.pos.SOL.st, 118), 'Bot: Stop wandert nie nach unten');
+  const win = MR.botStep(r.z, cfg, D(3, { SOL: C(117) }), T + 3 * D1), cost = 10 / 12 * 100 * (1 + F), got = 10 / 12 * 117 * (1 - F);
+  ok(win.ev[0].why === 'stop' && near(win.ev[0].g, got - cost) && win.z.n === 1 && win.z.win === 1 && !win.z.pos.SOL && near(win.z.cash, 1000 - cost + got), 'Bot: Verkauf am Stop, Gewinn nach beiden Gebühren');
+  r = MR.botStep(z, cfg, D(1, { SOL: C(95, { lo: 96 }) }), T + D1); ok(r.ev[0].why === 'tief' && r.z.win === 0 && r.z.log[0].g < 0, 'Bot: Verkauf unter dem tiefsten Schluss der 20 Tage');
+  const many = Object.fromEntries(MR.BOT.A.slice(0, 8).map((s, i) => [s, C(100, { brk: true, str: i })])); r = MR.botStep(MR.botNew(cfg, T), cfg, D(0, many), T);
+  ok(Object.keys(r.z.pos).length === 5 && r.ev[0].s === MR.BOT.A[7] && !r.z.pos[MR.BOT.A[2]] && r.z.cash > 0, 'Bot: höchstens 5 Coins, der stärkste zuerst');
+  r = MR.botStep(MR.botNew(cfg, T), cfg, D(0, { BTC: C(100, { brk: true, at: 0.5 }) }), T); ok(near(r.ev[0].v, 250), 'Bot: höchstens 25 % des Kontos je Coin');
+  r = MR.botStep(MR.botNew({ ...cfg, amt: 20 }, T), { ...cfg, amt: 20 }, D(0, { SOL: C(100, { brk: true }) }), T); ok(!r.ev.length && r.z.cash === 20, 'Bot: zu kleine Käufe lässt er weg');
+  r = MR.botStep(z, { ...cfg, on: false }, D(1, { SOL: C(80), ETH: C(60, { brk: true }) }), T + D1); ok(r.ev.length === 1 && r.ev[0].k === 'sell', 'Bot in Pause: kauft nicht, verkauft am Stop trotzdem');
+  r = MR.botStep(z, cfg, D(1, { ETH: C(50) }), T + D1); ok(!r.ev.length && r.z.pos.SOL && near(r.z.eq[r.z.eq.length - 1][1], z.cash + z.pos.SOL.q * 100, 0.01), 'Bot: fehlt ein Kurs, wird nicht verkauft und der letzte Kurs zählt');
+  // Gold und Aktien: einmal je Woche
+  const W = (w, g, a) => ({ w, G: { up: g > 100, p: g, sma: 100 }, A: { up: a > 100, p: a, sma: 100 } }); let y = MR.botNew(cfg, T);
+  r = MR.botStep(y, cfg, D(0, {}, { px: { G: 110, A: 95 }, week: W(1, 110, 95) }), T); y = r.z; ok(r.ev.length === 1 && r.ev[0].s === 'PAXG' && near(r.ev[0].v, 250) && !y.pos.SP500, 'Bot: Gold über der 200-Tage-Linie gekauft, Aktien darunter nicht');
+  ok(!MR.botStep(y, cfg, D(3, {}, { px: { G: 80, A: 120 }, week: W(1, 110, 95) }), T + 3 * D1).ev.length, 'Bot: Gold und Aktien unter der Woche nicht angefasst');
+  r = MR.botStep(y, cfg, D(7, {}, { px: { G: 90, A: 105 }, week: W(2, 90, 105) }), T + 7 * D1); ok(r.ev.map(e => e.k + e.s).join() === 'sellPAXG,buySP500' && r.ev[0].why === 'linie' && r.ev[0].g < 0, 'Bot: nächste Woche Gold verkauft, Aktien gekauft');
+  r = MR.botStep(MR.botNew(cfg, T), cfg, D(0, {}, { px: { G: null, A: null }, week: W(1, 110, 110) }), T); ok(!r.ev.length && MR.botStep(r.z, cfg, D(0, {}, { px: { G: 110, A: 110 }, week: W(1, 110, 110) }), T + 9e5).ev.length === 2, 'Bot: fehlt der Kurs, holt er den Wochen-Kauf später nach');
+  // Rechnung geht auf: Geld + Werte = Start + Gewinne − Gebühren
+  { let q = 7, z = MR.botNew(cfg, T), P = { BTC: 100, ETH: 100, SOL: 100 }, sum = 0; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5);
+    for (let i = 0; i < 400; i++) { for (const s in P) P[s] *= 1 + 0.12 * rnd() + 0.002; const X = Object.fromEntries(Object.entries(P).map(([s, p]) => [s, C(p, { brk: rnd() > 0.4, str: rnd() })])), o = MR.botStep(z, cfg, D(i, X), T + i * D1); z = o.z; sum += o.ev.filter(e => e.k === 'sell').reduce((a, e) => a + e.g, 0); }
+    const V = MR.botView(z, P), open = V.pos.reduce((a, x) => a + x.g, 0); ok(z.n > 30 && near(V.total, 1000 + sum + open, 1e-6) && z.cash >= -1e-9 && z.log.length <= 60 && z.dd > 0 && z.dd < 1, `Bot: Kasse stimmt nach ${z.n} Trades auf den Cent`); }
+  // Daten aus der Trend-Regel, Wartegründe, vier Punkte
+  const day = 864e5, now = T0b + 400 * day, bars = f => Array.from({ length: 401 }, (_, i) => { const p = f(i); return { t: T0b + i * day, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1 }; }), upB = bars(i => 100 + i * 0.2), brk = bars(i => i < 399 ? 100 + Math.sin(i / 5) : 104), R = {}; for (const s of MR.BOT.A) R[s] = MR.trendTrade(s === 'BTC' ? upB : brk, { btc: MR.btcRegime(upB), now });
+  let B = MR.botData(R, null, {}); ok(B.day === MR.dayN(R.BTC.t) && B.btcUp === true && B.coins.ETH.brk && B.coins.ETH.at > 0 && B.coins.ETH.lo < 100 && MR.botData({ ETH: R.ETH }, null, {}).day === 0, 'Bot: Daten aus der Trend-Regel, ohne genug Kurse kein Handel');
+  const dn = bars(i => 200 - i * 0.2), R2 = {}; for (const s of MR.BOT.A) R2[s] = MR.trendTrade(s === 'BTC' ? dn : brk, { btc: MR.btcRegime(dn), now }); B = MR.botData(R2, null, {}); ok(!B.coins.ETH.brk && B.btcUp === false, 'Bot: Bitcoin unter der 200-Tage-Linie, keine Coin-Käufe');
+  const w1 = MR.botWait(null, R2, { st: { G: { p: 88, sma: 100 }, A: { p: 110, sma: 100 } } }), w2 = MR.botWait(null, {}, null); ok(w1[0].c === 'red' && /gesperrt, weil Bitcoin/.test(w1[0].text) && w1[1].c === 'red' && /12 % unter/.test(w1[1].text) && w1[2].c === 'yellow' && w2.every(x => x.c === 'grey'), 'Bot: sagt, worauf er wartet');
+  // Eine Lücke in den Bitcoin-Tagen darf den Filter nicht verschieben (sonst schaut er in die Zukunft)
+  const cross = bars(i => i < 300 ? 150 - i * 0.1 : 120 + (i - 300) * 2), full = MR.btcRegime(cross), gap = MR.btcRegime(cross.filter((_, i) => i < 250 || i > 265)), at = (r, i) => r.s[MR.dayN(T0b + i * day) - r.d0]; ok([290, 300, 330, 399].every(i => at(gap, i) === at(full, i)), 'Bitcoin-Filter: fehlende Tage verschieben nichts');
+  const zz = { ...MR.botNew(cfg, T), n: 12, win: 6, dd: 0.1 }, rd = MR.botReady(zz, { g: 50, r: 0.05, dd: 0.1 }, T + 100 * D1, 'mid'); ok(rd.ok && rd.n === 4 && MR.botReady(zz, { g: -1, r: -0.001, dd: 0.3 }, T + 100 * D1, 'mid').n === 2, 'Bot: vier Punkte, bevor echtes Geld ein Thema ist');
+}
 // ---------- Ausblick, Termine, offene Trades, Nachrichten ----------
 {
   const day = 864e5, T0 = Date.UTC(2025, 0, 1); let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.17">
+<meta name="mr-version" content="2026-12-23.18">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,7 +57,7 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 .jmp a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--card)}.jmp a:hover{background:var(--line)}
 section[id]{scroll-margin-top:52px}
 </style>
-<div><a href="#heute">Heute</a><a href="#trades">Trades</a><a href="#rotation">Rotation</a><a href="#morgen">Ausblick</a><a href="#crash">Crash</a><a href="#trend">Trend</a><a href="#sig">Signale</a><a href="#pf">Portfolio</a><a href="#spot">Plan</a><a href="#set">Einstellungen</a></div>
+<div><a href="#heute">Heute</a><a href="#trades">Trades</a><a href="#rotation">Rotation</a><a href="#morgen">Ausblick</a><a href="#crash">Crash</a><a href="#bot">Bot</a><a href="#sig">Signale</a><a href="#pf">Portfolio</a><a href="#spot">Plan</a><a href="#set">Einstellungen</a></div>
 </nav>
 <section id="heute">
 <style>
@@ -103,6 +103,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 <p id="tdTrades" style="margin:14px 0 0" hidden></p>
 <p id="tdRot" style="margin:14px 0 0" hidden></p>
+<p id="tdBot" style="margin:14px 0 0" hidden></p>
 <div class="alist" id="tdList"></div>
 <div class="zn" id="zoneBox" hidden></div>
 <p class="small mute" id="tdFoot" style="max-width:80ch"></p>
@@ -138,14 +139,14 @@ body[data-view=easy] .pro{display:none!important}
 <p class="small mute" id="taMsg"></p>
 <details class="trd"><summary>Was bringt es, Trades am Abend anzupassen?</summary>
 <p class="small" style="max-width:76ch;margin-top:0">Geprüft mit rund 5.000 Bitcoin-Trades aus den Signalen der App (2018 bis Dezember 2026), jeden Abend mit anderen Regeln:</p>
-<ul class="small" style="max-width:76ch;margin:0;padding-left:18px"><li><b>Jeden Abend alles schließen</b> war klar am schlechtesten.</li><li><b>Stop nachziehen oder auf den Einstieg setzen</b> änderte den Gewinn im Schnitt kaum, die Rückschläge wurden höchstens etwas kleiner.</li><li><b>Die Hälfte früh verkaufen</b> kostete eher Gewinn.</li><li><b>Schließen, sobald die Ampel dagegen steht,</b> war im Schnitt weder besser noch schlechter.</li><li><b>1-Std.-Signale</b> verloren nach Kosten leicht, <b>4-Std.-Signale</b> waren bei Bitcoin leicht im Plus.</li><li><b>Trend-Trades:</b> Der Stop zählt zum Tagesschluss. Eine feste Stop-Order bei der Börse ist sicherer, brachte im Test aber rund ein Viertel weniger Gewinn.</li></ul>
+<ul class="small" style="max-width:76ch;margin:0;padding-left:18px"><li><b>Jeden Abend alles schließen</b> war klar am schlechtesten.</li><li><b>Stop nachziehen oder auf den Einstieg setzen</b> änderte den Gewinn im Schnitt kaum, die Rückschläge wurden höchstens etwas kleiner.</li><li><b>Die Hälfte früh verkaufen</b> kostete eher Gewinn.</li><li><b>Schließen, sobald die Ampel dagegen steht,</b> war im Schnitt weder besser noch schlechter.</li><li><b>1-Std.-Signale</b> verloren nach Kosten leicht, <b>4-Std.-Signale</b> waren bei Bitcoin leicht im Plus.</li><li><b>Trades nach der Bot-Regel:</b> Der Stop zählt zum Tagesschluss. Eine feste Stop-Order bei der Börse ist sicherer, brachte im Test aber rund ein Viertel weniger Gewinn.</li></ul>
 <p class="small mute" style="max-width:76ch;margin-bottom:0">Deshalb greift der Check nur ein, wenn es einen klaren Grund gibt, und schlägt nie einen weiter entfernten Stop vor. Keine Garantie, keine Anlageberatung.</p></details>
 </div>
 </section>
 
 <section id="rotation">
 <style>
-#rotation{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
+#rotation,#bot{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
 .rog{display:grid;gap:0 44px}.rog h3:first-child{margin-top:26px}
 .crs ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}.crs ol b{font-weight:600}.crs .btnrow{margin-top:14px}
 .rob{display:flex;gap:2px;height:46px;border-radius:10px;overflow:hidden;margin:0 0 6px}
@@ -154,7 +155,7 @@ body[data-view=easy] .pro{display:none!important}
 .rol i{width:12px;height:12px;border-radius:3px;align-self:center}.rol b{font-weight:600}.rol .val{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}.rol .inf{grid-column:2/-1;font-size:13px;color:var(--mute)}
 .rof{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:18px}.rof label>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}.rof input[type=number]{width:150px}
 .ros{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
-.roc{position:relative;max-width:760px;margin:6px 0 8px}.roc svg{display:block;touch-action:pan-y}
+.roc{position:relative;max-width:760px;margin:6px 0 8px}.roc svg{display:block;touch-action:pan-y}.roc .tip[hidden]{display:none}
 .lnk{border:0;background:none;min-height:36px;padding:0 4px;font-size:14px;color:var(--mute);text-decoration:underline}
 .roc .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 8px 26px rgba(0,0,0,.18);display:grid;gap:3px;min-width:150px}.roc .tip div{display:grid;grid-template-columns:14px auto 1fr;gap:6px;align-items:center}.roc .tip u{height:3px;border-radius:2px}.roc .tip b{font-weight:600;font-variant-numeric:tabular-nums}
 .rot{width:100%;max-width:760px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rot td{white-space:nowrap}.rot th,.rot td{text-align:right;padding:8px 0 8px 8px;border-bottom:1px solid var(--line)}.rot th:first-child{text-align:left;padding-left:0;font-weight:600}.rot thead th{font-size:13px;color:var(--mute);font-weight:600}.rot u{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:4px}
@@ -280,23 +281,56 @@ body[data-view=easy] .pro{display:none!important}
 <dialog id="crDlg" aria-labelledby="crDt"></dialog>
 
 
-<section id="trend">
+<section id="bot">
 <style>
-.trs{display:flex;gap:12px;align-items:center;margin:0 0 6px}.trs .dot{width:18px;height:18px;margin:0}.trs b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(20px,3vw,28px)}
-#trTodo li b{font-weight:600}.trd{margin-top:14px}.trd summary::before,.zn summary::before{content:"＋";margin-right:8px;color:var(--mute)}.trd[open] summary::before,.zn details[open] summary::before{content:"－"}.trd summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
-#trTbl td.v{white-space:normal;min-width:180px}
+.trd{margin-top:14px}.trd summary::before,.zn summary::before{content:"＋";margin-right:8px;color:var(--mute)}.trd[open] summary::before,.zn details[open] summary::before{content:"－"}.trd summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+#trTbl td.v{white-space:normal;min-width:150px}
+.bok{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;margin:16px 0 4px;max-width:760px}.bok div{padding:10px 0;border-bottom:1px solid var(--line)}.bok span{display:block;font-size:13px;color:var(--mute)}.bok b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(19px,2.6vw,24px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bow{list-style:none;margin:0;padding:0;max-width:760px}.bow li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}.bow .dot{width:11px;height:11px;margin:0}.bow b{font-weight:600}
+.bop{list-style:none;margin:0;padding:0;max-width:760px}.bop li{padding:11px 0;border-bottom:1px solid var(--line)}.bop .hd{display:flex;gap:10px;align-items:baseline}.bop .hd b{font-weight:600}.bop .hd span:last-child{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.bop p{margin:2px 0 0;font-size:14px}
+.bog{display:grid;gap:0 44px}@media(min-width:900px){.bog{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.bok{gap:0 44px}}
+@media(max-width:600px){.bok{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#bot .rot th:first-child{white-space:normal}
 </style>
 <div class="wrap">
-<div class="head"><h2>Trend-Trades: Gold und die großen Coins</h2><p>Für dein Trading, mit möglichst wenig Risiko: Einmal am Tag prüft die App Gold und 20 große Coins. Gekauft wird erst, wenn ein Wert über sein Hoch der letzten 55 Tage ausbricht. Jeder Trade hat einen Stop, riskiert 1 % vom Konto und läuft ohne Hebel. Geprüft wird nur der fertige Tag, deshalb reicht ein Blick am Morgen.</p></div>
-<div class="trs" id="trTop"><span class="dot grey"></span><b>Tageskurse werden geladen …</b></div>
-<ul class="todo" id="trTodo"></ul>
-<form class="spf" id="trAcct" onsubmit="return false" style="margin-top:14px"><label><span>Dein Trading-Konto (<span class="cu">USD</span>)</span><input id="trAcc" type="number" min="0" step="any" inputmode="decimal"></label><label><span>Risiko je Trade (%)</span><input id="trRisk" type="number" min="0.1" max="2" step="0.1" inputmode="decimal"></label></form>
-<details class="trd"><summary>Alle Werte ansehen</summary><div class="scroll"><table class="tbl ltc" id="trTbl"></table></div></details>
-<details class="trd"><summary>Wie gut war das bisher?</summary>
-<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen von Gold und 16 großen Coins, 1 % Risiko je Trade, höchstens 5 gleichzeitig, 0,2 % Kosten je Kauf und Verkauf:</p>
-<div class="znt small" style="max-width:640px"><span></span><b>2018 bis 2021</b><b>2022 bis Mai 2026</b><span>Trend-Trades pro Jahr</span><span class="up">+36 %, Rückgang 14 %</span><span class="up">+14 %, Rückgang 15 %</span><span>Bitcoin einfach halten</span><span>+36 %, Rückgang 81 %</span><span>+11 %, Rückgang 67 %</span></div>
-<p class="small" style="max-width:76ch">Nicht einmal die Hälfte der Trades war im Plus (46 %), aber ein Gewinner brachte im Schnitt gut das Dreifache eines Verlierers. Alle 12 geprüften Varianten waren in beiden Zeiträumen im Plus. Die gewählte Regel hielt auch mit doppelten Kosten und bei Kauf einen Tag später.</p>
-<p class="small mute" style="max-width:76ch;margin-bottom:0">Ehrlich dazu: 2022 kam nichts heraus, 2025 waren es −3 %. Es gibt lange Phasen ohne Trade und Serien von Verlusten. Der Test nutzt Schlusskurse und die heutige Liste großer Coins; verschwundene Coins fehlen, in echt ist es also eher schlechter. Fang klein an oder beobachte erst. Keine Garantie, keine Anlageberatung.</p></details>
+<div class="head"><h2>Trading-Bot</h2><p>Der Bot kauft und verkauft selbst, aber nur mit Spielgeld. So siehst du ohne Risiko, ob nach den Gebühren wirklich Gewinn übrig bleibt. Er handelt selten und ohne Hebel: die 10 größten Coins, Gold und Aktien (S&amp;P 500).</p></div>
+<div class="crs" id="boBox"><b>Bot wird geladen …</b></div>
+<div class="bok" id="boKpi" hidden></div>
+<div class="roc" id="boLive" hidden></div>
+<div class="bog"><div>
+<h3>Offene Trades</h3>
+<ul class="bop" id="boPos"></ul>
+</div><div>
+<h3>Worauf er wartet</h3>
+<ul class="bow" id="boWait"></ul>
+</div></div>
+<div class="rof"><label><span>Startbetrag (<span class="cu" style="display:inline">USD</span>)</span><input id="boAmt" type="number" min="20" step="10" inputmode="decimal"></label><label><span>Risiko</span><select id="boLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label><label><span>Gebühr je Kauf und Verkauf</span><select id="boFee"><option value="0.1">0,10 %</option><option value="0.25">0,25 %</option><option value="0.4">0,40 % (Kraken Pro, Limit)</option><option value="0.8">0,80 % (Kraken Pro, Markt)</option></select></label></div>
+<div class="btnrow"><button type="button" id="boNew">Neu starten</button><button type="button" id="boOn">Pause</button><span class="small mute" id="boMsg"></span></div>
+<p class="small mute" id="boLvTxt" style="margin:8px 0 0;max-width:76ch"></p>
+<h3 style="margin:30px 0 0">Mehr zum Bot</h3>
+<details class="trd"><summary>Letzte Trades</summary><div id="boLog"></div></details>
+<details class="trd"><summary>Läuft er wie im Test? <span class="mute" id="boRdN" style="font-weight:400;margin-left:8px"></span></summary>
+<ul class="bow" id="boRd"></ul>
+<p class="small" style="max-width:76ch">Erst wenn alle vier Punkte grün sind, lohnt sich der Gedanke an echtes Geld. Der Bot selbst bewegt nie echtes Geld. Willst du einen Trade nachmachen, kaufst du selbst bei deiner Börse: mit Limit-Order, ohne Hebel und nur mit Geld, das du verlieren kannst.</p></details>
+<details class="trd" id="boBt"><summary>Wie gut war die Regel bisher?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen bis 21.12.2026, 0,5&nbsp;% Kosten je Kauf und Verkauf, Steuern nicht eingerechnet. So wären aus 1 000&nbsp;$ seit Anfang 2019 geworden:</p>
+<div class="roc" id="boChart"></div>
+<div id="boTbl"></div>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px" id="boTxt"></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Keine Anlageberatung.</p></details>
+<details class="trd"><summary>Welcher Markt lief am besten?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Überall dieselbe Regel (Ausbruch über das 55-Tage-Hoch) mit 1&nbsp;% Risiko je Trade. Das wurde aus 1 000&nbsp;$ seit 2019:</p>
+<table class="rot" id="boMk"></table>
+<p class="small" style="max-width:76ch"><b>Letzte Spalte:</b> Ich habe 9 einfache Regeln geprüft (Ausbrüche, Trendlinien, Schwung und Kaufen im Rücksetzer). Sie zeigt, wie viele davon seit 2022 nach Gebühren im Plus waren. Nur bei den 10 größten Coins waren es alle.</p>
+<p class="small" style="max-width:76ch;margin-bottom:0"><b>Gold ist anders:</b> Es bewegt sich ruhig, da fressen die Gebühren schnelles Handeln auf. Besser lief es, Gold zu halten, solange es über seiner 200-Tage-Linie liegt, mit einem Blick pro Woche. So macht es der Bot. Einfach halten brachte seit 2002 trotzdem mehr, aber mit bis zu 46&nbsp;% Rückgang. Kosten: 0,5&nbsp;% je Kauf und Verkauf, bei kleinen Coins 0,9&nbsp;%.</p></details>
+<details class="trd"><summary>Warum er so selten handelt: die Gebühren</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Dieselbe Regel auf verschiedenen Kerzen, sechs große Coins von 2020 bis Jänner 2026, 0,4&nbsp;% Gebühr. Das blieb von 1 000&nbsp;$:</p>
+<table class="rot"><thead><tr><th scope="col">Kerze</th><th scope="col">Trades im Jahr</th><th scope="col">Gewinn je Trade vor Gebühr</th><th scope="col">übrig</th></tr></thead><tbody><tr><th scope="row">15 Minuten</th><td>599</td><td>+0,02 %</td><td class="down">0 $</td></tr><tr><th scope="row">1 Stunde</th><td>151</td><td>+0,20 %</td><td class="down">3 $</td></tr><tr><th scope="row">4 Stunden</th><td>36</td><td>+1,2 %</td><td class="up">2 057 $</td></tr><tr><th scope="row">1 Tag</th><td>6</td><td>+7,5 %</td><td class="up">6 373 $</td></tr></tbody></table>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px"><li><b>Kleine Beträge sind kein Problem, solange die Gebühr in Prozent ist:</b> Aus 100&nbsp;$ wurde im Test genauso das Fünffache wie aus 5 000&nbsp;$. Kostet jede Order fix 1&nbsp;€ wie bei manchen Brokern, waren von 100&nbsp;$ nur noch rund 20&nbsp;$ übrig, ab etwa 1 000&nbsp;$ ging es wieder gut.</li><li><b>Limit statt Markt:</b> Kraken Pro verlangt seit Juli 2026 für kleine Konten 0,40&nbsp;% bei einer Limit-Order und 0,80&nbsp;% bei einer Markt-Order. Im Test macht das aus 5 089&nbsp;$ nur 4 417&nbsp;$.</li><li><b>Grid-Bots</b> kaufen und verkaufen in vielen kleinen Stufen. Bei Bitcoin, Ethereum und Gold war in keiner geprüften Einstellung mehr übrig als beim einfachen Halten, bei fast gleich großen Rückgängen.</li><li><b>Auf fallende Kurse wetten (Short)</b> brachte mit derselben Regel bei großen Coins nur 1&nbsp;% im Jahr, bei Gold nichts.</li></ul></details>
+<details class="trd"><summary>So handelt der Bot</summary>
+<ol class="crl"><li><b>Coins:</b> Schließt ein Tag so hoch wie seit 55 Tagen nicht und über der 200-Tage-Linie, kauft er. Aber nur, wenn auch Bitcoin über seiner 200-Tage-Linie liegt.</li><li><b>Kleiner Einsatz:</b> Er kauft so viel, dass beim Stop nur <span id="boR">1</span>&nbsp;% vom Konto weg ist, höchstens <span id="boCap">25</span>&nbsp;% in einen Coin und höchstens 5 Coins gleichzeitig.</li><li><b>Raus:</b> Der Stop wandert mit nach oben. Schließt ein Tag darunter oder so tief wie seit 20 Tagen nicht, verkauft er.</li><li><b>Gold und Aktien:</b> Schließt die Woche über der 200-Tage-Linie, kauft er jeweils für <span id="boB">25</span>&nbsp;% vom Konto. Schließt sie darunter, verkauft er.</li><li><b>Einmal am Tag:</b> Er prüft kurz nach 1&nbsp;Uhr früh, wenn der Tag bei den Börsen zu Ende ist. Um 7&nbsp;Uhr steht im Daily Update, was er gemacht hat. Mit <b>/bot</b> fragst du ihn jederzeit in Telegram.</li></ol>
+<p class="small" style="max-width:76ch;margin-bottom:0"><b>Bot und Rotation</b> folgen beide dem Trend und steigen oft gleichzeitig ein und aus. Beides mit vollem Betrag nachzumachen verdoppelt das Risiko.</p></details>
+<details class="trd"><summary>Alle Werte ansehen</summary><div class="scroll"><table class="tbl ltc" id="trTbl"></table></div><p class="small mute" id="boAge" style="max-width:76ch;margin-bottom:0"></p></details>
 </div>
 </section>
 
@@ -723,7 +757,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.17"></script>
+<script src="logic.js?v=2026-12-23.18"></script>
 
 <script>
 {
@@ -764,7 +798,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.rot = MR.cleanRot(store.get('rot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -1119,7 +1153,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1132,7 +1166,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, cur: S.cur, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -1142,8 +1176,8 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1176,7 +1210,7 @@ async function pull(quiet) {
     setStatus('Server (Cloudflare)', false, e.message);
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
-  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderRot(); renderCrash(); crashCheck();
+  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1525,47 +1559,103 @@ async function loadAlt(force) {
   }
   if (altNow()) S.altDone = true; renderRot();
 }
-// ---------- Trend-Trades (Gold und die großen Coins) ----------
+// ---------- Trading-Bot (Spielgeld) ----------
+// Tageskurse für die Trend-Regel (Tabelle „Alle Werte“ und Kurse für den Bot). HYPE gibt es bei Binance nicht als Spot, dann hilft Kraken
 S.trend = store.get('trend', null); S.trendT = 0;
+async function dayK(sym) {
+  try { return (await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=1d&limit=420`, 15000)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })); }
+  catch (e) { const j = await getJSON(`https://api.kraken.com/0/public/OHLC?pair=${sym === 'BTC' ? 'XBT' : sym}USD&interval=1440`, 12000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) throw e; return rows[1].slice(-420).map(r => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })); }
+}
 async function loadTrend(force) {
   if (!force && Date.now() - S.trendT < 15 * 60e3) return;
   S.trendT = Date.now();
-  const now = Date.now(), get = async sym => (await getJSON(`${BIN}/klines?symbol=${sym}USDT&interval=1d&limit=420`, 15000)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+  const now = Date.now();
   try {
-    const kb = await get('BTC'), reg = MR.btcRegime(kb), res = {}, list = MR.TRADE.slice();
-    const next = async () => { while (list.length) { const sym = list.shift(); try { res[sym] = MR.trendTrade(sym === 'BTC' ? kb : await get(sym), { now, gold: sym === 'PAXG', btc: reg }); } catch (e) { res[sym] = { code: 'nodata' }; } } };
+    const kb = await dayK('BTC'), reg = MR.btcRegime(kb), res = {}, list = MR.TRADE.slice();
+    const next = async () => { while (list.length) { const sym = list.shift(); try { res[sym] = MR.trendTrade(sym === 'BTC' ? kb : await dayK(sym), { now, gold: sym === 'PAXG', btc: reg }); } catch (e) { res[sym] = { code: 'nodata' }; } } };
     await Promise.all([next(), next(), next(), next()]);
     S.trend = { t: now, res }; store.set('trend', S.trend);
   } catch (e) { const st = S.remote && S.remote.state && S.remote.state.trend; if (st && st.res) S.trend = { t: st.t, res: st.res }; }
-  renderTrend(); renderTrades();
+  renderTrend(); renderBot(); renderTrades();
 }
 function renderTrend() {
-  if ($('trAcc') !== document.activeElement) $('trAcc').value = +fromUsd(S.acct.acc).toFixed(2);
-  if ($('trRisk') !== document.activeElement) $('trRisk').value = Math.min(2, S.acct.risk);
   if (!S.trend || !S.trend.res) return;
-  const P = MR.trendPlan(S.trend.res), li = (c, h) => `<li><span class="dot ${c}"></span><span>${h}</span></li>`, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }), names = x => x.map(y => y.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
-  const take = sym => S.trades.some(t => t.sym === sym) ? '' : `<button type="button" data-take="${esc(sym)}" style="min-height:34px;font-size:14px;padding:0 10px;margin-top:4px">Habe ich offen</button>`;
-  const top = P.entry.length ? ['green', `Heute eröffnen: ${names(P.entry)}`] : P.exit.length ? ['red', `Heute schließen: ${names(P.exit)}`] : P.n ? ['yellow', 'Heute kein neuer Trade'] : ['grey', 'Tageskurse fehlen gerade'];
-  $('trTop').innerHTML = `<span class="dot ${top[0]}"></span><b class="c-${top[0]}">${esc(top[1])}</b>`;
-  const out = [];
-  for (const x of P.entry) { const z = MR.trendSize(x.e, x.s0, S.acct); out.push(li('green', `<b>${esc(x.name)}: Long eröffnen.</b> Einstieg etwa ${esc(money(x.price))}, Stop ${esc(money(x.s0))}${z ? `, Größe höchstens ${esc(money0(z.value))} (≈ ${qf(z.qty)} ${x.sym === 'PAXG' ? 'Unzen' : esc(x.sym)}). Beim Stop verlierst du etwa ${esc(money0(z.loss))}` : ''}. Ohne Hebel. ${take(x.sym)}`)); }
-  for (const x of P.exit) out.push(li('red', `<b>${esc(x.name)}: schließen,</b> falls du ihn hast. Der Trend ist gebrochen${x.last ? `, Ergebnis laut Regel ${MR.sg(x.last.r, 1)} R` : ''}.`));
-  if (P.skip.length) out.push(li('grey', `Auch ausgebrochen, aber auslassen, weil schon 5 Trades offen sind: ${esc(names(P.skip))}.`));
-  for (const x of P.open) out.push(li('green', `<b>${esc(x.name)}: offen seit ${esc(dt(x.since))},</b> ${MR.sg(x.r, 1)} R. Stop jetzt auf ${esc(money(x.stop))} nachziehen. Nicht neu einsteigen. ${take(x.sym)}`));
-  if (P.btcUp === false) out.push(li('yellow', 'Bitcoin liegt unter seiner 200-Tage-Linie. Deshalb sind neue Coin-Trades gesperrt, nur Gold ist erlaubt.'));
-  if (!P.entry.length && P.near.length) out.push(li('grey', `Nah am Ausbruch: ${P.near.slice(0, 4).map(x => `${esc(x.name)} (es fehlen ${MR.de(Math.abs(x.dist) * 100, 1)} %)`).join(', ')}.`));
-  if (!out.length) out.push(li('grey', 'Kein Wert ist ausgebrochen. Nicht traden ist hier die richtige Entscheidung.'));
-  $('trTodo').innerHTML = out.join('');
-  const L = { entry: ['green', 'Eröffnen'], in: ['green', 'Offen'], exit: ['red', 'Schließen'], out: ['grey', 'Kein Trade'] };
-  $('trTbl').innerHTML = `<thead><tr><th>Wert</th><th class="n">Kurs</th><th>Status</th><th class="n">Ausbruch ab</th><th class="n">Es fehlen</th><th class="n">200-Tage-Linie</th></tr></thead><tbody>` + MR.TRADE.map(sym => {
-    const x = S.trend.res[sym], nm = sym === 'PAXG' ? 'Gold' : MR.meta(sym).name; if (!x || x.code === 'nodata') return `<tr><td><b>${esc(nm)}</b></td><td colspan="5" class="mute">keine Daten</td></tr>`;
-    const [c, l] = L[x.code];
-    return `<tr><td><b>${esc(nm)}</b></td><td class="n">${esc(money(x.price))}</td><td class="v"><span class="dot ${c}" style="width:11px;height:11px;margin:0 6px 0 0"></span>${l}${x.code === 'in' ? ` <span class="small mute">seit ${esc(dt(x.since))}, ${MR.sg(x.r, 1)} R, Stop ${esc(money(x.stop))}</span>` : ''}</td><td class="n" data-l="Ausbruch ab">${esc(money(x.hi55))}</td><td class="n" data-l="Es fehlen">${x.dist >= 0 ? '–' : MR.de(-x.dist * 100, 1) + ' %'}</td><td class="n ${x.up200 ? 'up' : 'down'}" data-l="200-Tage-Linie">${x.up200 ? 'darüber' : 'darunter'}</td></tr>`;
+  const st = x => x.brk ? ['green', 'Ausbruch'] : x.btcUp === false ? ['red', 'gesperrt'] : x.up200 ? ['yellow', 'wartet'] : ['grey', 'im Abwärtstrend'];
+  $('trTbl').innerHTML = `<thead><tr><th>Wert</th><th class="n">Kurs</th><th>Stand</th><th class="n">55-Tage-Hoch</th><th class="n">Es fehlen</th><th class="n">200-Tage-Linie</th></tr></thead><tbody>` + MR.BOT.A.map(sym => {
+    const x = S.trend.res[sym], nm = MR.botName(sym); if (!x || x.code === 'nodata') return `<tr><td><b>${esc(nm)}</b></td><td colspan="5" class="mute">keine Daten</td></tr>`;
+    const [c, l] = st(x);
+    return `<tr><td><b>${esc(nm)}</b></td><td class="n">${esc(money(x.price))}</td><td class="v"><span class="dot ${c}" style="width:11px;height:11px;margin:0 6px 0 0"></span>${l}</td><td class="n" data-l="55-Tage-Hoch">${esc(money(x.hi55))}</td><td class="n" data-l="Es fehlen">${x.dist >= 0 ? '–' : MR.de(-x.dist * 100, 1) + ' %'}</td><td class="n ${x.up200 ? 'up' : 'down'}" data-l="200-Tage-Linie">${x.up200 ? 'darüber' : 'darunter'}</td></tr>`;
   }).join('') + '</tbody>';
+  $('boAge').innerHTML = `„Gesperrt“ heißt: Bitcoin liegt unter seiner 200-Tage-Linie, deshalb kauft der Bot keine Coins. Die Liste der 10 größten Coins ist vom ${new Date(MR.BOT.t).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, ohne Memes und ohne anonyme Coins.${Date.now() - MR.BOT.t > 180 * 864e5 ? ' <b>Sie ist über ein halbes Jahr alt. Bitte Claude, die Bot-Liste zu aktualisieren.</b>' : ''}`;
 }
-$('trAcct').addEventListener('input', e => {
-  const v = +e.target.value; if (e.target.id === 'trAcc' && v >= 0) S.acct.acc = toUsd(v); else if (e.target.id === 'trRisk' && v > 0) S.acct.risk = Math.min(v, 2); else return;
-  store.set('acct', S.acct); touched(); renderTrend();
+// Aus 1.000 $ seit Jänner 2019, Stand je Monatsende (tests/research/bot/chart.js, gleiche Funktionen wie Server)
+const BO_BT = {
+low: [1003,1003,1003,1011,1050,1065,1067,1077,1074,1082,1082,1094,1101,1117,1091,1103,1101,1105,1196,1218,1187,1183,1295,1340,1385,1585,1593,1630,1641,1629,1635,1691,1638,1663,1641,1654,1615,1614,1620,1605,1588,1587,1587,1587,1587,1587,1591,1585,1626,1569,1593,1596,1588,1590,1587,1570,1554,1621,1698,1755,1745,1828,1943,1929,1944,1958,1977,1971,1981,1990,2217,2236,2254,2237,2240,2261,2252,2252,2310,2308,2384,2393,2421,2433,2506,2557,2465,2477,2488,2454,2454,2534,2567,2505,2486,2486],
+mid: [1006,1005,1005,1020,1100,1122,1125,1143,1138,1151,1152,1171,1182,1224,1174,1195,1189,1195,1385,1429,1364,1358,1615,1721,1838,2365,2376,2475,2504,2469,2479,2642,2496,2550,2491,2514,2431,2427,2442,2406,2364,2360,2360,2360,2360,2360,2370,2355,2470,2310,2370,2374,2353,2352,2337,2294,2255,2453,2667,2836,2801,3060,3409,3367,3399,3438,3485,3453,3465,3485,4283,4355,4384,4317,4312,4365,4330,4318,4507,4504,4720,4724,4798,4830,5026,5156,4906,4951,4996,4903,4904,5268,5404,5153,5089,5089],
+high: [1006,1005,1005,1005,1142,1176,1179,1196,1191,1204,1205,1224,1239,1278,1199,1220,1201,1201,1479,1536,1429,1427,1588,1787,2028,3172,3174,3402,3466,3413,3424,3854,3493,3591,3460,3481,3359,3354,3374,3324,3266,3261,3261,3261,3261,3261,3275,3255,3526,3250,3295,3327,3278,3237,3165,3102,3050,3581,4084,4555,4434,5040,5615,5497,5491,5554,5610,5433,5364,5380,6383,6148,6108,5918,5894,5971,5994,5837,6039,5871,6137,6034,6146,6194,6475,6689,6366,6418,6470,6330,6331,6951,7365,6825,6742,6742],
+gold: [1029,1023,1006,1000,1017,1099,1099,1186,1145,1175,1137,1179,1232,1224,1221,1310,1344,1380,1529,1524,1461,1453,1375,1471,1424,1335,1319,1366,1471,1366,1401,1400,1354,1374,1365,1410,1386,1471,1490,1459,1411,1389,1353,1314,1276,1253,1359,1399,1480,1400,1511,1524,1504,1470,1504,1485,1414,1518,1557,1577,1554,1561,1697,1747,1776,1773,1868,1908,2005,2091,2025,1997,2132,2171,2376,2505,2504,2514,2499,2623,2932,3036,3199,3269,3670,3990,3549,3494,3440,3038,3064,3368,3141,2934,2739,2732],
+spx: [1080,1115,1135,1182,1106,1183,1201,1181,1204,1231,1275,1312,1312,1208,1057,1191,1248,1270,1345,1439,1385,1350,1497,1553,1537,1580,1651,1739,1750,1789,1833,1888,1800,1926,1911,1999,1893,1838,1907,1739,1743,1599,1747,1676,1521,1644,1736,1636,1738,1695,1758,1786,1794,1910,1973,1941,1849,1808,1974,2064,2097,2206,2278,2186,2297,2378,2407,2463,2515,2492,2641,2577,2647,2613,2467,2446,2600,2733,2796,2854,2955,3026,3032,3034,3079,3052,2901,3206,3375,3340,3341,3431,3420,3389,3286,3291],
+btc: [904,1004,1081,1401,2253,2858,2655,2525,2183,2407,1986,1895,2463,2245,1688,2270,2488,2407,2985,3068,2838,3632,5187,7617,8715,11887,15470,15194,9811,9229,10919,12404,11541,16144,14998,12172,10130,11366,11985,9910,8375,5252,6134,5280,5115,5396,4520,4357,6090,6094,7497,7699,7166,8025,7698,6832,7101,9123,9935,11136,11214,16099,18772,15978,17787,16531,17020,15531,16678,18512,25390,24644,26975,22214,21740,24801,27545,28218,30487,28507,30035,28866,23797,23083,20737,17638,17983,20106,19403,15439,16562,20695,22023,20432,15699,11864]
+};
+const BO_ST = { low: [12.1, 10, 24, 46, [8.6, 6]], mid: [22.6, 17, 24, 47, [15.3, 11]], high: [27, 25, 22, 46, [14.3, 16]], btc: [36.4, 77], gold: [13.4, 35], spx: [16.1, 34] };
+const BO_MK = [['Die 10 größten Coins', 3495, 13, 9], ['Mittlere Coins (Platz 11 bis 40)', 2838, 19, 0], ['Kleine Coins (Platz 41 bis 150)', 1488, 33, 0], ['Öl und Gas', 1279, 20, 1], ['Silber', 1172, 6, 3], ['Aktien-Index (USA, Europa)', 1109, 10, 5], ['Gold', 1063, 4, 6], ['Weizen, Mais, Soja, Zucker', 945, 23, 0], ['Platin, Palladium, Kupfer', 916, 16, 0], ['Einzelne US-Aktien', 870, 30, 2]];
+// Kleines Liniendiagramm: L = [[Werte, Name, Farbe, Dicke], …], lab(i) = Beschriftung im Hinweis, ticks = [[i, Text], …]
+function lineBox(box, L, lab, ticks, aria) {
+  const n = L[0][0].length, W = Math.min(760, box.clientWidth), f = v => Math.round(v).toLocaleString('de-AT'); if (!(W > 0) || n < 2) return;
+  const all = L.flatMap(x => x[0]), hi = Math.max(...all), lo = Math.min(...all), flat = hi / lo < 1.6, raw = (hi - (flat ? lo : 0)) / 4 || hi / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw), y00 = flat ? Math.floor(lo / step) * step : 0, y11 = Math.ceil(hi / step) * step;
+  const H = W < 500 ? 230 : 300, x0 = 52, x1 = W - 8, y0 = 10, y1 = H - 26, X = i => x0 + i / (n - 1) * (x1 - x0), Y = v => y1 - (v - y00) / (y11 - y00) * (y1 - y0), gr = []; for (let v = y00; v <= y11 + step / 2; v += step) gr.push(v);
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${gr.map(v => `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${x0 - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${f(v)}</text>`).join('')}${ticks.map(([i, t], j) => `<text x="${X(i)}" y="${H - 6}" font-size="12" fill="var(--mute)" text-anchor="${j ? i >= n - 1 ? 'end' : 'middle' : 'start'}">${esc(t)}</text>`).join('')}${L.map(([v, , c, w]) => `<polyline points="${v.map((q, i) => `${X(i).toFixed(1)},${Y(q).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}<line class="cr" y1="${y0}" y2="${y1}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip'), cr = box.querySelector('.cr'), order = L.slice().reverse();
+  const show = e => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - b.left - x0) / (x1 - x0) * (n - 1)))), px = X(i); cr.setAttribute('x1', px); cr.setAttribute('x2', px); cr.setAttribute('visibility', 'visible'); tip.hidden = false; tip.innerHTML = `<span class="mute">${esc(lab(i))}</span>` + order.map(([v, nm, c]) => `<div><u style="background:${c}"></u><b>${f(v[i])}</b><span class="mute">${esc(nm)}</span></div>`).join(''); tip.style.left = px > W / 2 ? 'auto' : px + 12 + 'px'; tip.style.right = px > W / 2 ? box.clientWidth - px + 12 + 'px' : 'auto'; };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show); svg.addEventListener('pointerleave', () => { tip.hidden = true; cr.setAttribute('visibility', 'hidden'); });
+}
+function boChart() {
+  const lv = S.bot.lv, nm = `Bot (${MR.BOT.lv[lv].name})`, L = [['gold', 'Gold', 'var(--ro-g)', 1.6], ['spx', 'S&P 500', 'var(--ro-a)', 1.6], [lv, 'Bot', 'var(--ro-r)', 3]], n = BO_BT.mid.length, f = v => v.toLocaleString('de-AT'), end = k => BO_BT[k][n - 1], mName = i => new Date(Date.UTC(2019, i, 15)).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  lineBox($('boChart'), L.map(([k, t, c, w]) => [BO_BT[k], t, c, w]), mName, [2019, 2021, 2023, 2025].map(y => [(y - 2019) * 12, String(y)]), `Verlauf von 1.000 Dollar seit Jänner 2019: ${nm}, Gold und S&P 500. Die Zahlen stehen in der Tabelle darunter.`);
+  const yr = (k, y) => { const a = y === 2019 ? 1000 : BO_BT[k][(y - 2019) * 12 - 1], b = BO_BT[k][Math.min(n - 1, (y - 2019) * 12 + 11)]; return Math.round((b / a - 1) * 100); }, pc = v => `<td class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${MR.sg(v, 0)} %</td>`, R = [[lv, nm, 'var(--ro-r)'], ['btc', 'Bitcoin halten', ''], ['spx', 'S&P 500 halten', 'var(--ro-a)'], ['gold', 'Gold halten', 'var(--ro-g)']], S0 = BO_ST[lv];
+  $('boTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1 000 $ seit 2019</th><th scope="col">Heute</th><th scope="col">pro Jahr</th><th scope="col">größter Rückgang</th></tr></thead><tbody>${R.map(([k, t, c]) => `<tr><th scope="row"><u style="background:${c || 'transparent'}"></u>${esc(t)}</th><td>${f(end(k))} $</td><td>${MR.sg(BO_ST[k][0], 0)} %</td><td class="${BO_ST[k][1] > 30 ? 'down' : ''}">−${BO_ST[k][1]} %</td></tr>`).join('')}</tbody></table><p class="small mute" style="margin:6px 0 0">Bitcoin fehlt im Bild, weil er sonst alles andere flach drückt.</p><div class="scroll" style="margin-top:14px"><table class="rot" style="min-width:560px"><thead><tr><th scope="col">Je Jahr</th>${Array.from({ length: 8 }, (_, i) => `<th scope="col">${2019 + i}</th>`).join('')}</tr></thead><tbody>${R.map(([k, t]) => `<tr><th scope="row">${esc(t.replace(/ \(.*| halten/, ''))}</th>${Array.from({ length: 8 }, (_, i) => pc(yr(k, 2019 + i))).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('boTxt').innerHTML = [`<b>Seit 2022 war es weniger:</b> ${MR.de(S0[4][0], 0)} % im Jahr bei höchstens ${S0[4][1]} % Rückgang. Bitcoin stand Ende 2026 ungefähr dort, wo er Anfang 2022 war.`,
+    `<b>Mehr als die Hälfte der Trades endete im Minus:</b> ${S0[3]} % waren im Plus. Ein Gewinner brachte im Schnitt +36 %, ein Verlierer −10 %. Rund ${S0[2]} Trades im Jahr.`,
+    '<b>Wenige große Trades machen den Gewinn:</b> Die besten 5 von 189 brachten mehr als die Hälfte. Wer einzelne auslässt, verpasst vielleicht genau diese.',
+    '<b>Es braucht Geduld:</b> Auf 12 Monate gesehen war er in 79 von 100 Fällen im Plus, im schlechtesten Fall mit −13 %. Einmal dauerte es über zwei Jahre bis zum nächsten Höchststand.',
+    '<b>Schnell reich macht er nicht:</b> Aus 500 $ werden in einem mittleren Jahr rund 600 $, in einem schlechten 450 $.',
+    '<b>Ehrlicher als früher:</b> Hier stand vorher ein Test mit +36 und +14 % im Jahr. Der nutzte die heutige Liste großer Coins und kleinere Gebühren und war deshalb zu gut. Jetzt zählen jede Woche die 10 größten Coins von damals, auch abgestürzte wie Terra (LUNA).'].map(x => `<li>${x}</li>`).join('');
+}
+$('boMk').innerHTML = `<thead><tr><th scope="col">Markt</th><th scope="col">Heute</th><th scope="col">größter Rückgang</th><th scope="col">Regeln im Plus</th></tr></thead><tbody>${BO_MK.map(([n, v, d, r]) => `<tr><th scope="row" style="font-weight:${r === 9 ? 600 : 400}">${esc(n)}</th><td class="${v > 1000 ? 'up' : 'down'}">${v.toLocaleString('de-AT')} $</td><td>−${d} %</td><td>${r} von 9</td></tr>`).join('')}</tbody>`;
+// Stand vom Server. Kurse: Live-Kurse der Watchlist, sonst die letzten Tageskurse
+const amt0 = v => amt(v).replace(/,00(?= )/, '');
+const botPx = () => { const p = {}, R = (S.trend && S.trend.res) || {}, sp = rotData().px.A; for (const s of MR.TRADE) { const tk = S.tick[s + 'USDT'], v = tk && +tk.lastPrice > 0 ? +tk.lastPrice : R[s] && R[s].price; if (v > 0) p[s] = v; } if (sp > 0) p.SP500 = sp; return p; };
+function renderBot() {
+  const c = S.bot, box = $('boBox'), top = $('tdBot'), Z = srvOn() && S.remote && S.remote.state, z = Z && Z.bot && Z.bot.id === c.id ? Z.bot : null, act = document.activeElement, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' }), pm = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + amt(Math.abs(x)), pct = x => MR.sg(x * 100, 1) + ' %', L = MR.BOT.lv[c.lv];
+  if ($('boAmt') !== act) $('boAmt').value = Math.round(fromUsd(c.amt)); $('boLv').value = c.lv; if (![...$('boFee').options].some(o => +o.value === c.fee)) $('boFee').add(new Option(MR.de(c.fee, 2) + ' %', String(c.fee))); $('boFee').value = String(c.fee); $('boOn').textContent = c.on ? 'Pause' : 'Weiter handeln';
+  $('boR').textContent = MR.de(L.r * 100, L.r < 0.01 ? 1 : 0); $('boCap').textContent = Math.round(L.cap * 100); $('boB').textContent = Math.round(L.b * 100);
+  { const T = BO_ST[c.lv]; $('boLvTxt').textContent = `Im Test seit 2019: rund ${MR.de(T[0], 0)} % im Jahr mit höchstens ${T[1]} % Rückgang, seit 2022 rund ${MR.de(T[4][0], 0)} % im Jahr. Keine Garantie.${c.lv === 'high' ? ' Seit 2022 brachte „Mutig“ nicht mehr als „Ausgewogen“, nur größere Rückgänge.' : ''}`; }
+  const res = S.trend && S.trend.res, rot = Z && Z.rot && Z.rot.w === MR.rotWeek(Date.now()) ? Z.rot : { st: { G: S.rotK.G || (Z && Z.rot && Z.rot.st.G) || null, A: S.rotK.A || (Z && Z.rot && Z.rot.st.A) || null } }, W = res ? MR.botWait(z || { pos: {} }, res, rot) : [];
+  $('boWait').innerHTML = W.length ? W.map(x => `<li><span class="dot ${x.c}"></span><span><b>${esc(x.name)}:</b> ${esc(x.text)}</span></li>`).join('') : '<li><span class="dot grey"></span><span class="mute">Kurse werden geladen …</span></li>';
+  const none = (cl, t, txt) => { box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`; for (const id of ['boKpi', 'boLive']) $(id).hidden = true; $('boPos').innerHTML = '<li class="mute">Noch keine.</li>'; $('boLog').innerHTML = '<p class="small mute">Noch keine abgeschlossenen Trades.</p>'; $('boRd').innerHTML = ''; $('boRdN').textContent = ''; top.hidden = true; };
+  if (!srvOn()) return none('', 'Der Bot läuft auf deinem Server', 'Verbinde die App unten bei „Einstellungen“, dann siehst du hier seinen Kontostand und seine Trades.');
+  if (!z) return none(S.pulled ? 'yellow' : '', S.pulled ? `Startet mit ${amt0(c.amt)} Spielgeld` : 'Bot wird geladen …', S.pulled ? 'Der Server übernimmt das innerhalb von 15 Minuten.' : '');
+  const V = MR.botView(z, botPx()), P = V.pos, last = z.log[0], neu = z.ev.filter(e => Date.now() - e.t < 864e5);
+  const [cl, t, txt] = !c.on ? ['', 'Pause', 'Er kauft nichts Neues. Offene Trades verkauft er weiter nach der Regel.'] : neu.length ? ['green', `Zuletzt: ${neu.slice(0, 3).map(e => `${MR.botName(e.s)} ${e.k === 'buy' ? 'gekauft' : 'verkauft'}`).join(', ')}`, `Geprüft wird jede Nacht kurz nach 1 Uhr.`] : P.length ? ['green', `${P.length} ${P.length === 1 ? 'Trade' : 'Trades'} offen, heute nichts zu tun`, 'Geprüft wird jede Nacht kurz nach 1 Uhr.'] : ['yellow', 'Wartet, gerade ist kein Trade offen', 'Er kauft erst, wenn ein Aufwärtstrend beginnt. Geprüft wird jede Nacht kurz nach 1 Uhr.'];
+  box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`;
+  $('boKpi').hidden = false; $('boKpi').innerHTML = [['Kontostand', amt0(V.total), ''], [`Gewinn seit ${dt(z.t0)}`, `${pm(V.g)}`, V.g > 0.005 ? 'up' : V.g < -0.005 ? 'down' : ''], ['Gebühren', amt(V.fees), ''], ['Trades beendet', `${V.n}${V.n ? ` (${V.win} im Plus)` : ''}`, '']].map(([a, b, k]) => `<div><span>${esc(a)}</span><b class="${k}">${esc(b)}</b></div>`).join('');
+  $('boPos').innerHTML = P.length ? P.map(x => `<li><div class="hd"><b>${esc(x.name)}</b><span class="mute small">seit ${esc(dt(x.t))}</span><span class="${x.r > 0 ? 'up' : x.r < 0 ? 'down' : ''}">${pct(x.r)}</span></div><p>${esc(amt(x.v))}, gekauft zu ${esc(usdPx(x.e))}. ${x.st ? `Stop ${esc(usdPx(x.st))}, gilt zum Tagesschluss.` : 'Verkauf nach einem Wochenschluss unter der 200-Tage-Linie.'}</p>${x.coin && !S.trades.some(q => q.sym === x.s) ? `<button type="button" class="lnk" data-take="${esc(x.s)}" style="padding:0">Habe ich nachgekauft</button>` : ''}</li>`).join('') : '<li class="mute">Keine. Der Bot wartet auf den nächsten Aufwärtstrend.</li>';
+  $('boLog').innerHTML = z.log.length ? `<div class="scroll"><table class="rot"><thead><tr><th scope="col">Wert</th><th scope="col">Kauf</th><th scope="col">Verkauf</th><th scope="col">Ergebnis</th><th scope="col">nach Gebühren</th></tr></thead><tbody>${z.log.slice(0, 20).map(x => `<tr><th scope="row">${esc(MR.botName(x.s))}</th><td>${dt(x.t0)}</td><td>${dt(x.t1)}</td><td class="${x.r > 0 ? 'up' : 'down'}">${pct(x.r)}</td><td class="${x.g > 0 ? 'up' : 'down'}">${esc(pm(x.g))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small mute">Noch keine abgeschlossenen Trades.</p>';
+  const Q = MR.botReady(z, V, Date.now(), c.lv); $('boRdN').textContent = `${Q.n} von ${Q.L.length}`; $('boRd').innerHTML = Q.L.map(x => `<li><span class="dot ${x.ok ? 'green' : 'grey'}"></span><span>${esc(x.text)}</span></li>`).join('');
+  const E = z.eq, live = $('boLive'); live.hidden = E.length < 10; if (!live.hidden) { const dd = i => new Date(E[i][0] * 864e5).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }); lineBox(live, [[E.map(() => fromUsd(z.start)), 'Start', 'var(--mute)', 1.2], [E.map(x => fromUsd(x[1])), 'Bot', 'var(--ro-r)', 3]], dd, [[0, dd(0)], [E.length - 1, dd(E.length - 1)]], 'Kontostand des Bots seit dem Start'); }
+  top.hidden = false; top.innerHTML = `<span class="dot ${cl || 'grey'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Trading-Bot (Spielgeld):</b> ${esc(amt0(V.total))} (${pct(V.r)}), ${P.length ? `${P.length} ${P.length === 1 ? 'Trade' : 'Trades'} offen` : c.on ? 'wartet' : 'Pause'} <a href="#bot" style="white-space:nowrap">Ansehen</a>`;
+  if (S.boLvD !== c.lv) { S.boLvD = c.lv; boChart(); }
+}
+const botSave = msg => { S.bot = MR.cleanBot(S.bot); store.set('bot', S.bot); touched(); if (msg != null) $('boMsg').textContent = msg; renderBot(); };
+$('boBt').addEventListener('toggle', () => { if ($('boBt').open) boChart(); });
+{ let t = null; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if ($('boBt').open) boChart(); renderBot(); }, 220); }); }
+$('boLv').addEventListener('change', e => { S.bot.lv = e.target.value; botSave('Gilt ab dem nächsten Trade.'); });
+$('boFee').addEventListener('change', e => { S.bot.fee = +e.target.value; botSave('Gilt ab dem nächsten Trade.'); });
+$('boAmt').addEventListener('change', () => { $('boMsg').textContent = 'Tippe auf „Neu starten“, damit der Bot mit diesem Betrag beginnt.'; });
+$('boOn').addEventListener('click', () => { S.bot.on = !S.bot.on; botSave(S.bot.on ? 'Er handelt wieder.' : 'Pause: Er kauft nichts Neues.'); });
+$('boNew').addEventListener('click', () => {
+  const v = toUsd(+$('boAmt').value || 0); if (!(v >= 20)) { $('boMsg').textContent = `Bitte mindestens ${amt0(20)} eintragen, ab etwa ${amt0(100)} ist es sinnvoll.`; return; }
+  if (!confirm(`Bot neu starten mit ${amt0(v)} Spielgeld? Kontostand und Trades beginnen wieder bei null.`)) return; S.bot = { ...S.bot, amt: v, id: Date.now(), on: true }; botSave(v < 99 ? 'Neu gestartet. Bei so kleinen Beträgen lässt er Trades unter 5 $ aus.' : 'Neu gestartet.');
 });
 // ---------- Meine offenen Trades ----------
 const usdPx = v => MR.pxT(v), amt = usd => { const v = toCur(usd); return v.toLocaleString('de-AT', { maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0, minimumFractionDigits: Math.abs(v) < 100 ? 2 : 0 }).replace(/^-/, '−') + (S.cur === 'EUR' && S.eur ? ' €' : ' $'); };
@@ -1592,7 +1682,7 @@ ${ch ? `<p class="small">Chance in den nächsten 24 Stunden: ${esc(ch)}</p>` : '
 <div class="tcb">${x.newStop ? `<button type="button" class="btnp" data-tstop="${esc(x.id)}" data-v="${x.newStop}">Stop ${esc(usdPx(x.newStop))} übernehmen</button>` : ''}${x.act === 'touched' || (x.act === 'wait' || x.act === 'target') ? `<button type="button" data-topen="${esc(x.id)}">Ist noch offen</button>` : ''}<button type="button" data-tedit="${esc(x.id)}">Ändern</button><button type="button" data-tclose="${esc(x.id)}">Geschlossen</button></div></article>`;
   }).join('');
 }
-const tradeSave = msg => { S.trades = MR.cleanTrades(S.trades); store.set('trades', S.trades); touched(); if (msg != null) $('taMsg').textContent = msg; renderTrades(); renderTrend(); };
+const tradeSave = msg => { S.trades = MR.cleanTrades(S.trades); store.set('trades', S.trades); touched(); if (msg != null) $('taMsg').textContent = msg; renderTrades(); renderBot(); };
 const srvHint = () => srvOn() ? '' : ' Damit auch das Abend-Update deine Trades kennt, verbinde die App unten bei „Einstellungen“ mit deinem Server.';
 function tradeForm(t) {
   S.tEdit = t ? t.id : null; $('trFormT').textContent = t ? `${MR.tName(t.sym)} ändern` : 'Trade eintragen'; $('taOk').textContent = t ? 'Speichern' : 'Eintragen'; $('taCancel').hidden = !t;
@@ -1622,10 +1712,9 @@ $('trCards').addEventListener('click', e => {
   else if (b.dataset.tedit) { tradeForm(t); $('trFormT').scrollIntoView({ block: 'start' }); }
   else if (confirm(`${MR.tName(t.sym)} ${t.dir === 1 ? 'Long' : 'Short'} aus der Liste nehmen? Nur in der App, bei der Börse schließt du selbst.`)) { S.trades = S.trades.filter(x => x.id !== id); if (S.tEdit === id) tradeForm(null); tradeSave(`${MR.tName(t.sym)} ist aus der Liste.`); }
 });
-$('trTodo').addEventListener('click', e => {
-  const b = e.target.closest('[data-take]'); if (!b) return; const sym = b.dataset.take, x = S.trend && S.trend.res && S.trend.res[sym]; if (!x || !x.e) return;
-  const z = x.code === 'entry' ? MR.trendSize(x.e, x.s0, S.acct) : null;
-  S.trades = [...S.trades, { id: `${sym}-${Date.now()}`, sym, dir: 1, e: MR.tick(x.e), stop: MR.tick(x.code === 'entry' ? x.s0 : x.stop), s0: MR.tick(x.s0), target: null, qty: z ? +z.qty.toPrecision(4) : null, t: Date.now(), ts: Date.now(), src: 'trend' }];
+$('boPos').addEventListener('click', e => {
+  const b = e.target.closest('[data-take]'); if (!b) return; const sym = b.dataset.take, Z = S.remote && S.remote.state && S.remote.state.bot, q = Z && Z.pos[sym]; if (!q) return;
+  S.trades = [...S.trades, { id: `${sym}-${Date.now()}`, sym, dir: 1, e: MR.tick(q.e), stop: MR.tick(q.st), s0: MR.tick(q.s0), target: null, qty: +q.q.toPrecision(4), t: Date.now(), ts: Date.now(), src: 'trend' }];
   tradeSave(`${MR.tName(sym)} Long eingetragen. Stimmen Einstieg, Stop oder Menge nicht genau, tippe auf „Ändern“.${srvHint()}`); ensureOut(sym); $('trades').scrollIntoView({ block: 'start' });
 });
 
@@ -1978,7 +2067,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten

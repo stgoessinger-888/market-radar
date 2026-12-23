@@ -31,12 +31,13 @@ const MR = globalThis.MR;
   MR.zoneCalc(dz, { btc: true, mvrv: 1.2, puell: 0.8 }); MR.cmMetrics(Array.from({ length: 366 }, (_, i) => ({ time: '2026-01-01', CapMVRVCur: '1.2', IssTotUSD: String(20 + i % 7) })));
   { const c = { BTC: MR.altStat(dz.slice(-140)) }; for (const a of MR.ALT.A) c[a.s] = MR.altStat(dz.slice(-140)); const f = MR.cleanRot({ amt: 1000 }), st = { B: MR.rotStat(dz.slice(-420)), G: null, A: null }, px = { B: 1, G: 1, A: 1, X: { SUI: 1 } }; for (let j = 0; j < 3; j++) { const M = MR.rotMoves(MR.rotPlan(st, false, f), f, px, MR.altPlan(c, f)); MR.rotDone(f, M, px, 1); } }
   const rg = MR.btcRegime(dz.slice(-420)); for (let j = 0; j < 3; j++) MR.trendPlan({ BTC: MR.trendTrade(dz.slice(-420), { btc: rg, now: 1e13 }), PAXG: MR.trendTrade(dz.slice(-420), { gold: true, now: 1e13 }) });
+  { const x = MR.trendTrade(dz.slice(-420), { btc: rg, now: 1e13 }), res = Object.fromEntries(MR.TRADE.map(s => [s, { ...x, brk: true }])), rot = { w: 1, st: { G: { p: 2, sma: 1 }, A: { p: 1, sma: 2 } } }; let z = MR.botNew({}, 0); for (let j = 1; j < 4; j++) { const D = MR.botData(res, { ...rot, w: j }, { G: 1, A: 1 }); D.day = j; z = MR.botStep(z, {}, D, j).z; } MR.botReady(z, MR.botView(z, {}), 1, 'mid'); MR.botWait(z, res, rot); }
   { const O = MR.outlook(dz.slice(-720), { now: dz[dz.length - 1].t + 72e6 }), tr = MR.cleanTrades([{ sym: 'BTC', dir: 1, e: O.price * 0.8, stop: O.price * 0.75 }, { sym: 'ETH', dir: -1, e: O.price }]); for (const t of tr) MR.tradeCheck(t, O, { amp: { total: 0.2, verdict: { label: 'x' } }, t4: 1, news: MR.newsFor(items, MR.meta('BTC'), 1), ev: MR.agenda(0, 4e12) }); MR.newsTop(items, 1, ['BTC']); MR.kurz(O.lo); }
   MR.crashPlan(MR.cleanSpot({ crash: 100 }), { BTC: 5e4, ETH: 2e3 }); MR.crashStage('BTC', 5e4, 4e4); MR.crashRef(1, 2);
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.14';
+const VERSION = '2026-12-23.15';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD', TAO: 'TAOUSD', RENDER: 'RENDERUSD', VVV: 'VVVUSD', ONDO: 'ONDOUSD', CC: 'CCUSD', HYPE: 'HYPEUSD', SKY: 'SKYUSD', JUP: 'JUPUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -185,10 +186,10 @@ async function tgSend(B, env, chat, text) {
   }
 }
 // Befehle, die Telegram im Menü neben dem Textfeld anzeigt
-const CMDS = [['ausblick', 'Abend-Update sofort: Prognose und Check deiner Trades'], ['crash', 'Kaufkurse für einen Flash Crash'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was die Nachrichten bedeuten']];
+const CMDS = [['ausblick', 'Abend-Update sofort: Prognose und Check deiner Trades'], ['crash', 'Kaufkurse für einen Flash Crash'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was die Nachrichten bedeuten']];
 async function tgPoll(B, env, tg, state) {
   if (!env.TELEGRAM_TOKEN) return { changed: false, error: 'Kein Telegram-Schlüssel hinterlegt' };
-  let changed = false, ask = null, crash = false, rot = false;
+  let changed = false, ask = null, crash = false, rot = false, bot = false;
   const j = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?offset=${(tg.offset || 0) + 1}&timeout=0&allowed_updates=%5B%22message%22%5D`);
   if (!tg.bot) { try { const me = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getMe`); tg.bot = me.result && me.result.username; changed = true; } catch (e) {} }
   if (tg.cmds !== CMDS.length) { tg.cmds = CMDS.length; changed = true; try { await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/setMyCommands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commands: CMDS.map(([command, description]) => ({ command, description })) }) }); } catch (e) {} }
@@ -207,9 +208,10 @@ async function tgPoll(B, env, tg, state) {
     else if (['/ausblick', '/abend', '/morgen'].includes(cmd)) ask = 'eve';
     else if (cmd === '/crash') crash = true;
     else if (cmd === '/rotation') rot = true;
+    else if (cmd === '/bot') bot = true;
     else await tgSend(B, env, m.chat.id, helpText());
   }
-  return { changed, ask, crash, rot };
+  return { changed, ask, crash, rot, bot };
 }
 const ICON = { long: '🟢', short: '🔴', exit: '🟠', hold: '🔵', wait: '🟡', pause: '⛔', nodata: '⚪' };
 function statusText(st, env) {
@@ -235,9 +237,10 @@ function helpText() {
     '🎯 Eigene Trades: Sobald der Kurs deinen Stop oder dein Ziel erreicht, kommt innerhalb von 15 Minuten eine Nachricht.',
     '⚡ Flash Crash: Jede Minute wird geprüft, ob Bitcoin oder ein anderer Wert aus deinem Plan abstürzt. Dann kommt sofort eine Nachricht mit dem Kaufplan.',
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
+    '🤖 Trading-Bot: kauft und verkauft selbst, aber nur mit Spielgeld. Seine Trades stehen im Daily Update.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
-    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort (kommt innerhalb von 15 Minuten)', '/crash – deine Kaufkurse für einen Flash Crash', '/rotation – wohin mit dem Geld: Bitcoin, Gold, Aktien oder USDC', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
+    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort (kommt innerhalb von 15 Minuten)', '/crash – deine Kaufkurse für einen Flash Crash', '/rotation – wohin mit dem Geld: Bitcoin, Gold, Aktien oder USDC', '/bot – Kontostand und Trades vom Trading-Bot (Spielgeld)', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
 }
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
@@ -326,7 +329,7 @@ async function zoneOne(sym, now, src) {
   if (Z.error) return null;
   return { zone: Z.zone, label: Z.label, c: Z.c, buyN: Z.buyN, buyMax: Z.buyMax, need: Z.need, hotN: Z.hotN, hotMax: Z.hotMax, price: Z.price, onchain: Z.onchain, mvrv: Z.mvrv, puell: Z.puell, buy: Z.buy.map(x => ({ name: x.name, on: x.on, value: x.value, thr: x.thr })), hot: Z.hot.filter(x => x.on).map(x => x.name) };
 }
-// Trend-Trades: Tageskerzen von Gold und den großen Coins, einmal am Tag nach Tagesschluss
+// Trend-Regel: Tageskerzen von Gold und den 10 größten Coins, einmal am Tag nach Tagesschluss (Grundlage für den Trading-Bot)
 async function trendTask(syms, now, src, regime) {
   const B = budget(syms.length * 2 + 1), out = {};
   await Promise.all(syms.map(async sym => {
@@ -424,14 +427,8 @@ function dailyText(o) {
     for (const x of act.slice(0, 6)) todo.push(`${tradeHead(x)}: <b>${esc(x.label)}</b>\n    ${esc(x.text)}`);
     if (rest.length) todo.push(`🟢 Laufen lassen: ${rest.map(x => `${esc(x.name)} ${x.side}${x.r != null ? ` ${MR.sg(x.r, 1)} R` : ''}`).join(', ')}`);
   }
-  // 3. Trend-Trades mit Tageskerzen (Gold und die großen Coins)
-  const TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, acct = o.acct || {}, own = new Set((o.checks || []).filter(x => x.src === 'trend').map(x => x.sym)); // eingetragene Trend-Trades stehen schon oben
-  if (TP) {
-    for (const x of TP.exit.filter(x => !own.has(x.sym)).slice(0, 4)) todo.push(`🟠 <b>Trend-Trade schließen: ${esc(x.name)}</b>, falls du ihn hast. Der Trend ist gebrochen (Ergebnis laut Regel ${MR.sg(x.last ? x.last.r : 0, 1)} R).`);
-    for (const x of TP.entry) { const z = MR.trendSize(x.e, x.s0, acct); todo.push(`🟢 <b>Trend-Trade eröffnen: ${esc(x.name)} Long</b>\n    Einstieg etwa ${usd(x.price)} · Stop ${usd(x.s0)}${z ? ` · Größe höchstens ${mon(z.value)} (${de(z.risk, 1)} % Risiko auf ${mon(acct.acc)} Konto)` : ''} · kein Hebel`); }
-    const op = TP.open.filter(x => !own.has(x.sym)); if (op.length) todo.push(`📈 Offen laut Trend-Regel, Stop nachziehen: ${op.slice(0, 5).map(x => `${esc(x.name)} ${MR.sg(x.r, 1)} R, Stop ${usd(x.stop)}`).join(' · ')}`);
-    if (!TP.entry.length && !TP.exit.length) todo.push(`⚪ <b>Trading: heute nichts Neues.</b> Kein Trend-Signal bei Gold und den ${TP.n - 1} großen Coins.${TP.btcUp === false ? ' Bitcoin liegt unter seiner 200-Tage-Linie, deshalb sind neue Coin-Trades gesperrt.' : ''}`);
-  }
+  // 3. Trading-Bot (Spielgeld): was er in der Nacht gehandelt hat und wie er steht
+  if (o.bot) todo.push(botText(o.bot, o.botCfg, cache, { eur, since: cache.botSeen || 0, monday: o.monday, now, env }).join('\n    '));
   for (const c of (coins || []).filter(c => c.code === 'exit' && !(o.checks || []).some(x => x.sym === MR.TSYM(c.sym))).slice(0, 3)) todo.push(`🟠 Deine Position <b>${esc(c.name)}</b>: ${esc(c.label)}`);
   const setups = (coins || []).filter(c => c.code === 'long' || c.code === 'short').sort((x, y) => (y.total || 0) - (x.total || 0));
   if (setups.length) todo.push(`👀 Kurzfristige Signale, nur zum Beobachten: ${setups.slice(0, 5).map(c => `${esc(c.name)} ${c.code === 'short' ? 'Short' : /Kauf/.test(c.label) ? 'Kauf' : 'Long'} (${c.total})`).join(', ')}`);
@@ -518,14 +515,11 @@ function eveText(o) {
 
   // 4. Was die Regeln morgen prüfen
   L.push('', '<b>📋 Deine Regeln morgen</b>');
-  const z = cache.zone, TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, next = sp.doneT ? sp.doneT + 7 * 864e5 : 0;
+  const z = cache.zone, next = sp.doneT ? sp.doneT + 7 * 864e5 : 0;
   if (z) L.push(z.zone === 'buy' || z.zone === 'strong' ? `• Spot: Bitcoin ist in der Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen). ${next > now + 12 * 3600e3 ? `Nächster Nachkauf frühestens ${esc(dayName(next, { weekday: 'long', day: 'numeric', month: 'long' }))}.` : 'Nachkauf ist möglich, Betrag und Bestätigung kommen um ' + (st.notify.dailyHour == null ? 7 : st.notify.dailyHour) + ' Uhr.'}` : z.zone === 'hot' ? `• Spot: Bitcoin ist überhitzt (${z.hotN} von ${z.hotMax} Hoch-Signalen). Nicht nachkaufen, Teilgewinn prüfen.` : `• Spot: keine Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen, nötig sind ${z.need}).`);
-  if (TP) {
-    const g = TP.all.find(x => x.sym === 'PAXG'), gd = g && O.PAXG && g.code === 'out' ? g.hi55 / O.PAXG.price - 1 : null, near = TP.near.filter(x => x.sym !== 'PAXG').slice(0, 3);
-    if (TP.btcUp === false) L.push('• Trend-Trades: neue Coin-Trades bleiben gesperrt, solange Bitcoin unter seiner 200-Tage-Linie liegt.');
-    else if (near.length) L.push(`• Trend-Trades: nah am Ausbruch sind ${near.map(x => `${esc(x.name)} (ab ${K(x.hi55)} $)`).join(', ')}.`);
-    if (gd != null) L.push(gd > 0 ? `• Gold: Ausbruch ab ${K(g.hi55)} $, es fehlen ${de(gd * 100, 1)} %.${g.up200 ? '' : ' Außerdem muss Gold über seiner 200-Tage-Linie liegen.'}` : `• Gold liegt gerade über seinem 55-Tage-Hoch. Entscheidend ist der Tagesschluss um ${MR.closeAt(now)}.`);
-    if (TP.open.length && !trades.length) L.push(`• Laut Trend-Regel offen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} (Stop ${usd(x.stop)})`).join(', ')}.`);
+  if (o.bot) {
+    const open = Object.entries(o.bot.pos); if (open.length) L.push(`• Bot (Spielgeld) hat offen: ${open.map(([s, q]) => `${esc(MR.botName(s))}${q.st ? ` (Stop ${MR.pxT(q.st)} zum Tagesschluss um ${MR.closeAt(now)})` : ''}`).join(', ')}.`);
+    for (const x of MR.botWait(o.bot, cache.trend && cache.trend.res, cache.rot).filter(x => x.c !== 'grey' && !(x.k !== 'C' && x.c === 'green'))) L.push(`• Bot, ${x.name}: ${esc(x.text)}`);
   }
 
   // 5. Flash Crash: Kaufkurse und was aus den letzten Crash-Käufen wurde
@@ -598,6 +592,31 @@ function rotText(I, o) {
   if (o.full || (M.core && cfg.h)) for (const x of plan.rows) L.push(`${{ green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' }[MR.rotWhy(x).c]} ${esc(x.name)}: ${esc(MR.rotWhy(x).text)}`);
   const al = o.full || o.monday || !cfg.h || M.moves.some(m => m.k === 'X') ? altLine(I, o) : null; if (al) L.push(al);
   if (o.full) L.push('', 'Neu geprüft wird jeden Montag, die Nachricht kommt mit dem Daily Update.', `<a href="${esc(o.env.APP_URL)}#rotation">App öffnen</a> · Keine Garantie, keine Anlageberatung.`);
+  return L;
+}
+
+// ---------- Trading-Bot (Spielgeld) ----------
+// Speicher 'bot': Konto, offene und letzte Trades. Handelt höchstens einmal am Tag, kurz nach Tagesschluss (0 Uhr UTC), Gold und Aktien einmal pro Woche
+const botPx = cache => { const p = {}, sp = ((cache.macro && cache.macro.items) || []).find(x => x.id === 'SP500'); for (const [s, x] of Object.entries((cache.trend && cache.trend.res) || {})) if (x && x.price > 0) p[s] = x.price; if (sp && sp.v > 0) p.SP500 = sp.v; return p; };
+function botTick(old, cache, cfg, now) {
+  const T = cache.trend; let z = old, changed = false; if (!z || z.v !== 1 || z.id !== cfg.id) { z = MR.botNew(cfg, now); changed = true; }
+  if (!T || T.v !== 3 || T.day !== new Date(now).toISOString().slice(0, 10)) return { z, changed }; // nur mit frischen Kursen handeln
+  const p = botPx(cache), r = MR.botStep(z, cfg, MR.botData(T.res, cache.rot, { G: p.PAXG, A: p.SP500 }), now); return { z: r.z, changed: changed || r.changed };
+}
+// since: Trades seit der letzten Nachricht, monday: Wochenstand, full: Antwort auf /bot
+function botText(z, cfg, cache, o) {
+  const V = MR.botView(z, botPx(cache)), c = MR.cleanBot(cfg), mon = x => { const v = o.eur ? x / o.eur : x; return de(v, Math.abs(v) < 100 ? 2 : 0) + (o.eur ? ' €' : ' $'); }, pm = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + mon(Math.abs(x)), L = [];
+  const W = MR.botWait(z, cache.trend && cache.trend.res, cache.rot), stand = `Kontostand ${mon(V.total)} (${MR.sg(V.r * 100, 1)} % seit ${viennaParts(z.t0).label})`;
+  const zeile = e => e.k === 'buy' ? `🤖 <b>Bot kauft ${esc(MR.botName(e.s))}</b> (Spielgeld): ${mon(e.v)} zu ${MR.pxT(e.p)}. ${e.st ? `Stop ${MR.pxT(e.st)} (${MR.sg((e.st / e.p - 1) * 100, 1)} %), gilt zum Tagesschluss.` : 'Verkauft wird erst nach einem Wochenschluss unter der 200-Tage-Linie.'}` : `🤖 <b>Bot verkauft ${esc(MR.botName(e.s))}</b> (Spielgeld) zu ${MR.pxT(e.p)}: ${MR.sg(e.r * 100, 1)} %, ${pm(e.g)} nach Gebühren. Grund: ${esc(MR.BOT_WHY[e.why] || 'Regel')}.`;
+  const neu = o.full ? [] : (z.ev || []).filter(e => e.t > o.since).slice(0, 10).reverse(), offen = V.pos.map(x => `${esc(x.name)} ${MR.sg(x.r * 100, 1)} %${o.full && x.st ? ` (Stop ${MR.pxT(x.st)})` : ''}`);
+  if (o.full) L.push('🤖 <b>Trading-Bot (Spielgeld)</b>', `${stand}.`, V.pos.length ? `Offen: ${offen.join(', ')}.` : 'Gerade ist kein Trade offen.', `Bisher ${V.n} abgeschlossene Trades${V.n ? `, ${V.win} davon im Plus` : ''}, Gebühren ${mon(V.fees)}.`, '');
+  else if (neu.length) L.push(...neu.map(zeile), `${stand}${offen.length ? `, offen: ${offen.join(', ')}` : ''}.`);
+  else L.push(`🤖 <b>Bot (Spielgeld): heute kein Trade.</b> ${stand}${offen.length ? `, offen: ${offen.join(', ')}` : ''}.`);
+  if (!c.on) L.push('Der Bot macht Pause: Er kauft nichts Neues, bis du ihn in der App wieder einschaltest.');
+  else if (o.full || o.monday) L.push(...(o.full ? ['<b>Worauf er wartet</b>'] : []), ...W.map(x => `• ${x.name}: ${esc(x.text)}`));
+  else if (!neu.length && !V.pos.some(x => x.coin) && W[0]) L.push(`Coins: ${esc(W[0].text)}`);
+  if (o.full || (o.monday && V.n)) { const R = MR.botReady(z, V, o.now, c.lv); L.push(...(o.full ? ['', `<b>Läuft er wie im Test?</b> ${R.n} von ${R.L.length} Punkten erfüllt`, ...R.L.map(x => `${x.ok ? '✅' : '▫️'} ${esc(x.text)}`)] : [`Läuft er wie im Test? ${R.n} von ${R.L.length} Punkten erfüllt.`])); }
+  if (o.full) L.push('', `Der Bot bewegt kein echtes Geld. <a href="${esc(o.env.APP_URL)}#bot">App öffnen</a> · Keine Garantie, keine Anlageberatung.`);
   return L;
 }
 
@@ -723,6 +742,7 @@ function cleanSettings(s) {
   o.strat = MR.cleanStrat(o.strat);
   o.spot = MR.cleanSpot(MR.migrateSpot(o.spot));
   o.rot = MR.cleanRot(o.rot);
+  o.bot = MR.cleanBot(o.bot);
   o.updated = +o.updated || 0;
   return o;
 }
@@ -739,14 +759,14 @@ async function run(env, now = Date.now(), ctx = null) {
     if (T) return T[name](...args);
     return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : checkTask(args[0], args[1], args[2]);
   };
-  const [settings, cache, tg, prev, log] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', [])]);
+  const [settings, cache, tg, prev, log, bot0] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'bot', null)]);
   const st = cleanSettings(settings), errors = [];
   const N = st.notify;
   cache.htf = cache.htf || {}; cache.warned = cache.warned || {};
 
   // Telegram-Befehle
   let tgChanged = false;
-  try { const q = await tgPoll(B, env, tg, prev); tgChanged = q.changed; if (q.ask) cache.askEve = now; if (q.crash && tg.owner) { const C = await kvGet(env, 'crash', null); await tgSend(B, env, tg.owner.id, crashPlanText(st, C, st.cur === 'EUR' ? await quotes(B, ['BTC']) : null, env)); } if (q.rot && tg.owner) { const I = rotInfo(cache, st); await tgSend(B, env, tg.owner.id, I ? rotText(I, { full: true, eur: st.cur === 'EUR' ? (await quotes(B, ['BTC'])).EUR : null, env }).join('\n') : 'Die Rotation wird gerade berechnet. Versuch es in 15 Minuten noch einmal.'); } } catch (e) { errors.push('Telegram: ' + e.message); }
+  try { const q = await tgPoll(B, env, tg, prev); tgChanged = q.changed; if (q.ask) cache.askEve = now; if (q.crash && tg.owner) { const C = await kvGet(env, 'crash', null); await tgSend(B, env, tg.owner.id, crashPlanText(st, C, st.cur === 'EUR' ? await quotes(B, ['BTC']) : null, env)); } if (q.rot && tg.owner) { const I = rotInfo(cache, st); await tgSend(B, env, tg.owner.id, I ? rotText(I, { full: true, eur: st.cur === 'EUR' ? (await quotes(B, ['BTC'])).EUR : null, env }).join('\n') : 'Die Rotation wird gerade berechnet. Versuch es in 15 Minuten noch einmal.'); } if (q.bot && tg.owner) await tgSend(B, env, tg.owner.id, bot0 && cache.trend ? botText(bot0, st.bot, cache, { full: true, now, eur: st.cur === 'EUR' ? (await quotes(B, ['BTC'])).EUR : null, env }).join('\n') : 'Der Bot startet gerade. Versuch es in 15 Minuten noch einmal.'); } catch (e) { errors.push('Telegram: ' + e.message); }
   const chat = tg.owner && tg.owner.id;
   const vp = viennaParts(now), dHour = N.dailyHour != null ? N.dailyHour : 7, daily = chat && N.report !== false && vp.hour >= dHour && cache.reportDay !== vp.day;
   const eveDue = chat && N.eve !== false && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.eveDay !== vp.day, eve = !daily && (eveDue || !!(chat && cache.askEve)), busy = daily || eve;
@@ -870,16 +890,16 @@ async function run(env, now = Date.now(), ctx = null) {
     macro: cache.macro ? cache.macro.items : [], fg: cache.fg || null, newsT: cache.news ? cache.news.t : null, amp: cache.amp || null, zone: cache.zone || null
   };
 
-  // Trend-Trades einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
+  // Trend-Regel einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
   const uday = new Date(now).toISOString().slice(0, 10), tt = cache.trendTry && cache.trendTry.day === uday ? cache.trendTry.n : 0;
   let slow = false; // je Durchlauf nur eine der beiden großen Rechnungen
-  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 2) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
+  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 3) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
     cache.trendTry = { day: uday, n: tt + 1 }; slow = true;
     try {
       const reg = await task('regime', now, cache.src), G = []; for (let i = 0; i < MR.TRADE.length; i += 5) G.push(MR.TRADE.slice(i, i + 5));
       const res = Object.assign({}, ...await Promise.all(G.map(g => task('trend', g, now, cache.src, reg).catch(() => ({}))))), n = Object.values(res).filter(x => x.code !== 'nodata').length;
-      if (n >= 5) cache.trend = { day: uday, t: now, v: 2, res }; else errors.push('Trend-Trades: zu wenig Kurse');
-    } catch (e) { errors.push('Trend-Trades: ' + e.message); }
+      if (n >= 8 && res.BTC && res.BTC.code !== 'nodata') cache.trend = { day: uday, t: now, v: 3, res }; else errors.push(`Trend-Regel: nur ${n} von ${MR.TRADE.length} Kursen`);
+    } catch (e) { errors.push('Trend-Regel: ' + e.message); }
     state.errors = errors.slice(0, 12);
   }
   state.trend = cache.trend || null;
@@ -896,6 +916,9 @@ async function run(env, now = Date.now(), ctx = null) {
   }
   state.alt = cache.alt || null;
   rotCheck(cache, now); state.rot = cache.rot || null;
+  // Trading-Bot (Spielgeld)
+  let bot = bot0, botNeu = false; try { const q = botTick(bot0, cache, st.bot, now); bot = q.z; botNeu = q.changed; } catch (e) { errors.push('Bot: ' + e.message); state.errors = errors.slice(0, 12); }
+  state.bot = bot;
 
   // Bitcoin-Kaufzone alle 4 Stunden prüfen. Rutscht der Kurs tagsüber hinein, kommt sofort ein Hinweis (höchstens alle 3 Tage)
   if (!busy && B.left() > 3 && taskN < TASK_MAX && (!cache.zone || now - cache.zone.t > 4 * 3600e3)) {
@@ -938,7 +961,7 @@ async function run(env, now = Date.now(), ctx = null) {
         if (eveDue && (!C || C.day !== vp.day)) C = crashRefs(C, Object.fromEntries(cs.filter(s => O[s]).map(s => [s, O[s].price])), now, vp.day);
         if (C && C.R) crash = { R: C.R, neu: cs.filter(s => C.R[s] && (C.told || {})[s] !== C.R[s]), log: (await kvGet(env, 'crashHit', {})).log };
       } catch (e) { errors.push('Crash-Kaufkurse: ' + e.message); }
-      let text; try { text = eveText({ state, st, O, A, cache, fc, y, items, now, env, trades, log, crash, eur: await eurRate() }); } catch (e) { errors.push('Abend-Update Text: ' + e.message); text = statusText(state, env); }
+      let text; try { text = eveText({ state, st, O, A, cache, fc, y, items, now, env, trades, log, crash, bot, eur: await eurRate() }); } catch (e) { errors.push('Abend-Update Text: ' + e.message); text = statusText(state, env); }
       const sentOk = await tgSend(B, env, chat, text);
       if (crash) { if (sentOk) C.told = { ...C.R }; if (sentOk || eveDue) await kvPut(env, 'crash', C); }
       if (eveDue) {
@@ -975,9 +998,9 @@ async function run(env, now = Date.now(), ctx = null) {
     if (trades.length) { try { const { O, A } = await loadOut(tsym, []); for (const s of tsym) { const v = all[s === 'PAXG' ? 'GOLD' : s]; if (v && v.amp) A[s] = v.amp; } checks = tradeChecks({ trades, O, A, cache, items, now, st, eur }).filter(x => x.act !== 'nodata'); } catch (e) { errors.push('Trade-Check: ' + e.message); } }
     const month = N.lt !== false && cache.ltMonth !== vp.day.slice(0, 7); cache.ltMonth = vp.day.slice(0, 7);
     let rot = null; const monday = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', weekday: 'short' }).format(new Date(now)) === 'Mon'; try { rot = rotInfo(cache, st, all); if (rot && !(monday || (st.rot.h && rot.M.act) || !cache.rotHi)) rot = null; } catch (e) { errors.push('Rotation: ' + e.message); }
-    try { text = dailyText({ state, all, sp: st.spot, log, cache, flips, env, now, coins, eur, month, acct: st.acct, checks, rot, monday }); }
+    try { text = dailyText({ state, all, sp: st.spot, log, cache, flips, env, now, coins, eur, month, checks, rot, monday, bot, botCfg: st.bot }); }
     catch (e) { errors.push('Daily Update Text: ' + e.message); text = reportText(state, env, log.filter(x => x.status === 'offen')); }
-    cache.dailySent = await tgSend(B, env, chat, text); if (rot && cache.dailySent) cache.rotHi = 1;
+    cache.dailySent = await tgSend(B, env, chat, text); if (rot && cache.dailySent) cache.rotHi = 1; if (cache.dailySent) cache.botSeen = now;
     // Zustellung fehlgeschlagen: beim nächsten Durchlauf noch einmal (höchstens dreimal)
     if (!cache.dailySent) { errors.push('Daily Update: Telegram hat die Nachricht nicht angenommen'); const f = cache.dailyFail && cache.dailyFail.day === vp.day ? cache.dailyFail.n + 1 : 1; cache.dailyFail = { day: vp.day, n: f }; if (f < 3) cache.reportDay = null; }
     state.zone = cache.zone || null; state.amp = cache.amp || null;
@@ -988,6 +1011,7 @@ async function run(env, now = Date.now(), ctx = null) {
   const writes = [kvPut(env, 'state', state), kvPut(env, 'cache', cache)];
   if (logChanged) writes.push(kvPut(env, 'log', log));
   if (tgChanged) writes.push(kvPut(env, 'tg', tg));
+  if (botNeu) writes.push(kvPut(env, 'bot', bot));
   await Promise.all(writes);
   return state;
 }
@@ -1007,13 +1031,14 @@ async function handle(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
   if (path === '/') {
-    const [st, c, cr, hit] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {})]), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
+    const [st, c, cr, hit, bot] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {}), kvGet(env, 'bot', null)]), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
-      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
+      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Regel: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
       (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 4).join('; ')}` : ''}` : 'noch keine'}`; })(),
       `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`,
-      (() => { const a = c.alt, P = a && MR.altPlan(a.c, null); return `Chancen-Topf: ${P ? `${at(a.t)}, ${P.n} von ${MR.ALT.A.length} Coins, ${P.open ? 'offen' : 'zu'} (Bitcoin ${MR.sg(P.btc.dist * 100, 1)} % zur 100-Tage-Linie)${P.cand.length ? `, Ausbruch: ${P.cand.map(x => x.s).join(', ')}` : ''}, stärkstes Thema ${P.themes[0].name}` : 'noch nicht gerechnet'}`; })()];
+      (() => { const a = c.alt, P = a && MR.altPlan(a.c, null); return `Chancen-Topf: ${P ? `${at(a.t)}, ${P.n} von ${MR.ALT.A.length} Coins, ${P.open ? 'offen' : 'zu'} (Bitcoin ${MR.sg(P.btc.dist * 100, 1)} % zur 100-Tage-Linie)${P.cand.length ? `, Ausbruch: ${P.cand.map(x => x.s).join(', ')}` : ''}, stärkstes Thema ${P.themes[0].name}` : 'noch nicht gerechnet'}`; })(),
+      `Trading-Bot (Spielgeld): ${bot ? `läuft seit ${at(bot.t0)}, letzter Schritt ${at(bot.t)}, geprüfter Tag ${bot.day ? new Date(bot.day * 864e5).toISOString().slice(0, 10) : 'noch keiner'}, ${Object.keys(bot.pos).length} offene und ${bot.n} abgeschlossene Trades` : 'noch nicht gestartet'}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
@@ -1030,6 +1055,7 @@ async function handle(req, env, ctx) {
     const inS = (body && body.settings) || {};
     if (inS.trades === undefined && old && old.trades) inS.trades = old.trades; // ältere App-Version auf einem anderen Gerät: Trades nicht löschen
     if (inS.rot === undefined && old && old.rot) inS.rot = old.rot;
+    if (inS.bot === undefined && old && old.bot) inS.bot = old.bot;
     const s = cleanSettings(inS);
     if (old && +old.updated > s.updated) return json(env, { settings: cleanSettings(old), kept: 'server' });
     s.updated = s.updated || Date.now();
@@ -1073,4 +1099,4 @@ export default {
   viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
   crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
 }
-export { run, watch, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText };
+export { run, watch, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };

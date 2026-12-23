@@ -1,0 +1,9 @@
+from sleeves import *
+SL={'GOLD':.25,'SPY':.25}
+print('Endfassung: Coins 1-10 + Gold 25 % + S&P 25 %')
+for lab,kw in (('1 % Risiko',{}),('0,5 % Risiko, Bausteine 15 %',dict(risk=.005,sl={'GOLD':.15,'SPY':.15})),('2 % Risiko, max 33 %, Bausteine 25 %',dict(risk=.02,cap=.33)),('Kosten 0,1 %',dict(pct=.001)),('Kosten 0,25 %',dict(pct=.0025)),('Kosten 0,8 %',dict(pct=.008)),('Kosten 1 %',dict(pct=.01)),('Kosten 1,5 %',dict(pct=.015)),('Coins 1-5',dict(qmax=5)),('Coins 1-7',dict(qmax=7)),('Coins 1-15',dict(qmax=15)),('Coins 1-20',dict(qmax=20)),('Ausbruch 20/10',dict(rule=B20)),('Ausbruch 100/50',dict(rule=B100)),('Stop 4 ATR',dict(k=4.)),('Linie 280 Tage',dict(s=280)),('Coins zuerst',dict(first=False))):
+    kw=dict(kw); sl=kw.pop('sl',SL); print(f"{lab:40s}",f([combo(sl,*p,**kw) for p in PER]))
+r,eq,log,fees,T=combo(SL,'2019-01-01',detail=True); S=pd.Series(eq,T); L=pd.DataFrame(log,columns=['K','i','j','e','x','pnl','v']); L['r']=L.pnl/L.v
+print('\nEndwert %.0f, Gebuehren %.0f, Trades %d, Treffer %.0f %%'%(eq[-1],fees,len(L),(L.pnl>0).mean()*100)); print('Jahre',yr(eq,T)); q=(S/S.shift(365)-1).dropna(); print('12 Monate im Plus %.0f %%, schlechteste %.0f %%, Median %.0f %%'%((q>0).mean()*100,q.min()*100,q.median()*100))
+u=S<S.cummax(); gg=(u!=u.shift()).cumsum(); print('laengste Zeit unter dem Hoch',int(u.groupby(gg).sum().max()),'Tage; investiert im Schnitt ?'); print('Gewinn je Baustein',L.groupby(L.K.where(L.K.isin(['GOLD','SPY']),'Coins')).pnl.sum().round(0).to_dict()); print('2026:',(S.iloc[-1]/S[:'2025-12-31'].iloc[-1]-1)*100,' letzte 365 Tage',(S.iloc[-1]/S.iloc[-366]-1)*100)
+z=L[L.j>=len(S)*0+int(np.searchsorted(TC,pd.Timestamp('2026-01-01')))]; print([(k,str(TC[int(i)])[:10],str(TC[int(j)])[:10],round((x/e-1)*100,1)) for k,i,j,e,x in z[['K','i','j','e','x']].itertuples(index=False)])
