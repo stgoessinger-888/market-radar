@@ -61,11 +61,18 @@ const WALLET = (() => {
   // ---------- Guthaben abfragen ----------
   const ruhe = ms => new Promise(r => setTimeout(r, ms));
   const BTCQ = ['https://mempool.space/api/address/', 'https://blockstream.info/api/address/'];
-  async function btcAdr(a, st) { for (let v = 0; v < 4; v++) { try { const r = await fetch(BTCQ[(st.q + (v >> 1)) % 2] + a, { cache: 'no-store' }); if (r.status === 429) { await ruhe(1500); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(), c = j.chain_stats, m = j.mempool_stats || {}; if (v > 1) st.q ^= 1; return { sat: c.funded_txo_sum - c.spent_txo_sum + ((m.funded_txo_sum || 0) - (m.spent_txo_sum || 0)), n: c.tx_count + (m.tx_count || 0) }; } catch (e) { st.err = e.message; } } throw new Error('Der Bitcoin-Dienst antwortet nicht (' + st.err + '). Versuch es später noch einmal.'); }
+  // Abwechselnd bei zwei Diensten fragen, damit keiner bremst. Bremst einer doch (429), kurz warten und den anderen nehmen
+  async function btcAdr(a, st) {
+    let q = st.i = ((st.i || 0) + 1) % 2; for (let v = 0; v < 6; v++, q ^= 1) try {
+      const r = await fetch(BTCQ[q] + a, { cache: 'no-store' }); if (r.status === 429) { st.err = 'zu viele Abfragen'; await ruhe(600 + 500 * v); continue; } if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(), c = j.chain_stats, m = j.mempool_stats || {}; return { sat: c.funded_txo_sum - c.spent_txo_sum + ((m.funded_txo_sum || 0) - (m.spent_txo_sum || 0)), n: c.tx_count + (m.tx_count || 0) };
+    } catch (e) { st.err = e.message; }
+    throw new Error('Der Bitcoin-Dienst antwortet nicht (' + st.err + '). Versuch es später noch einmal.');
+  }
   async function viele(L, st) { const o = []; for (let i = 0; i < L.length; i += 5) o.push(...await Promise.all(L.slice(i, i + 5).map(a => btcAdr(a, st)))); return o; }
   // Alle benutzten Adressen eines Kontos: weitersuchen, bis 20 hintereinander leer sind
   async function btcKonto(x, sag) {
-    const k = await parse(x), st = { q: 0 }; let sat = 0, n = 0, typen = k.typ, adr = 0;
+    const k = await parse(x), st = {}; let sat = 0, n = 0, typen = k.typ, adr = 0;
     if (typen.length > 1) { const da = []; for (const t of typen) { sag('Suche Adressen …'); if ((await viele([...await adressen(k, t, 0, 0, 3)], st)).some(r => r.n > 0)) da.push(t); } typen = da.length ? da : ['84']; }
     for (const t of typen) for (const c of [0, 1]) { let leer = 0, i = 0; while (leer < 20 && i < 400) { const m = Math.min(10, 20 - leer), R = await viele(await adressen(k, t, c, i, m), st); for (const r of R) { sat += r.sat; if (r.n) { n++; leer = 0; } else leer++; } i += m; adr += m; sag(`${adr} Adressen geprüft …`); } }
     return { b: sat / 1e8, n };
@@ -73,7 +80,7 @@ const WALLET = (() => {
   const rpc = async (urls, body, pick) => { let err; for (const u of urls) try { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => { throw new Error('HTTP ' + r.status); }), v = pick(j); if (v == null || !isFinite(v)) throw new Error((j.error && (j.error.message || j.error)) || 'HTTP ' + r.status); return v; } catch (e) { err = e; } throw new Error('Der Dienst antwortet nicht (' + (err && err.message) + '). Versuch es später noch einmal.'); };
   const SOLQ = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'], j2 = (method, params) => ({ jsonrpc: '2.0', id: 1, method, params });
   const COIN = {
-    BTC: { name: 'Bitcoin', re: /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{100,112}|bc1[a-z0-9]{25,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/, get: async (a, sag) => /pub/.test(a.slice(0, 4)) ? btcKonto(a, sag) : { b: (await btcAdr(a, { q: 0 })).sat / 1e8, eine: true } },
+    BTC: { name: 'Bitcoin', re: /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{100,112}|bc1[a-z0-9]{25,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/, get: async (a, sag) => /pub/.test(a.slice(0, 4)) ? btcKonto(a, sag) : { b: (await btcAdr(a, {})).sat / 1e8, eine: true } },
     ETH: { name: 'Ethereum', re: /^0x[0-9a-fA-F]{40}$/, get: async a => ({ b: await rpc(['https://ethereum-rpc.publicnode.com', 'https://cloudflare-eth.com'], j2('eth_getBalance', [a, 'latest']), j => typeof j.result === 'string' ? Number(BigInt(j.result)) / 1e18 : null) }) },
     SOL: { name: 'Solana', re: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, get: async a => { const b = await rpc(SOLQ, j2('getBalance', [a]), j => j.result && j.result.value != null ? j.result.value / 1e9 : null); let st = null; try { st = await rpc(SOLQ, j2('getProgramAccounts', ['Stake11111111111111111111111111111111111111', { encoding: 'base64', dataSlice: { offset: 0, length: 0 }, filters: [{ memcmp: { offset: 44, bytes: a } }] }]), j => Array.isArray(j.result) ? j.result.reduce((x, y) => x + y.account.lamports, 0) / 1e9 : null); } catch (e) {} return { b: b + (st || 0), stake: st }; } },
     XRP: { name: 'XRP', re: /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/, get: async a => ({ b: await rpc(['https://xrplcluster.com/', 'https://s1.ripple.com:51234/'], { method: 'account_info', params: [{ account: a, ledger_index: 'validated' }] }, j => j.result && j.result.account_data ? +j.result.account_data.Balance / 1e6 : j.result && j.result.error === 'actNotFound' ? 0 : null) }) }

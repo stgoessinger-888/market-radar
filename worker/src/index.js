@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.21';
+const VERSION = '2026-12-23.22';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -1206,6 +1206,17 @@ function authorized(req, env) {
 // Eigene Adresse merken, damit Telegram den Server direkt anrufen kann. Gilt nur für die echte Adresse, nicht für Vorschau-Adressen
 async function merkAdresse(env, url) { if (!/^market-radar\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname) || !env.TELEGRAM_TOKEN) return; const h = await kvGet(env, 'hook', null); if (!h || h.url !== url.origin) await kvPut(env, 'hook', { url: url.origin, ok: false, t: 0 }); }
 const gleich = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+// ---------- Daten für das Widget am Startbildschirm ----------
+// Öffentlich abrufbar, deshalb nur Marktdaten und der Spielgeld-Bot in Prozent, nie eigene Beträge, Trades oder Aufgaben
+let WIDGET = null; // Gedächtnis dieser Umgebung, damit viele Abrufe nicht viele Abfragen auslösen
+async function widgetData(env, now) {
+  if (WIDGET && now - WIDGET.at < 4 * 6e4 && now >= WIDGET.at) return WIDGET;
+  const [st, c, bot] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'bot', null)]), B = budget(4), coin = s => ((st && st.coins) || []).find(x => x.sym === s && x.price > 0), T = (c.trend && c.trend.res) || {}, r3 = v => +(+v).toPrecision(6);
+  const reihe = async pair => { try { const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1440&since=${Math.floor(now / 1000) - 31 * 86400}`, {}, 5000), k = Object.values(j.result || {}).find(Array.isArray) || []; return k.slice(-30).map(x => r3(x[4])); } catch (e) { return []; } };
+  const [hb, hg] = await Promise.all([reihe('XBTUSD'), reihe('PAXGUSD')]), wert = (s, h) => { const x = coin(s), p = (h.length && h[h.length - 1]) || (x && x.price) || (T[s] && T[s].price) || null; return p ? { p: r3(p), ch: x && x.chg24 != null ? +(+x.chg24).toFixed(2) : h.length > 1 ? +((h[h.length - 1] / h[h.length - 2] - 1) * 100).toFixed(2) : null, h } : null; };
+  const z = c.zone, v = bot ? MR.botView(bot, botPx(c)) : null, ev = MR.agenda(now, now + 14 * 864e5).find(e => e.impact === 'hoch');
+  return (WIDGET = { at: now, t: (st && st.t) || null, zone: z ? { n: z.buyN, max: z.buyMax, need: z.need, c: z.zone === 'hot' ? 'red' : z.zone === 'normal' ? 'yellow' : 'green', strong: z.zone === 'strong' } : null, btc: wert('BTC', hb), gold: wert('PAXG', hg), bot: v ? { pct: +(v.r * 100 || 0).toFixed(1), open: Object.keys(bot.pos).map(MR.botName).slice(0, 3), n: bot.n, since: bot.t0 } : null, next: ev ? { n: ev.name, t: ev.t, day: !!ev.day } : null });
+}
 async function handle(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/', spaeter = p => { const q = p.catch(e => console.log('Nebenaufgabe fehlgeschlagen', e && e.stack)); if (ctx && ctx.waitUntil) ctx.waitUntil(q); return q; };
   // Telegram meldet eine Nachricht oder einen Knopf. Nur mit dem geheimen Kennwort, das der Server selbst gesetzt hat
@@ -1231,6 +1242,7 @@ async function handle(req, env, ctx) {
       `Trading-Bot (Spielgeld): ${bot ? `läuft seit ${at(bot.t0)}, letzter Schritt ${at(bot.t)}, geprüfter Tag ${bot.day ? new Date(bot.day * 864e5).toISOString().slice(0, 10) : 'noch keiner'}, ${Object.keys(bot.pos).length} offene und ${bot.n} abgeschlossene Trades` : 'noch nicht gestartet'}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
+  if (path === '/widget' && req.method === 'GET') return new Response(JSON.stringify(await widgetData(env, Date.now())), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=120', 'Access-Control-Allow-Origin': '*' } });
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
   if (!env.SYNC_KEY) return json(env, { error: 'Auf dem Server ist noch kein SYNC_KEY hinterlegt.' }, 503);
   if (!authorized(req, env)) return json(env, { error: 'Falscher Schlüssel.' }, 401);
