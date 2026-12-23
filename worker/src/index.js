@@ -1060,7 +1060,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   // Trend-Regel einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
   const uday = new Date(now).toISOString().slice(0, 10), tt = cache.trendTry && cache.trendTry.day === uday ? cache.trendTry.n : 0;
   let slow = false; // je Durchlauf nur eine der beiden großen Rechnungen
-  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 3 || !(cache.trend.res.BTC && cache.trend.res.BTC.h)) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
+  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 3) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
     cache.trendTry = { day: uday, n: tt + 1 }; slow = true;
     try {
       const reg = await task('regime', now, cache.src), G = []; for (let i = 0; i < MR.TRADE.length; i += 5) G.push(MR.TRADE.slice(i, i + 5));
