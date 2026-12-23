@@ -1209,6 +1209,60 @@ const MR = (() => {
       { ok: z.n > 0 && V.g > 0, text: `Nach Gebühren im Plus (${V.g > 0 ? '+' : V.g < 0 ? '−' : '±'}${de(Math.abs(V.r) * 100, 1)} %)` }, { ok: V.dd <= max && days >= 14, text: `Größter Rückgang höchstens ${de(max * 100, 0)} % (bisher ${de(V.dd * 100, 0)} %)` }];
     return { ok: L.every(x => x.ok), n: L.filter(x => x.ok).length, L };
   }
+  // ---------- Ein Plan für das ganze Geld ----------
+  // Fünf Töpfe, damit derselbe Betrag nicht zweimal verplant wird. S langfristig (Spot), R Rotation, T Trading, K Crash-Kasse, C Bargeld.
+  // r = Test 2019 bis 21.12.2026 mit Ausgleich einmal im Jahr: [% pro Jahr, größter Rückgang, % pro Jahr seit 2022, Rückgang seit 2022]. S = Bitcoin durchgehend gehalten, T = Regel des Bots, K und C = 2 % Zinsen (tests/research/plan)
+  const PLAN = {
+    K: [{ k: 'S', name: 'Langfristig', sub: 'Bitcoin und Co. für viele Jahre' }, { k: 'R', name: 'Rotation', sub: 'wechselt zwischen Bitcoin, Gold, Aktien und USDC' }, { k: 'T', name: 'Trading', sub: 'dein Konto für Trades' }, { k: 'K', name: 'Crash-Kasse', sub: 'nur für einen Flash Crash' }, { k: 'C', name: 'Bargeld', sub: 'bleibt liegen und bringt Zinsen' }],
+    lv: { low: { name: 'Vorsichtig', w: { S: 10, R: 35, T: 15, K: 10, C: 30 }, r: [14, 16, 8, 9] }, mid: { name: 'Ausgewogen', w: { S: 25, R: 35, T: 15, K: 10, C: 15 }, r: [24, 32, 12, 20] }, high: { name: 'Mutig', w: { S: 45, R: 30, T: 15, K: 5, C: 5 }, r: [32, 47, 12, 34] } },
+    dd: { R: { low: 0.17, mid: 0.24, high: 0.27 }, T: 0.2, K: 0.3, C: 0 }, over: 0.1
+  };
+  function cleanPlan(x) {
+    const s = x && typeof x === 'object' ? x : {}, n = v => Math.min(1e9, Math.max(0, +v || 0)); let w = null;
+    if (s.w && typeof s.w === 'object') { const q = Object.fromEntries(PLAN.K.map(a => [a.k, Math.min(100, n(s.w[a.k]))])), sum = Object.values(q).reduce((a, b) => a + b, 0); if (sum > 0) w = q; }
+    return { on: !!s.on, lv: PLAN.lv[s.lv] ? s.lv : 'mid', neu: n(s.neu), w, T: n(s.T), C: n(s.C), t: +s.t > 0 && +s.t < 1e14 ? +s.t : 0, z: s.z == null ? 2 : Math.min(10, n(s.z)) };
+  }
+  // have = was jetzt in jedem Topf liegt (USD), cfg.neu = Geld, das noch in keinem Topf ist. o: { now, rot: Risiko der Rotation, worstS: schlimmster Fall der langfristigen Werte in USD, crypto: Betrag in Krypto über alle Töpfe }
+  // steps = wohin neues oder freies Geld gehört, bal = einmal im Jahr (Jänner) ausgleichen
+  function planView(cfg, have, o = {}) {
+    const p = cleanPlan(cfg), W = p.w || PLAN.lv[p.lv].w, sumW = Object.values(W).reduce((a, b) => a + b, 0), H = Object.fromEntries(PLAN.K.map(a => [a.k, Math.max(0, +(have || {})[a.k] || 0)])), sum = Object.values(H).reduce((a, b) => a + b, 0), free = p.neu, total = sum + free, min = Math.max(5, total * 0.005);
+    const rows = PLAN.K.map(a => { const w = W[a.k] / sumW, soll = w * total; return { ...a, w, soll, ist: H[a.k], diff: H[a.k] - soll, share: total ? H[a.k] / total : 0 }; }), R = k => rows.find(x => x.k === k);
+    const steps = []; let pool = free + Math.max(0, R('C').diff); const need = rows.filter(x => x.k !== 'C' && -x.diff > min), D = need.reduce((a, x) => a - x.diff, 0);
+    if (total > 0 && (free > 5 || pool > Math.max(10, total * 0.02))) { const use = Math.min(pool, D); for (const x of need) { const amt = -x.diff / D * use; if (amt > Math.min(min, 5)) steps.push({ k: x.k, name: x.name, amt }); } const rest = free - steps.reduce((a, x) => a + x.amt, 0); if (rest > min) steps.push({ k: 'C', name: 'Bargeld', amt: rest }); }
+    const over = rows.filter(x => x.k !== 'C' && x.ist - x.soll > PLAN.over * total), d = new Date(o.now || Date.now()), y0 = Date.UTC(d.getUTCFullYear(), 0, 1), bal = p.on && over.length > 0 && d.getUTCMonth() === 0 && p.t < y0;
+    const worst = (o.worstS != null ? o.worstS : H.S * 0.77) + H.R * PLAN.dd.R[PLAN.dd.R[o.rot] ? o.rot : 'mid'] + H.T * PLAN.dd.T + H.K * PLAN.dd.K, zins = (H.C + H.K + (o.idle || 0)) * p.z / 100;
+    return { on: p.on, lv: p.lv, own: !!p.w, name: p.w ? 'Eigene Aufteilung' : PLAN.lv[p.lv].name, total, sum, free, rows, steps, over, bal, worst, worstPct: sum ? worst / sum : 0, crypto: o.crypto != null && sum ? o.crypto / sum : null, zins, c: !p.on || !total ? 'grey' : bal || steps.length ? 'yellow' : 'green' };
+  }
+  // ---------- „Das machst du heute“: eine Liste für alles ----------
+  // App und Server füllen dieselbe Liste. Jeder Eintrag: k = Art, c = Farbe, t = was tun, s = warum, li = einzelne Schritte, id, info = nur zur Kenntnis (zählt nicht als Aufgabe)
+  // x: { spot, zone, checks, rot, sell, plan, crash, tasks, ev, m: Betrag als Text }
+  const joinDe = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
+  function todayList(x) {
+    const L = [], m = x.m || (v => de(v, 0) + ' $'), T = x.spot, X = x.crash;
+    if (X && X.code === 'buy') L.push({ k: 'crash', c: 'red', t: `Flash Crash: ${joinDe(X.list.filter(a => a.wide && a.n >= 1).map(a => ltAsset(a.s).name))} aus der Crash-Kasse kaufen`, s: 'Der Kaufkurs ist erreicht. Nur Spot, mit Limit-Order.' });
+    else if (X && X.code === 'pre') L.push({ k: 'crash', c: 'yellow', t: 'Bitcoin fällt schnell: Limit-Orders prüfen', s: 'Noch nicht kaufen, nur vorbereiten.' });
+    for (const c of tradeSort((x.checks || []).filter(c => !['keep', 'nodata'].includes(c.act)))) L.push({ k: 'trade', c: c.c === 'green' ? 'yellow' : c.c, t: `${c.name} ${c.side}: ${c.label}`, s: c.text, id: c.id, act: c.act, v: c.newStop || null, p: c.price });
+    for (const a of x.sell || []) L.push({ k: 'sell', c: a.advice.c, t: a.advice.sell === 1 ? `${a.name}: Verkauf prüfen` : `${a.name}: ${Math.round((a.advice.sell || 0.1) * 100)} % verkaufen`, s: a.advice.text, id: a.sym, f: a.advice.sell || 0 });
+    if (T && !T.done && T.c !== 'grey') {
+      const b = T.rows.filter(r => r.now > 0.5), z = x.zone;
+      if (b.length) L.push({ k: 'spot', c: 'green', t: `${joinDe(b.map(r => `${r.name} für ${m(r.now)}`))} nachkaufen`, s: T.method === 'zone' ? `${z && !z.error ? `${z.zone === 'strong' ? 'Sehr günstig' : 'Kaufzone'}: ${z.buyN} von ${z.buyMax} Boden-Signalen. ` : ''}Das ist für viele Jahre gedacht. Der nächste Kauf ist frühestens in einer Woche dran.` : `Laut deinem Plan (${LT_METHODS[T.method]}).`, amt: T.now });
+      else if (/kein Geld/.test(T.title)) L.push({ k: 'cash', c: 'yellow', t: 'Kaufzone, aber deine Nachkauf-Kasse ist leer', s: 'Trag ein, wie viel Bargeld für Nachkäufe bereitliegt, dann rechnet die App den Betrag aus.' });
+    }
+    const M = x.rot; if (M && M.act) L.push({ k: 'rot', c: 'yellow', t: M.start ? `Rotation starten: ${m(M.V.total)} aufteilen` : 'Rotation: umschichten', s: '', li: [...M.moves.map(a => `${a.name}${a.s && a.s !== a.name ? ` (${a.s})` : ''} ${a.d < 0 && a.all ? `ganz verkaufen (${m(-a.d)})` : `für ${m(Math.abs(a.d))} ${a.d > 0 ? 'kaufen' : 'verkaufen'}`}${a.why ? `, ${ALT_WHY[a.why]}` : ''}`), ...(M.start ? [`Der Rest (${m(M.tgt.C * M.V.total)}) wartet in USDC`] : [])] });
+    const P = x.plan; if (P && P.on) {
+      if (P.bal) L.push({ k: 'bal', c: 'yellow', t: 'Einmal im Jahr: Töpfe ausgleichen', s: `Zu groß: ${joinDe(P.over.map(a => `${a.name} (${m(a.diff)} zu viel)`))}. Der Ausgleich hat im Test den größten Rückgang fast halbiert.` });
+      else if (P.steps.length) L.push({ k: 'plan', c: 'yellow', t: `${m(P.steps.reduce((a, b) => a + b.amt, 0))} auf deine Töpfe verteilen`, s: '', li: P.steps.map(a => `${a.name}: ${m(a.amt)}`) });
+    }
+    for (const a of x.tasks || []) L.push({ k: 'task', c: a.late ? 'red' : 'yellow', t: a.t, s: a.s || '', id: a.id });
+    const rank = { red: 0, green: 1, yellow: 1, grey: 2 }; L.sort((a, b) => rank[a.c] - rank[b.c]);
+    for (const e of x.ev || []) L.push({ k: 'ev', c: 'grey', info: true, t: e.t, s: e.s });
+    return L;
+  }
+  // Überschrift dazu
+  function todayHead(L) {
+    const n = L.filter(a => !a.info), r = n.filter(a => a.c === 'red').length;
+    return !n.length ? { c: 'green', t: 'Heute musst du nichts tun', n: 0 } : { c: r ? 'red' : 'yellow', t: r ? r === 1 ? 'Eine Sache ist dringend' : `${r} Sachen sind dringend` : n.length === 1 ? 'Heute gibt es eine Sache zu tun' : `Heute gibt es ${n.length} Sachen zu tun`, n: n.length, r };
+  }
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
   function newsTop(items, now, syms = [], max = 3) {
@@ -1706,6 +1760,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

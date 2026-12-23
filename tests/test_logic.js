@@ -403,6 +403,25 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const cross = bars(i => i < 300 ? 150 - i * 0.1 : 120 + (i - 300) * 2), full = MR.btcRegime(cross), gap = MR.btcRegime(cross.filter((_, i) => i < 250 || i > 265)), at = (r, i) => r.s[MR.dayN(T0b + i * day) - r.d0]; ok([290, 300, 330, 399].every(i => at(gap, i) === at(full, i)), 'Bitcoin-Filter: fehlende Tage verschieben nichts');
   const zz = { ...MR.botNew(cfg, T), n: 12, win: 6, dd: 0.1 }, rd = MR.botReady(zz, { g: 50, r: 0.05, dd: 0.1 }, T + 100 * D1, 'mid'); ok(rd.ok && rd.n === 4 && MR.botReady(zz, { g: -1, r: -0.001, dd: 0.3 }, T + 100 * D1, 'mid').n === 2, 'Bot: vier Punkte, bevor echtes Geld ein Thema ist');
 }
+// ---------- Ein Plan für das ganze Geld, eine Liste für heute ----------
+{
+  const st = P => P.steps.map(x => x.k + Math.round(x.amt)).join(), J = Date.UTC(2027, 0, 5);
+  ok(['low', 'mid', 'high'].every(l => Object.values(MR.PLAN.lv[l].w).reduce((a, b) => a + b, 0) === 100), 'Plan: jede Aufteilung ergibt 100 %');
+  let P = MR.planView({ on: true, neu: 5000, lv: 'mid' }, {}); ok(st(P) === 'S1250,R1750,T750,K500,C750' && P.c === 'yellow' && P.total === 5000, 'Plan: 5.000 $ zum Start aufgeteilt');
+  P = MR.planView({ on: true, lv: 'mid' }, { S: 1250, R: 1750, T: 750, K: 500, C: 750 }); ok(!P.steps.length && P.c === 'green' && !P.bal, 'Plan: passt so');
+  P = MR.planView({ on: true, lv: 'mid' }, { S: 900, R: 1700, T: 700, K: 500, C: 700 }); ok(P.free === 0 && !P.steps.length, 'Plan: ein Verlust ist kein freies Geld');
+  P = MR.planView({ on: true, neu: 1000, lv: 'mid' }, { S: 3000, R: 1000, T: 700, K: 500, C: 800 }); ok(!/S/.test(st(P)) && /R/.test(st(P)) && Math.abs(P.steps.reduce((a, x) => a + x.amt, 0) - 1000) < 1, 'Plan: neues Geld geht dorthin, wo etwas fehlt → ' + st(P));
+  P = MR.planView({ on: true, lv: 'mid' }, { S: 3000, R: 1000, T: 700, K: 500, C: 0 }, { now: J }); const P2 = MR.planView({ on: true, lv: 'mid', t: J }, { S: 3000, R: 1000, T: 700, K: 500, C: 0 }, { now: J + 864e5 }), P3 = MR.planView({ on: true, lv: 'mid' }, { S: 3000, R: 1000, T: 700, K: 500, C: 0 }, { now: Date.UTC(2027, 5, 1) });
+  ok(P.bal && P.over[0].k === 'S' && !P2.bal && !P3.bal, 'Plan: Ausgleich nur im Jänner und nur einmal'); ok(Math.abs(MR.planView({ on: true }, { S: 1000 }, { worstS: 770 }).worstPct - 0.77) < 1e-9, 'Plan: schlimmster Fall');
+  const c = MR.cleanPlan({ on: 1, lv: 'x', neu: -5, w: { S: 50, R: 'a', T: 200 }, T: 'abc', z: 99 }); ok(c.lv === 'mid' && c.neu === 0 && c.w.S === 50 && c.w.R === 0 && c.w.T === 100 && c.T === 0 && c.z === 10 && MR.cleanPlan({ w: { S: 0 } }).w === null, 'Plan: Einstellungen werden bereinigt');
+  const own = MR.planView({ on: true, neu: 100, w: { S: 1, R: 1 } }, {}); ok(own.own && own.rows[0].soll === 50 && own.rows[2].soll === 0, 'Plan: eigene Anteile auf 100 % umgerechnet');
+  // eine Liste
+  const T = { c: 'green', title: 'x', method: 'zone', done: false, now: 140, rows: [{ name: 'Bitcoin', sym: 'BTC', now: 100 }, { name: 'Ethereum', sym: 'ETH', now: 40 }] }, zone = { zone: 'strong', buyN: 5, buyMax: 6 }, tr = (act, c) => ({ id: act, name: 'Gold', side: 'Long', label: act, text: 't', act, c });
+  let L = MR.todayList({ spot: T, zone, checks: [tr('keep', 'green'), tr('trail', 'yellow'), tr('stopped', 'red')], ev: [{ t: '14:30 Uhr: US-Inflation', s: 'x' }] }), H = MR.todayHead(L);
+  ok(L.map(x => x.k + ':' + x.c).join() === 'trade:red,trade:yellow,spot:green,ev:grey' && H.n === 3 && H.c === 'red' && H.t === 'Eine Sache ist dringend', 'Heute: Dringendes zuerst, Termine nur als Hinweis'); ok(/Bitcoin für 100\D\$ und Ethereum für 40\D\$ nachkaufen/.test(L[2].t) && /5 von 6/.test(L[2].s), 'Heute: Nachkauf in einem Satz');
+  ok(MR.todayHead(MR.todayList({ spot: { ...T, done: true }, checks: [tr('keep', 'green')] })).t === 'Heute musst du nichts tun', 'Heute: nichts zu tun'); ok(MR.todayList({ spot: { ...T, now: 0, rows: [], title: 'Kaufzone, aber kein Geld in der Kasse' } })[0].k === 'cash', 'Heute: Kaufzone ohne Geld in der Kasse');
+  L = MR.todayList({ plan: MR.planView({ on: true, neu: 500 }, {}), crash: { code: 'buy', list: [{ s: 'BTC', n: 1, wide: true }] } }); ok(L[0].k === 'crash' && L[0].c === 'red' && L[1].k === 'plan' && L[1].li.length === 5, 'Heute: Crash vor Aufteilung'); ok(MR.joinDe(['a', 'b', 'c']) === 'a, b und c' && MR.joinDe(['a']) === 'a' && MR.joinDe([]) === '', 'Aufzählung auf Deutsch');
+}
 // ---------- Ausblick, Termine, offene Trades, Nachrichten ----------
 {
   const day = 864e5, T0 = Date.UTC(2025, 0, 1); let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5);

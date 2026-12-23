@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.19">
+<meta name="mr-version" content="2026-12-23.20">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,24 +42,37 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 <div><h1 style="font-size:24px">Market Radar</h1><div class="small mute" id="upd">Lade Marktdaten …</div></div>
 </div>
 <div class="ctrl">
-<span class="seg" role="group" aria-label="Ansicht"><button type="button" data-view="easy">Einfach</button><button type="button" data-view="pro">Profi</button></span>
 <select id="tf" class="pro" aria-label="Zeitrahmen der Kerzen"><option value="15m">15-Min-Kerzen</option><option value="1h">1-Std-Kerzen</option><option value="4h">4-Std-Kerzen</option><option value="1d">Tageskerzen</option></select>
-<select id="cur" aria-label="Währung"><option value="USD">USD</option><option value="EUR">EUR</option></select>
-<button id="theme" type="button" aria-label="Hell oder dunkel umschalten">Hell/Dunkel</button>
-<button id="refresh" type="button">Aktualisieren</button>
+<button id="refresh" type="button" aria-label="Aktualisieren" title="Aktualisieren"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/></svg></button>
 </div>
 </header>
 
-<nav class="jmp" id="jmp" aria-label="Zu den Abschnitten springen">
 <style>
-.jmp{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:-1px}
+.tabs{position:sticky;top:0;z-index:6;background:var(--bg);border-top:1px solid var(--line)}
+.tabs>div{max-width:1240px;margin:0 auto;padding:0 16px;display:flex;gap:4px}
+.tabs button{border:0;background:none;border-radius:0;min-height:48px;padding:0 14px;font-weight:600;font-size:15px;color:var(--mute);display:flex;gap:8px;align-items:center;border-bottom:3px solid transparent}
+.tabs button[aria-current=true]{color:var(--ink);border-bottom-color:var(--ink)}.tabs svg{flex:none}
+.jmp{position:sticky;top:49px;z-index:5;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:-1px}.jmp[hidden]{display:none}
 .jmp div{max-width:1240px;margin:0 auto;padding:7px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.jmp div::-webkit-scrollbar{display:none}
-.jmp a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--card)}.jmp a:hover{background:var(--line)}
-section[id]{scroll-margin-top:52px}
+.jmp a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--card)}.jmp a:hover{background:var(--line)}.jmp a[aria-current=page]{background:var(--ink);color:var(--bg)}
+body:not(.all) section[data-p]:not(.cur){display:none}section[data-p]{border-top:0}body.all section[data-p]{border-top:1px solid var(--line)}
+section[id],[data-anchor]{scroll-margin-top:104px}
+@media(max-width:760px){
+.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -6px 20px rgba(0,0,0,.06)}.tabs>div{padding:0 4px;gap:0}
+.tabs button{flex:1 1 0;flex-direction:column;gap:3px;justify-content:center;font-size:12px;min-height:58px;padding:6px 0;border-bottom:0;border-top:3px solid transparent}.tabs button[aria-current=true]{border-top-color:var(--ink)}
+.jmp{top:0}body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}#toast{bottom:calc(76px + env(safe-area-inset-bottom))!important}section[id],[data-anchor]{scroll-margin-top:56px}section{padding:26px 0}
+.top{flex-wrap:nowrap;padding-top:10px;padding-bottom:10px}
+}
 </style>
-<div><a href="#heute">Heute</a><a href="#trades">Trades</a><a href="#rotation">Rotation</a><a href="#morgen">Ausblick</a><a href="#crash">Crash</a><a href="#bot">Bot</a><a href="#sig">Signale</a><a href="#pf">Portfolio</a><a href="#spot">Plan</a><a href="#set">Einstellungen</a></div>
-</nav>
-<section id="heute">
+<nav class="tabs" id="tabs" aria-label="Bereiche"><div>
+<button type="button" data-tab="heute"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 7 2 2 3-4"/><path d="m4 17 2 2 3-4"/><path d="M13 7h7M13 17h7"/></svg><span>Heute</span></button>
+<button type="button" data-tab="geld"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M16 13.5h.01"/></svg><span>Geld</span></button>
+<button type="button" data-tab="trades"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v3M7 15v5M17 4v5M17 17v3"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1"/></svg><span>Trades</span></button>
+<button type="button" data-tab="markt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/></svg><span>Markt</span></button>
+<button type="button" data-tab="mehr"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Mehr</span></button>
+</div></nav>
+<nav class="jmp" id="jmp" aria-label="Seiten in diesem Bereich"><div></div></nav>
+<section id="heute" data-p="heute">
 <style>
 body[data-view=easy] .pro{display:none!important}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -89,28 +102,67 @@ body[data-view=easy] .pro{display:none!important}
 .znt{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:0 12px;font-size:14px}.znt>*{padding:7px 0;border-bottom:1px solid var(--line)}.znt b{font-weight:600}
 @media(max-width:600px){.znl{grid-template-columns:1fr}}
 @media(max-width:600px){.today{grid-template-columns:1fr;justify-items:start}.tl{grid-auto-flow:column}.arow{grid-template-columns:14px minmax(0,1fr)}.arow .what{grid-column:2;text-align:left}}
+.tdl{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px;counter-reset:n}
+.tdl li{border:1px solid var(--line);border-left:5px solid #9ca3af;border-radius:14px;padding:14px 16px;display:grid;gap:4px}.tdl li.red{border-left-color:#ef4444}.tdl li.yellow{border-left-color:#facc15}.tdl li.green{border-left-color:#22c55e}
+.tdl li>b{font-weight:600;font-size:18px;line-height:1.3}.tdl p{margin:0;font-size:14px;max-width:72ch}.tdl ul{margin:2px 0 0;padding-left:18px;font-size:15px}.tdl ul li{border:0;border-radius:0;padding:2px 0;display:list-item}.tdl .btnrow{margin-top:8px}.tdl .btnrow button,.tdl .btnrow a.bt{min-height:42px;font-size:15px}
+a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;min-height:44px}
+.eye{list-style:none;margin:0;padding:0}.eye a{display:grid;grid-template-columns:12px 92px minmax(0,1fr) 10px;gap:4px 12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none}.eye .dot{width:12px;height:12px;margin:7px 0 0;align-self:start}.eye b{font-weight:600}.eye a>span:last-child{color:var(--mute)}
+.hgrid{display:grid;gap:0 44px}@media(min-width:900px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.evl{list-style:none;margin:0;padding:0}.evl li{padding:10px 0;border-bottom:1px solid var(--line)}
 </style>
 <div class="wrap">
-<div class="crs" id="tdCrash" style="margin-bottom:16px" hidden></div>
-<div class="today" id="tdBox">
+<div class="today" id="stBox">
 <div class="tl" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
-<div>
-<div class="small mute" id="tdDate">Spot kaufen heute?</div>
-<h2 id="tdTitle">Wird berechnet …</h2>
-<p id="tdText" style="max-width:62ch;margin:0">Kurse werden geladen.</p>
-<div class="btnrow" style="margin-top:14px"><button type="button" class="btnp" id="tdDone" hidden>Erledigt: Ich habe gekauft</button><span class="small mute" id="tdMsg"></span></div>
+<div><div class="small mute" id="stDate">Das machst du heute</div><h2 id="stTitle">Wird berechnet …</h2><p id="stText" style="max-width:62ch;margin:0">Kurse werden geladen.</p></div>
 </div>
-</div>
-<p id="tdTrades" style="margin:14px 0 0" hidden></p>
-<p id="tdRot" style="margin:14px 0 0" hidden></p>
-<p id="tdBot" style="margin:14px 0 0" hidden></p>
-<div class="alist" id="tdList"></div>
-<div class="zn" id="zoneBox" hidden></div>
-<p class="small mute" id="tdFoot" style="max-width:80ch"></p>
+<ol class="tdl" id="stDo"></ol>
+<p class="small" id="stMsg" role="status" style="max-width:76ch"></p>
+<div class="hgrid"><div>
+<h3>Alles im Blick</h3>
+<ul class="eye" id="stEye"></ul>
+</div><div>
+<h3>Dein Geld</h3>
+<div id="stPlan"></div>
+<h3>Was ansteht</h3>
+<ul class="evl" id="stEv"></ul>
+</div></div>
+<p class="small mute" style="max-width:80ch;margin-top:18px">Nachkaufen, Rotation und Bot folgen verschiedenen Regeln, deshalb können sie Verschiedenes sagen: Nachkaufen ist für viele Jahre und kauft, wenn es billig ist. Rotation und Bot kaufen erst, wenn es wieder nach oben geht. Darum hat jeder Teil sein eigenes Geld. Keine Anlageberatung.</p>
 </div>
 </section>
 
-<section id="trades">
+<section id="plan" data-p="plan">
+<style>
+#plan,#heute{--ro-b:light-dark(#f47230,#e76624);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
+#plan .rot th:first-child{white-space:normal}#plan .rol input{width:130px;min-height:38px;padding:0 10px}#plan .rol .inf{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.plk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;max-width:760px;margin:16px 0 4px}.plk div{padding:10px 0;border-bottom:1px solid var(--line)}.plk span{display:block;font-size:13px;color:var(--mute)}.plk b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(19px,2.6vw,24px);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.plk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Dein Geld</h2><p>Jeder Betrag gehört in genau einen Topf. So verplanst du nichts doppelt und siehst, wie viel im schlimmsten Fall weg sein kann.</p></div>
+<div class="crs" id="plBox"><b>Wird berechnet …</b></div>
+<div class="rof"><label><span>Geld insgesamt (<span class="cu" style="display:inline">USD</span>)</span><input id="plTot" type="number" min="0" step="10" inputmode="decimal" placeholder="z. B. 5000"></label><label><span>Risiko</span><select id="plLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label></div>
+<p class="small mute" id="plTest" style="margin:6px 0 0;max-width:66ch"></p>
+<p class="small" id="plMsg" role="status" style="margin:6px 0 0;max-width:66ch"></p>
+<div class="plk" id="plKpi" hidden></div>
+<h3>Deine Töpfe</h3>
+<div class="rob" id="plBar"></div>
+<ul class="rol" id="plList" style="max-width:760px"></ul>
+<h3 style="margin:34px 0 0">Mehr dazu</h3>
+<details class="trd"><summary>Schritt für Schritt: So funktioniert es</summary>
+<ol class="crl"><li>Trag oben ein, wie viel Geld du insgesamt anlegen willst. Nimm nur Geld, das du ein paar Jahre nicht brauchst.</li><li>Wähl dein Risiko. Die App teilt den Betrag auf fünf Töpfe auf.</li><li>Tippe auf „Übernehmen“. Dann rechnen Nachkaufen, Rotation, Trading und Crash-Kasse mit genau diesen Beträgen.</li><li>Kommt später Geld dazu, trag es oben bei „Neues Geld dazu“ ein. Die App sagt dir, in welchen Topf es gehört.</li><li>Einmal im Jahr, Anfang Jänner, erinnert sie dich ans Ausgleichen: Von einem Topf, der zu groß geworden ist, kommt etwas in die anderen.</li></ol></details>
+<details class="trd"><summary>Was hätte das gebracht?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen von 2019 bis 21.12.2026, einmal im Jahr ausgeglichen. Langfristig = Bitcoin durchgehend gehalten, Trading = Regel des Bots, Kosten eingerechnet, Steuern nicht.</p>
+<table class="rot"><thead><tr><th scope="col">Gewinn pro Jahr und größter Rückgang</th><th scope="col">seit 2019</th><th scope="col">seit 2022</th></tr></thead><tbody id="plBt"></tbody></table>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px"><li><b>Ausgleichen zählt:</b> Ohne den jährlichen Ausgleich wäre der größte Rückgang bei „Ausgewogen“ 61 statt 32&nbsp;% gewesen, bei weniger Gewinn. Bitcoin wäre immer größer geworden.</li><li><b>Mehr Risiko half zuletzt nicht:</b> Seit 2022 brachte „Mutig“ gleich viel wie „Ausgewogen“, fiel aber deutlich tiefer.</li><li><b>Zum Vergleich:</b> Bitcoin allein brachte seit 2019 36&nbsp;% im Jahr, mit 77&nbsp;% Rückgang. Seit 2022 lag er im Minus.</li></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Keine Anlageberatung.</p></details>
+<details class="trd" id="plOwn"><summary>Eigene Aufteilung</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Hier kannst du die Anteile selbst festlegen. Die App rechnet sie auf 100&nbsp;% um.</p>
+<div class="wgrid" id="plW" style="max-width:760px"></div>
+<div class="btnrow"><button type="button" id="plWok">Eigene Anteile verwenden</button><button type="button" class="lnk" id="plWno" hidden>Zurück zum Vorschlag</button></div></details>
+</div>
+</section>
+
+<section id="trades" data-p="trades">
 <style>
 .tcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .tc{border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
@@ -144,7 +196,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </section>
 
-<section id="rotation">
+<section id="rotation" data-p="rotation">
 <style>
 #rotation,#bot{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888);--ro-x:light-dark(#8a5cd6,#9d7bee)}
 .rog{display:grid;gap:0 44px}.rog h3:first-child{margin-top:26px}
@@ -178,7 +230,7 @@ body[data-view=easy] .pro{display:none!important}
 <ul class="rol" id="roList"></ul>
 <p class="small mute" id="roNote"></p>
 </div></div>
-<div id="chancen">
+<div id="chancen" data-anchor>
 <h3>Chancen-Topf: KI, Tokenisierung und Co.</h3>
 <p class="small" style="max-width:76ch;margin:0 0 12px">Ein kleiner Teil der Rotation für starke Projekte, die im nächsten Zyklus vorne sein könnten. Gekauft wird erst, wenn der Coin wirklich losläuft, und jeder bekommt nur ein kleines Stück.</p>
 <div class="crs" id="alBox"><b>Wird berechnet …</b></div>
@@ -199,18 +251,18 @@ body[data-view=easy] .pro{display:none!important}
 <p class="small" style="max-width:76ch"><b>Gebühren:</b> Gerechnet ist mit 0,2 % pro Umschichtung. Bei 1 % blieben im Test rund 11 statt 14 % im Jahr. Kein Hebel.</p>
 <p class="small" style="max-width:76ch;margin-bottom:0"><b>Steuer in Österreich</b> (Stand Dezember 2026): Krypto in Krypto zu tauschen, also auch Bitcoin in USDC, ist steuerneutral. Beim Verkauf gegen Euro und bei Aktien fallen 27,5 % auf den Gewinn an. Damit blieben im Test rund 10 bis 11 % im Jahr. Das ist keine Steuerberatung.</p></details>
 <details class="trd" id="roBt"><summary>Wie gut war das bisher?</summary>
-<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen bis 21.12.2026, Kosten eingerechnet, Steuern nicht. So wären aus 1.000&nbsp;$ seit Anfang 2018 geworden:</p>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen bis 21.12.2026, Kosten eingerechnet, Steuern nicht. So wären aus 1 000&nbsp;$ seit Anfang 2018 geworden:</p>
 <div class="roc" id="roChart"></div>
 <div id="roTbl"></div>
 <ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px" id="roTxt"></ul>
 <p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Keine Anlageberatung.</p></details>
 <details class="trd"><summary>Was ist der Unterschied zur Kaufzone?</summary>
-<p class="small" style="max-width:76ch;margin:0">Die Kaufzone oben ist für Bitcoin, den du jahrelang behältst: Sie kauft billig ein und hält Rückgänge aus. Die Rotation ist ein eigener Topf: Sie steigt aus, wenn der Trend dreht, und braucht dafür jede Woche einen Blick. Beides nebeneinander geht, nur nicht mit demselben Geld. In der Kaufzone hält die Rotation den halben Bitcoin-Anteil, weil das im Test mehr brachte und die Rückgänge nicht größer machte. Beim Chancen-Topf ist es genauso: Oben kaufst du Ethereum, Solana oder XRP billig und behältst sie lange. Der Chancen-Topf wartet auf den Aufwärtstrend und verkauft wieder, wenn er vorbei ist.</p></details>
+<p class="small" style="max-width:76ch;margin:0">Die Kaufzone bei „Nachkaufen“ ist für Bitcoin, den du jahrelang behältst: Sie kauft billig ein und hält Rückgänge aus. Die Rotation ist ein eigener Topf: Sie steigt aus, wenn der Trend dreht, und braucht dafür jede Woche einen Blick. Beides nebeneinander geht, nur nicht mit demselben Geld. In der Kaufzone hält die Rotation den halben Bitcoin-Anteil, weil das im Test mehr brachte und die Rückgänge nicht größer machte. Beim Chancen-Topf ist es genauso: Oben kaufst du Ethereum, Solana oder XRP billig und behältst sie lange. Der Chancen-Topf wartet auf den Aufwärtstrend und verkauft wieder, wenn er vorbei ist.</p></details>
 </div>
 </section>
 
 
-<section id="morgen">
+<section id="morgen" data-p="morgen">
 <style>
 .fcr{display:grid;grid-template-columns:190px minmax(0,1fr) 210px;gap:4px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .fcr b{font-weight:600}.fcr .rg{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -233,7 +285,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </section>
 
-<section id="crash">
+<section id="crash" data-p="crash">
 <style>
 .crs{border:1px solid var(--line);border-left:5px solid #9ca3af;border-radius:16px;padding:16px 18px}
 .crs.green{border-left-color:#22c55e}.crs.yellow{border-left-color:#facc15}.crs.red{border-left-color:#ef4444}
@@ -281,7 +333,7 @@ body[data-view=easy] .pro{display:none!important}
 <dialog id="crDlg" aria-labelledby="crDt"></dialog>
 
 
-<section id="bot">
+<section id="bot" data-p="bot">
 <style>
 .trd{margin-top:14px}.trd summary::before,.zn summary::before{content:"＋";margin-right:8px;color:var(--mute)}.trd[open] summary::before,.zn details[open] summary::before{content:"－"}.trd summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
 #trTbl td.v{white-space:normal;min-width:150px}
@@ -334,7 +386,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </section>
 
-<section id="sig">
+<section id="sig" data-p="sig">
 <style>
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .sig{border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:grid;gap:8px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit}
@@ -357,14 +409,14 @@ body[data-view=easy] .pro{display:none!important}
 @media(max-width:860px){.dcols{grid-template-columns:1fr}}
 </style>
 <div class="wrap">
-<div class="head"><h2>Signale</h2><p>Nach dem Vorbild der technischen Bewertung von TradingView: Rund 20 Indikatoren stimmen ab, jeder mit Kaufen (+1), Neutral (0) oder Verkaufen (−1). Daraus entsteht eine Note von −1 bis +1. Trend zählt zur Hälfte, Schwung und Bewertung &amp; Stimmung je zu einem Viertel. Über +0,1 heißt Kaufen, über +0,5 Stark kaufen. Tippe auf einen Wert für alle Indikatoren. <b>Wichtig:</b> Die Signale zeigen den Trend und passen zum Trading. Die Kaufzone oben zeigt, ob der Preis für Spot günstig ist. In einem Bärenmarkt widersprechen sich beide oft: günstig, aber noch im Abwärtstrend.</p></div>
+<div class="head"><h2>Signale</h2><p>Nach dem Vorbild der technischen Bewertung von TradingView: Rund 20 Indikatoren stimmen ab, jeder mit Kaufen (+1), Neutral (0) oder Verkaufen (−1). Daraus entsteht eine Note von −1 bis +1. Trend zählt zur Hälfte, Schwung und Bewertung &amp; Stimmung je zu einem Viertel. Über +0,1 heißt Kaufen, über +0,5 Stark kaufen. Tippe auf einen Wert für alle Indikatoren. <b>Wichtig:</b> Die Signale zeigen den Trend und passen zum Trading. Die Kaufzone bei „Nachkaufen“ zeigt, ob der Preis für Spot günstig ist. In einem Bärenmarkt widersprechen sich beide oft: günstig, aber noch im Abwärtstrend.</p></div>
 <div class="sgrid" id="sigGrid"></div>
 <div class="det" id="sigDet" hidden></div>
 <p class="small mute" id="sigMsg"></p>
 </div>
 </section>
 
-<section id="pf">
+<section id="pf" data-p="pf">
 <style>
 .pfwrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}.pfwrap:has(#pfDonut:empty){grid-template-columns:1fr}
 #pfDonut{display:flex;gap:14px;align-items:center}#pfDonut ul{list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:4px}#pfDonut li{display:flex;gap:8px;align-items:center;white-space:nowrap}#pfDonut li i{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -397,7 +449,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </section>
 
-<section id="spot">
+<section id="spot" data-p="spot">
 <style>
 .spf{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
 .spf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
@@ -419,7 +471,20 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 }
 </style>
 <div class="wrap">
-<div class="head"><h2>Mein Plan</h2><p>Wie viel du jeden Monat zur Seite legen kannst und wie es aufgeteilt wird. Daraus rechnet die App oben, was heute zu tun ist. <b>Kaufzone</b>: Geld sammeln und nur an den seltenen günstigen Tagen nachkaufen, bei Überhitzung Teilgewinne mitnehmen. <b>Ampel</b>: investiert, solange die Indikatoren auf Kaufen stehen, bei Verkaufen Bargeld (Neutral ändert nichts). <b>Trendregel</b>: investiert, solange der Monat über dem 10-Monats-Durchschnitt schließt. <b>Mischung</b>: halb Sparplan, halb Trendregel. <b>Sparplan</b>: jeden Monat kaufen, egal wie es steht.</p></div>
+<div class="today" id="tdBox">
+<div class="tl" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<div>
+<div class="small mute" id="tdDate">Spot kaufen heute?</div>
+<h2 id="tdTitle">Wird berechnet …</h2>
+<p id="tdText" style="max-width:62ch;margin:0">Kurse werden geladen.</p>
+<div class="btnrow" style="margin-top:14px"><button type="button" class="btnp" id="tdDone" hidden>Erledigt: Ich habe gekauft</button><span class="small mute" id="tdMsg"></span></div>
+</div>
+</div>
+<div class="alist" id="tdList"></div>
+<div class="zn" id="zoneBox" hidden></div>
+<p class="small mute" id="tdFoot" style="max-width:80ch"></p>
+<h3 style="font-size:26px;margin-top:40px">Mein Spot-Plan</h3>
+<div class="head"><p>Wie viel du jeden Monat zur Seite legen kannst und wie es aufgeteilt wird. Daraus rechnet die App aus, was heute zu tun ist. <b>Kaufzone</b>: Geld sammeln und nur an den seltenen günstigen Tagen nachkaufen, bei Überhitzung Teilgewinne mitnehmen. <b>Ampel</b>: investiert, solange die Indikatoren auf Kaufen stehen, bei Verkaufen Bargeld (Neutral ändert nichts). <b>Trendregel</b>: investiert, solange der Monat über dem 10-Monats-Durchschnitt schließt. <b>Mischung</b>: halb Sparplan, halb Trendregel. <b>Sparplan</b>: jeden Monat kaufen, egal wie es steht.</p></div>
 <form class="spf" id="spf" onsubmit="return false">
 <label><span>Monatsbetrag (<span class="cu">USD</span>)</span><input id="spAmt" type="number" min="0" step="10" inputmode="decimal"></label>
 <label><span>Methode</span><select id="spMethod"><option value="zone">Kaufzone (nur günstige Tage)</option><option value="amp">Ampel (Indikatoren)</option><option value="trend">Trendregel (Monat)</option><option value="mix">Mischung</option><option value="dca">Sparplan</option></select></label>
@@ -449,7 +514,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section class="hero pro" style="padding:0">
+<section class="hero pro" id="score" data-p="score" style="padding:0">
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .field{background:var(--mint);color:var(--onmint);padding:36px 32px 36px max(16px,calc(50vw - 604px))}
@@ -490,7 +555,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="watch" class="pro">
+<section id="watch" class="pro" data-p="score">
 <style>
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .cd{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;background:var(--bg)}
@@ -514,7 +579,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="detail" class="pro">
+<section id="detail" class="pro" data-p="score">
 <style>
 .dh{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
 .dgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:18px}
@@ -587,7 +652,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="log" class="pro">
+<section id="log" class="pro" data-p="log">
 <style>
 .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
 .kpi>div{background:var(--card);border-radius:10px;padding:12px}
@@ -608,7 +673,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="bt" class="pro">
+<section id="bt" class="pro" data-p="bt">
 <style>
 .btc{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .btc label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
@@ -632,7 +697,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="lab" class="pro">
+<section id="lab" class="pro" data-p="lab">
 <style>
 .lab td.v{white-space:normal;min-width:220px}
 .lab tr.cur td{background:var(--card)}
@@ -655,7 +720,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="ctx" class="pro">
+<section id="ctx" class="pro" data-p="umfeld">
 <style>
 .cx{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .cx>div{border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -669,7 +734,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="cal" class="pro">
+<section id="cal" class="pro" data-p="umfeld">
 <style>
 .ev{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
 .ev .when{font-weight:600}.ev .cnt{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;text-align:right}
@@ -682,7 +747,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="news" class="pro">
+<section id="news" class="pro" data-p="umfeld">
 <style>
 .nf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .nf button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -698,7 +763,7 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 </div>
 </section>
 
-<section id="set">
+<section id="set" data-p="set">
 <style>
 .sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
 .sg label{display:block;font-weight:600;margin-bottom:6px}
@@ -710,6 +775,13 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <div class="wrap">
 <div class="head"><h2>Einstellungen</h2></div>
 <div class="sg">
+<div>
+<label for="cur">Anzeige</label>
+<div class="row2" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:0"><select id="cur" aria-label="Währung"><option value="USD">Beträge in Dollar</option><option value="EUR">Beträge in Euro</option></select><button id="theme" type="button">Hell oder dunkel</button></div>
+<label style="margin-top:18px">Ansicht</label>
+<span class="seg" role="group" aria-label="Ansicht"><button type="button" data-view="easy">Einfach</button><button type="button" data-view="pro">Profi</button></span>
+<p class="small mute">„Profi“ zeigt bei „Markt“ zusätzlich Trading-Score, Signal-Protokoll, Backtest, Strategie-Labor und Nachrichten.</p>
+</div>
 <div class="pro">
 <label for="thr">Einstiegsschwelle: <span id="thrv">70</span> Punkte</label>
 <input type="range" id="thr" min="55" max="85" step="5" value="70">
@@ -757,7 +829,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.19"></script>
+<script src="logic.js?v=2026-12-23.20"></script>
 
 <script>
 {
@@ -798,7 +870,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.plan = MR.cleanPlan(store.get('plan', null)); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -933,11 +1005,12 @@ function computeAll() {
 
 // ---------- Format ----------
 const toCur = usd => S.cur === 'EUR' && S.eur ? usd / S.eur : usd;
+const geld = (v, d, cur) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d }) + '\u00a0' + (cur === 'EUR' ? '€' : '$');
 function money(usd) {
   if (usd == null || !isFinite(usd)) return '–';
   const v = toCur(usd), cur = S.cur === 'EUR' && S.eur ? 'EUR' : 'USD';
   const d = v >= 1000 ? 0 : v >= 1 ? 2 : 4;
-  return v.toLocaleString('de-AT', { style: 'currency', currency: cur, minimumFractionDigits: d, maximumFractionDigits: d });
+  return geld(v, d, cur);
 }
 const pct = (x, d = 2) => x == null || !isFinite(x) ? '–' : MR.sg(x, d) + ' %';
 const cls = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
@@ -1159,7 +1232,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1172,7 +1245,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, cur: S.cur, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -1182,8 +1255,8 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1191,11 +1264,12 @@ function applyRemote(r) {
 }
 // Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
 function firstSync(r) {
-  const R0 = S.rot, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
+  const R0 = S.rot, P0 = S.plan, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
   S.updated = -1; applyRemote(r);
   let ch = false;
   if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
   if ((R0.h || R0.amt > 0) && !S.rot.h && !(S.rot.amt > 0)) { S.rot = R0; store.set('rot', S.rot); ch = true; }
+  if (P0.on && !S.plan.on) { S.plan = P0; store.set('plan', S.plan); ch = true; }
   if (pf.length && !S.spot.pf.length) { S.spot.pf = pf; if (!(S.spot.res > 0)) S.spot.res = res; S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); ch = true; }
   if (ch) touched();
 }
@@ -1550,7 +1624,7 @@ async function loadAmp(force) {
   }));
   if (!Object.keys(S.amp).length) S.ampT = Date.now() - 4.5 * 60e3; // nichts bekommen: bald noch einmal
   if (!srvOn() || !(S.remote && S.remote.state && S.remote.state.rot)) await loadSpy();
-  S.ampTest = null; S.ampDone = true; renderSpot(); jump();
+  S.ampTest = null; S.ampDone = true; renderSpot();
   loadTrend(force); loadAlt(force);
 }
 // ---------- Chancen-Topf: Wochenstand der Altcoins ----------
@@ -1595,7 +1669,7 @@ function renderTrend() {
   }).join('') + '</tbody>';
   $('boAge').innerHTML = `„Gesperrt“ heißt: Bitcoin liegt unter seiner 200-Tage-Linie, deshalb kauft der Bot keine Coins. Die Liste der 10 größten Coins ist vom ${new Date(MR.BOT.t).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, ohne Memes und ohne anonyme Coins.${Date.now() - MR.BOT.t > 180 * 864e5 ? ' <b>Sie ist über ein halbes Jahr alt. Bitte Claude, die Bot-Liste zu aktualisieren.</b>' : ''}`;
 }
-// Aus 1.000 $ seit Jänner 2019, Stand je Monatsende (tests/research/bot/chart.js, gleiche Funktionen wie Server)
+// Aus 1 000 $ seit Jänner 2019, Stand je Monatsende (tests/research/bot/chart.js, gleiche Funktionen wie Server)
 const BO_BT = {
 low: [1003,1003,1003,1011,1050,1065,1067,1077,1074,1082,1082,1094,1101,1117,1091,1103,1101,1105,1196,1218,1187,1183,1295,1340,1385,1585,1593,1630,1641,1629,1635,1691,1638,1663,1641,1654,1615,1614,1620,1605,1588,1587,1587,1587,1587,1587,1591,1585,1626,1569,1593,1596,1588,1590,1587,1570,1554,1621,1698,1755,1745,1828,1943,1929,1944,1958,1977,1971,1981,1990,2217,2236,2254,2237,2240,2261,2252,2252,2310,2308,2384,2393,2421,2433,2506,2557,2465,2477,2488,2454,2454,2534,2567,2505,2486,2486],
 mid: [1006,1005,1005,1020,1100,1122,1125,1143,1138,1151,1152,1171,1182,1224,1174,1195,1189,1195,1385,1429,1364,1358,1615,1721,1838,2365,2376,2475,2504,2469,2479,2642,2496,2550,2491,2514,2431,2427,2442,2406,2364,2360,2360,2360,2360,2360,2370,2355,2470,2310,2370,2374,2353,2352,2337,2294,2255,2453,2667,2836,2801,3060,3409,3367,3399,3438,3485,3453,3465,3485,4283,4355,4384,4317,4312,4365,4330,4318,4507,4504,4720,4724,4798,4830,5026,5156,4906,4951,4996,4903,4904,5268,5404,5153,5089,5089],
@@ -1633,14 +1707,15 @@ $('boMk').innerHTML = `<thead><tr><th scope="col">Markt</th><th scope="col">Heut
 const amt0 = v => amt(v).replace(/,00(?= )/, '');
 const botPx = () => { const p = {}, R = (S.trend && S.trend.res) || {}, sp = rotData().px.A; for (const s of MR.TRADE) { const tk = S.tick[s + 'USDT'], v = tk && +tk.lastPrice > 0 ? +tk.lastPrice : R[s] && R[s].price; if (v > 0) p[s] = v; } if (sp > 0) p.SP500 = sp; return p; };
 function renderBot() {
-  const c = S.bot, box = $('boBox'), top = $('tdBot'), Z = srvOn() && S.remote && S.remote.state, z = Z && Z.bot && Z.bot.id === c.id ? Z.bot : null, act = document.activeElement, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' }), pm = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + amt(Math.abs(x)), pct = x => MR.sg(x * 100, 1) + ' %', L = MR.BOT.lv[c.lv];
+  start();
+  const c = S.bot, box = $('boBox'), Z = srvOn() && S.remote && S.remote.state, z = Z && Z.bot && Z.bot.id === c.id ? Z.bot : null, act = document.activeElement, dt = t => new Date(t).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' }), pm = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + amt(Math.abs(x)), pct = x => MR.sg(x * 100, 1) + ' %', L = MR.BOT.lv[c.lv];
   if ($('boAmt') !== act) $('boAmt').value = Math.round(fromUsd(c.amt)); $('boLv').value = c.lv; if (![...$('boFee').options].some(o => +o.value === c.fee)) $('boFee').add(new Option(MR.de(c.fee, 2) + ' %', String(c.fee))); $('boFee').value = String(c.fee); $('boOn').textContent = c.on ? 'Pause' : 'Weiter handeln';
   $('boR').textContent = MR.de(L.r * 100, L.r < 0.01 ? 1 : 0); $('boCap').textContent = Math.round(L.cap * 100); $('boB').textContent = Math.round(L.b * 100);
   { const T = BO_ST[c.lv]; $('boLvTxt').textContent = `Im Test seit 2019: rund ${MR.de(T[0], 0)} % im Jahr mit höchstens ${T[1]} % Rückgang, seit 2022 rund ${MR.de(T[4][0], 0)} % im Jahr. Keine Garantie.${c.lv === 'high' ? ' Seit 2022 brachte „Mutig“ nicht mehr als „Ausgewogen“, nur größere Rückgänge.' : ''}`; }
   const res = S.trend && S.trend.res, rot = Z && Z.rot && Z.rot.w === MR.rotWeek(Date.now()) ? Z.rot : { st: { G: S.rotK.G || (Z && Z.rot && Z.rot.st.G) || null, A: S.rotK.A || (Z && Z.rot && Z.rot.st.A) || null } }, W = res ? MR.botWait(z || { pos: {} }, res, rot) : [];
   $('boWait').innerHTML = W.length ? W.map(x => `<li><span class="dot ${x.c}"></span><span><b>${esc(x.name)}:</b> ${esc(x.text)}</span></li>`).join('') : '<li><span class="dot grey"></span><span class="mute">Kurse werden geladen …</span></li>';
-  const none = (cl, t, txt) => { box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`; for (const id of ['boKpi', 'boLive']) $(id).hidden = true; $('boPos').innerHTML = '<li class="mute">Noch keine.</li>'; $('boLog').innerHTML = '<p class="small mute">Noch keine abgeschlossenen Trades.</p>'; $('boRd').innerHTML = ''; $('boRdN').textContent = ''; top.hidden = true; };
-  if (!srvOn()) return none('', 'Der Bot läuft auf deinem Server', 'Verbinde die App unten bei „Einstellungen“, dann siehst du hier seinen Kontostand und seine Trades.');
+  const none = (cl, t, txt) => { box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`; for (const id of ['boKpi', 'boLive']) $(id).hidden = true; $('boPos').innerHTML = '<li class="mute">Noch keine.</li>'; $('boLog').innerHTML = '<p class="small mute">Noch keine abgeschlossenen Trades.</p>'; $('boRd').innerHTML = ''; $('boRdN').textContent = ''; };
+  if (!srvOn()) return none('', 'Der Bot läuft auf deinem Server', 'Verbinde die App bei „Mehr“ und „Einstellungen“, dann siehst du hier seinen Kontostand und seine Trades.');
   if (!z) return none(S.pulled ? 'yellow' : '', S.pulled ? `Startet mit ${amt0(c.amt)} Spielgeld` : 'Bot wird geladen …', S.pulled ? 'Der Server übernimmt das innerhalb von 15 Minuten.' : '');
   const V = MR.botView(z, botPx()), P = V.pos, last = z.log[0], neu = z.ev.filter(e => Date.now() - e.t < 864e5);
   const [cl, t, txt] = !c.on ? ['', 'Pause', 'Er kauft nichts Neues. Offene Trades verkauft er weiter nach der Regel.'] : neu.length ? ['green', `Zuletzt: ${neu.slice(0, 3).map(e => `${MR.botName(e.s)} ${e.k === 'buy' ? 'gekauft' : 'verkauft'}`).join(', ')}`, `Geprüft wird jede Nacht kurz nach 1 Uhr.`] : P.length ? ['green', `${P.length} ${P.length === 1 ? 'Trade' : 'Trades'} offen, heute nichts zu tun`, 'Geprüft wird jede Nacht kurz nach 1 Uhr.'] : ['yellow', 'Wartet, gerade ist kein Trade offen', 'Er kauft erst, wenn ein Aufwärtstrend beginnt. Geprüft wird jede Nacht kurz nach 1 Uhr.'];
@@ -1650,7 +1725,6 @@ function renderBot() {
   $('boLog').innerHTML = z.log.length ? `<div class="scroll"><table class="rot"><thead><tr><th scope="col">Wert</th><th scope="col">Kauf</th><th scope="col">Verkauf</th><th scope="col">Ergebnis</th><th scope="col">nach Gebühren</th></tr></thead><tbody>${z.log.slice(0, 20).map(x => `<tr><th scope="row">${esc(MR.botName(x.s))}</th><td>${dt(x.t0)}</td><td>${dt(x.t1)}</td><td class="${x.r > 0 ? 'up' : 'down'}">${pct(x.r)}</td><td class="${x.g > 0 ? 'up' : 'down'}">${esc(pm(x.g))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small mute">Noch keine abgeschlossenen Trades.</p>';
   const Q = MR.botReady(z, V, Date.now(), c.lv); $('boRdN').textContent = `${Q.n} von ${Q.L.length}`; $('boRd').innerHTML = Q.L.map(x => `<li><span class="dot ${x.ok ? 'green' : 'grey'}"></span><span>${esc(x.text)}</span></li>`).join('');
   const E = z.eq, live = $('boLive'); live.hidden = E.length < 10; if (!live.hidden) { const dd = i => new Date(E[i][0] * 864e5).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }); lineBox(live, [[E.map(() => fromUsd(z.start)), 'Start', 'var(--mute)', 1.2], [E.map(x => fromUsd(x[1])), 'Bot', 'var(--ro-r)', 3]], dd, [[0, dd(0)], [E.length - 1, dd(E.length - 1)]], 'Kontostand des Bots seit dem Start'); }
-  top.hidden = false; top.innerHTML = `<span class="dot ${cl || 'grey'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Trading-Bot (Spielgeld):</b> ${esc(amt0(V.total))} (${pct(V.r)}), ${P.length ? `${P.length} ${P.length === 1 ? 'Trade' : 'Trades'} offen` : c.on ? 'wartet' : 'Pause'} <a href="#bot" style="white-space:nowrap">Ansehen</a>`;
   if (S.boLvD !== c.lv) { S.boLvD = c.lv; boChart(); }
 }
 const botSave = msg => { S.bot = MR.cleanBot(S.bot); store.set('bot', S.bot); touched(); if (msg != null) $('boMsg').textContent = msg; renderBot(); };
@@ -1677,8 +1751,7 @@ function tradeNow(t) {
   return MR.tradeCheck(t, { ...O, bars, price: tk && +tk.lastPrice > 0 ? +tk.lastPrice : O.price }, tradeCtx(t));
 }
 function renderTrades() {
-  const box = $('trCards'), top = $('tdTrades'); top.hidden = !S.trades.length;
-  if (S.trades.length) { const L = MR.tradeSort(S.trades.map(t => tradeNow(t))), todo = L.filter(x => !['keep', 'nodata'].includes(x.act)); top.innerHTML = `<span class="dot ${todo.length ? todo[0].c : L.every(x => x.act === 'nodata') ? 'grey' : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Trades:</b> ${todo.length ? todo.slice(0, 3).map(x => `${esc(x.name)}: ${esc(x.label)}`).join(' · ') : L.every(x => x.act === 'nodata') ? S.ampDone ? 'Kurse fehlen gerade' : 'Kurse werden geladen …' : 'alle laufen lassen'} <a href="#trades" style="white-space:nowrap">Ansehen</a>`; }
+  const box = $('trCards'); start();
   if (!S.trades.length) { box.innerHTML = '<p class="mute" style="margin:0">Noch kein Trade eingetragen.</p>'; return; }
   box.innerHTML = MR.tradeSort(S.trades.map(t => tradeNow(t))).map(x => {
     const wait = x.act === 'nodata' && !S.ampErr[kSym(x.sym)], ch = [x.pStop != null ? `Stop ${MR.chanceTxt(x.pStop)}` : '', x.pTarget != null ? `Ziel ${MR.chanceTxt(x.pTarget)}` : '', x.pNew != null ? `neuer Stop ${MR.chanceTxt(x.pNew)}` : ''].filter(Boolean).join(', ');
@@ -1690,7 +1763,7 @@ ${ch ? `<p class="small">Chance in den nächsten 24 Stunden: ${esc(ch)}</p>` : '
   }).join('');
 }
 const tradeSave = msg => { S.trades = MR.cleanTrades(S.trades); store.set('trades', S.trades); touched(); if (msg != null) $('taMsg').textContent = msg; renderTrades(); renderBot(); };
-const srvHint = () => srvOn() ? '' : ' Damit auch das Abend-Update deine Trades kennt, verbinde die App unten bei „Einstellungen“ mit deinem Server.';
+const srvHint = () => srvOn() ? '' : ' Damit auch das Abend-Update deine Trades kennt, verbinde die App bei „Mehr“ und „Einstellungen“ mit deinem Server.';
 function tradeForm(t) {
   S.tEdit = t ? t.id : null; $('trFormT').textContent = t ? `${MR.tName(t.sym)} ändern` : 'Trade eintragen'; $('taOk').textContent = t ? 'Speichern' : 'Eintragen'; $('taCancel').hidden = !t;
   $('taSym').value = t ? MR.tName(t.sym) + (t.sym === 'PAXG' ? '' : ` (${t.sym})`) : ''; $('taDir').value = t ? String(t.dir) : '1'; $('taE').value = t ? t.e : ''; $('taS').value = t && t.stop ? t.stop : ''; $('taT').value = t && t.target ? t.target : ''; $('taQ').value = t && t.qty ? t.qty : '';
@@ -1712,21 +1785,25 @@ $('trAdd').addEventListener('submit', e => {
   tradeSave(`${MR.tName(sym)} ${dir === 1 ? 'Long' : 'Short'} gespeichert.${stop ? '' : ' Es fehlt noch ein Stop.'}${srvHint()}`); ensureOut(sym);
 });
 $('taCancel').addEventListener('click', () => { tradeForm(null); $('taMsg').textContent = ''; });
+const tradeBy = id => S.trades.find(x => x.id === id);
+function tradeOpen(id) { const t = tradeBy(id); if (!t) return; t.ts = Date.now(); tradeSave(`${MR.tName(t.sym)}: weiter offen. Ab jetzt wird neu geprüft, ob Stop oder Ziel berührt werden.`); }
+function tradeStop(id, v) { const t = tradeBy(id); if (!t || !(v > 0)) return; t.stop = v; t.ts = Date.now(); if (!t.s0) t.s0 = v; tradeSave(`Stop für ${MR.tName(t.sym)} in der App auf ${usdPx(v)} gesetzt. Ändere ihn jetzt auch bei deiner Börse oder deinem Broker, das macht die App nicht für dich.`); }
+function tradeClose(id) { const t = tradeBy(id); if (!t || !confirm(`${MR.tName(t.sym)} ${t.dir === 1 ? 'Long' : 'Short'} aus der Liste nehmen? Nur in der App, bei der Börse schließt du selbst.`)) return; S.trades = S.trades.filter(x => x.id !== id); if (S.tEdit === id) tradeForm(null); tradeSave(`${MR.tName(t.sym)} ist aus der Liste.`); }
 $('trCards').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const id = b.dataset.tstop || b.dataset.topen || b.dataset.tedit || b.dataset.tclose, t = S.trades.find(x => x.id === id); if (!t) return;
-  if (b.dataset.topen) { t.ts = Date.now(); tradeSave(`${MR.tName(t.sym)}: weiter offen. Ab jetzt wird neu geprüft, ob Stop oder Ziel berührt werden.`); }
-  else if (b.dataset.tstop) { t.stop = +b.dataset.v; t.ts = Date.now(); if (!t.s0) t.s0 = t.stop; tradeSave(`Stop für ${MR.tName(t.sym)} in der App auf ${usdPx(t.stop)} gesetzt. Ändere ihn jetzt auch bei deiner Börse oder deinem Broker, das macht die App nicht für dich.`); $('taMsg').scrollIntoView({ block: 'center' }); }
+  if (b.dataset.topen) tradeOpen(id);
+  else if (b.dataset.tstop) { tradeStop(id, +b.dataset.v); $('taMsg').scrollIntoView({ block: 'center' }); }
   else if (b.dataset.tedit) { tradeForm(t); $('trFormT').scrollIntoView({ block: 'start' }); }
-  else if (confirm(`${MR.tName(t.sym)} ${t.dir === 1 ? 'Long' : 'Short'} aus der Liste nehmen? Nur in der App, bei der Börse schließt du selbst.`)) { S.trades = S.trades.filter(x => x.id !== id); if (S.tEdit === id) tradeForm(null); tradeSave(`${MR.tName(t.sym)} ist aus der Liste.`); }
+  else tradeClose(id);
 });
 $('boPos').addEventListener('click', e => {
   const b = e.target.closest('[data-take]'); if (!b) return; const sym = b.dataset.take, Z = S.remote && S.remote.state && S.remote.state.bot, q = Z && Z.pos[sym]; if (!q) return;
   S.trades = [...S.trades, { id: `${sym}-${Date.now()}`, sym, dir: 1, e: MR.tick(q.e), stop: MR.tick(q.st), s0: MR.tick(q.s0), target: null, qty: +q.q.toPrecision(4), t: Date.now(), ts: Date.now(), src: 'trend' }];
-  tradeSave(`${MR.tName(sym)} Long eingetragen. Stimmen Einstieg, Stop oder Menge nicht genau, tippe auf „Ändern“.${srvHint()}`); ensureOut(sym); $('trades').scrollIntoView({ block: 'start' });
+  tradeSave(`${MR.tName(sym)} Long eingetragen. Stimmen Einstieg, Stop oder Menge nicht genau, tippe auf „Ändern“.${srvHint()}`); ensureOut(sym); go('trades');
 });
 
 // ---------- Geld-Rotation ----------
-// Monatsstände aus 1.000 $ seit Jänner 2018, gerechnet mit denselben Funktionen (tests/research/rotation)
+// Monatsstände aus 1 000 $ seit Jänner 2018, gerechnet mit denselben Funktionen (tests/research/rotation)
 const RO_BT = {
 low: [1018,989,973,973,968,970,986,1000,1003,959,956,940,959,960,955,965,1008,1078,1080,1101,1086,1109,1106,1136,1155,1099,1118,1132,1144,1151,1225,1253,1212,1235,1321,1403,1418,1461,1514,1544,1512,1488,1506,1533,1474,1556,1523,1524,1458,1471,1494,1472,1444,1438,1451,1438,1436,1440,1442,1450,1519,1484,1569,1592,1572,1616,1642,1618,1546,1550,1600,1669,1688,1801,1919,1874,1950,1963,1986,1969,2015,2038,2137,2096,2192,2148,2148,2193,2208,2235,2253,2286,2411,2443,2472,2486,2566,2608,2518,2575,2628,2587,2596,2628,2650,2606,2471,2441],
 mid: [1015,991,975,975,975,977,994,1008,1011,966,963,941,958,961,961,974,1031,1122,1106,1124,1098,1123,1120,1153,1175,1119,1152,1189,1213,1230,1355,1398,1337,1371,1495,1636,1654,1741,1842,1883,1800,1765,1785,1814,1745,1834,1793,1795,1707,1719,1749,1710,1662,1655,1671,1656,1653,1657,1660,1670,1799,1741,1868,1901,1869,1938,1970,1919,1844,1851,1918,1999,2006,2192,2348,2312,2396,2417,2453,2435,2497,2532,2719,2661,2807,2703,2699,2768,2801,2875,2979,3039,3240,3291,3355,3381,3516,3557,3401,3523,3613,3513,3537,3616,3656,3581,3342,3262],
@@ -1745,23 +1822,24 @@ function rotData() {
   const al = altNow(), ap = al ? MR.altPlan(al.c, S.rot) : null; px.X = { ...Object.fromEntries(Object.entries(al ? { ...al.c, ...al.d } : {}).map(([s, x]) => [s, x.p])), ...S.altPx };
   const plan = MR.rotPlan(st, ok ? R.zone : crashOn(), S.rot); return { now, w, plan, px, ap, M: MR.rotMoves(plan, S.rot, px, ap), wait: (srvOn() && !S.pulled) || !(st.B || S.ampDone), next: w + 7 * 864e5 + 6 * 36e5 };
 }
+const rotDone = () => { const D = rotData(); if (!D.M.act) return; S.rot = MR.rotDone(S.rot, D.M, D.px, Date.now()); rotSave('Gespeichert. Ab jetzt rechnet die App mit. Gekauft oder verkauft wird nichts von selbst, das machst du bei deiner Börse.' + srvHint().replace('deine Trades kennt', 'deine Rotation kennt').replace('das Abend-Update', 'das Daily Update')); };
 const rotSave = msg => { S.rot = MR.cleanRot(S.rot); store.set('rot', S.rot); touched(); if (msg != null) $('roMsg').textContent = msg; renderRot(); };
 function renderRot() {
+  start();
   const r = S.rot, act = document.activeElement; $('roLv').value = r.lv; document.querySelectorAll('#roUse input').forEach(c => { c.checked = r.use[c.dataset.ro]; });
-  const D = rotData(), { plan, M, px } = D, box = $('roBox'), top = $('tdRot'), V = M.V, zug = m => `<b>${esc(m.name)}</b>${m.s && m.s !== m.name ? ` (${esc(m.s)})` : ''} ${m.d < 0 && m.all ? `ganz verkaufen (${esc(money0(-m.d))})` : `für ${esc(money0(Math.abs(m.d)))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}${m.why ? `<span class="mute">, ${esc(MR.ALT_WHY[m.why])}</span>` : ''}`;
+  const D = rotData(), { plan, M, px } = D, box = $('roBox'), V = M.V, zug = m => `<b>${esc(m.name)}</b>${m.s && m.s !== m.name ? ` (${esc(m.s)})` : ''} ${m.d < 0 && m.all ? `ganz verkaufen (${esc(money0(-m.d))})` : `für ${esc(money0(Math.abs(m.d)))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}${m.why ? `<span class="mute">, ${esc(MR.ALT_WHY[m.why])}</span>` : ''}`;
   if ($('roAmt') !== act) $('roAmt').value = V.total > 0 ? Math.round(fromUsd(V.total)) : '';
-  if (D.wait) { box.className = 'crs'; box.innerHTML = '<b>Wird berechnet …</b>'; top.hidden = true; $('roBar').innerHTML = ''; $('roList').innerHTML = ''; $('roNote').textContent = ''; renderAlt(D); return; }
+  if (D.wait) { box.className = 'crs'; box.innerHTML = '<b>Wird berechnet …</b>'; $('roBar').innerHTML = ''; $('roList').innerHTML = ''; $('roNote').textContent = ''; renderAlt(D); return; }
   const tgt = M.tgt, g = V.total - r.inn, topf = r.h ? `Dein Topf: ${money0(V.total)}${r.inn > 0 && Math.abs(g) >= 0.5 ? ` (${g >= 0 ? '+' : '−'}${money0(Math.abs(g))}, ${MR.sg(g / r.inn * 100, 1)} % seit ${new Date(r.h.t0).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: 'numeric' })})` : ''}. ` : '', naechste = `Nächste Prüfung: ${dayName(D.next)}.`;
   const [c, title, text, list, btn] = !r.h && !(r.amt > 0) ? ['', 'Trag deinen Betrag ein', `Laut Regel wäre die Aufteilung gerade: ${MR.rotSplit(tgt)}.`, [], '']
     : M.start ? ['yellow', `So startest du mit ${money0(r.amt)}`, '', [...M.moves.map(zug), `Den Rest (${esc(money0(M.tgt.C * V.total))}) in USDC oder als Bargeld warten lassen`], 'Erledigt: so aufgeteilt']
     : M.act ? ['yellow', 'Umschichten', topf, M.moves.map(zug), 'Erledigt: umgeschichtet'] : ['green', 'Nichts umschichten', topf + naechste, [], ''];
   box.className = 'crs ' + c; box.innerHTML = `<b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ''}${list.length ? `<ol>${list.map(x => `<li>${x}</li>`).join('')}</ol>` : ''}${btn || r.h ? `<div class="btnrow">${btn ? `<button type="button" class="btnp" data-ro="done">${btn}</button>` : ''}${r.h ? '<button type="button" class="lnk" data-ro="reset">Neu beginnen</button>' : ''}</div>` : ''}`;
-  top.hidden = !(r.h || r.amt > 0); if (!top.hidden) top.innerHTML = `<span class="dot ${M.act ? 'yellow' : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Rotation:</b> ${M.start ? 'noch nicht aufgeteilt' : M.act ? 'umschichten' : 'nichts umschichten'} <a href="#rotation" style="white-space:nowrap">Ansehen</a>`;
   // Balken und Liste: Aufteilung nach der Regel
   const on = RO_ORD.filter(k => tgt[k] > 0.004), pc = k => Math.round(tgt[k] * 100) + ' %';
   $('roBar').innerHTML = on.map(k => `<span style="flex:${Math.max(3, tgt[k] * 100)} 1 0;background:${RO_C[k]};color:${k === 'G' ? '#0b0b0b' : k === 'C' ? 'var(--ink)' : '#fff'}" title="${esc(MR.ROTN[k])} ${pc(k)}">${tgt[k] >= (innerWidth < 600 ? 0.13 : 0.075) ? pc(k) : ''}</span>`).join(''); $('roBar').setAttribute('role', 'img'); $('roBar').setAttribute('aria-label', 'Aufteilung: ' + MR.rotSplit(tgt));
   const sum = V.total > 0 ? k => ` · ${money0(tgt[k] * V.total)}` : () => '', rows = ['B', 'A', 'G'].map(k => plan.rows.find(x => x.k === k)).filter(Boolean);
-  $('roList').innerHTML = rows.map(x => { const y = x.nodata && x.k === 'A' ? { text: srvOn() ? 'Der Kurs fehlt gerade. Dieser Anteil bleibt, wie er ist.' : 'Den Kurs liefert dein Server. Verbinde die App unten bei „Einstellungen“ oder nimm das Häkchen weg.' } : MR.rotWhy(x); return `<li><i style="background:${RO_C[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pc(x.k)}${esc(sum(x.k))}</span><span class="inf">${esc(y.text)}${!x.nodata && Math.abs(x.dist) < 0.02 ? ' Das ist knapp und kann sich am Montag ändern.' : ''}</span></li>`; }).join('') + `<li><i style="background:${RO_C.C}"></i><b>USDC</b><span class="val">${pc('C')}${esc(sum('C'))}</span><span class="inf">Wartet auf den nächsten Aufwärtstrend. Beim Broker einfach als Bargeld.</span></li>`;
+  $('roList').innerHTML = rows.map(x => { const y = x.nodata && x.k === 'A' ? { text: srvOn() ? 'Der Kurs fehlt gerade. Dieser Anteil bleibt, wie er ist.' : 'Den Kurs liefert dein Server. Verbinde die App bei „Mehr“ und „Einstellungen“ oder nimm das Häkchen weg.' } : MR.rotWhy(x); return `<li><i style="background:${RO_C[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pc(x.k)}${esc(sum(x.k))}</span><span class="inf">${esc(y.text)}${!x.nodata && Math.abs(x.dist) < 0.02 ? ' Das ist knapp und kann sich am Montag ändern.' : ''}</span></li>`; }).join('') + `<li><i style="background:${RO_C.C}"></i><b>USDC</b><span class="val">${pc('C')}${esc(sum('C'))}</span><span class="inf">Wartet auf den nächsten Aufwärtstrend. Beim Broker einfach als Bargeld.</span></li>`;
   if (r.use.X) $('roList').lastElementChild.insertAdjacentHTML('beforebegin', `<li><i style="background:${RO_C.X}"></i><b>Chancen-Topf</b><span class="val">${pc('X')}${esc(sum('X'))}</span><span class="inf">${!D.ap ? 'Die Kurse der Altcoins fehlen gerade.' : !D.ap.open ? 'Zu, solange Bitcoin unter seiner 100-Tage-Linie liegt.' : Object.keys(M.X).length ? esc(Object.keys(M.X).map(s => MR.altOf(s).n).join(', ')) + '.' : 'Offen, aber gerade bricht kein Coin aus.'} <a href="#chancen">Mehr dazu</a></span></li>`);
   renderAlt(D);
   $('roNote').textContent = `Stand vom letzten Wochenschluss. ${r.h && !M.act ? '' : naechste + ' '}Aktien sind mit dem S&P 500 gerechnet. Je stärker ein Wert schwankt, desto kleiner ist sein Anteil.`;
@@ -1775,7 +1853,7 @@ function renderAlt(D) {
   const held = H.length ? `<p>${H.map(([s, q]) => { const p = px.X[s] || q.p, v = q.u * p / q.p; return `<b style="font:inherit;font-weight:600">${esc(MR.altOf(s).n)}</b> ${esc(money0(v))} <span class="${cls(p / q.e - 1)}">(${pct(p / q.e - 1)})</span>`; }).join(' · ')}</p>` : '';
   const buys = M ? M.moves.filter(m => m.why === 'neu') : [], near = ap && ap.open ? ap.rows.filter(x => !x.nodata && !M.X[x.s] && !x.buy && x.up && x.rel > 0).sort((a, b) => a.gap - b.gap).slice(0, 3) : [];
   const [c, t, txt] = !r.use.X ? ['', 'Ausgeschaltet', 'Setz oben das Häkchen bei „Chancen-Topf“, wenn du ihn dabeihaben willst.'] : !ap ? ['', S.altDone ? 'Die Kurse der Altcoins fehlen gerade' : 'Wird berechnet …', S.altDone ? 'Die App versucht es in ein paar Minuten noch einmal.' : '']
-    : !ap.open ? ['red', 'Gerade zu: in diesem Topf nichts kaufen', `Bitcoin liegt ${MR.de(-ap.btc.dist * 100, 0)} % unter seiner 100-Tage-Linie. Erst wenn er eine Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, darf der Topf kaufen. Dein Spot-Plan ganz oben läuft davon unabhängig.`]
+    : !ap.open ? ['red', 'Gerade zu: in diesem Topf nichts kaufen', `Bitcoin liegt ${MR.de(-ap.btc.dist * 100, 0)} % unter seiner 100-Tage-Linie. Erst wenn er eine Woche über rund ${MR.kurz(ap.btc.sma)} $ schließt, darf der Topf kaufen. Das Nachkaufen für viele Jahre läuft davon unabhängig.`]
     : buys.length || ap.cand.some(x => !M.X[x.s] && !H.length && !(r.amt > 0 || r.h)) ? ['green', `Offen: ${(buys.length ? buys.map(m => m.name) : ap.cand.slice(0, 5).map(x => x.n)).join(', ')} ${(buys.length || ap.cand.length) === 1 ? 'bricht' : 'brechen'} nach oben aus`, buys.length ? 'Die Beträge stehen oben bei „Umschichten“.' : 'Trag oben deinen Betrag ein, dann siehst du die Beträge.']
     : ['yellow', H.length ? 'Offen: halten, was drin ist' : 'Offen, aber kein Coin bricht gerade aus', near.length ? `Am nächsten dran: ${near.map(x => `${x.n} (noch ${MR.de(x.gap * 100, 0)} %)`).join(', ')}.` : ''];
   box.className = 'crs ' + c; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}${held}`;
@@ -1787,7 +1865,7 @@ function renderAlt(D) {
 }
 function alBt() {
   const lv = S.rot.lv, [a, ad, b, br, bd, y] = AL_BT[lv], f = v => v.toLocaleString('de-AT'), one = v => MR.de(v, 1); if (S.alLv === lv) return; S.alLv = lv;
-  $('alTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1.000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">größter Rückgang</th></tr></thead><tbody><tr><th scope="row">Rotation allein</th><td>${f(a)} $</td><td>−${ad} %</td></tr><tr><th scope="row">mit Chancen-Topf</th><td>${f(Math.round(b / 100) * 100)} $</td><td>−${bd[0]} %</td></tr></tbody></table><p class="small mute" style="max-width:76ch">Risiko „${esc(MR.ROT.lv[lv].name)}“, Mittel über alle Wochentage der Prüfung. Je nach Tag waren es ${f(br[0])} bis ${f(br[1])} $ und höchstens −${bd[1]} %. Gebühren eingerechnet, Steuern nicht.</p>`;
+  $('alTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1 000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">größter Rückgang</th></tr></thead><tbody><tr><th scope="row">Rotation allein</th><td>${f(a)} $</td><td>−${ad} %</td></tr><tr><th scope="row">mit Chancen-Topf</th><td>${f(Math.round(b / 100) * 100)} $</td><td>−${bd[0]} %</td></tr></tbody></table><p class="small mute" style="max-width:76ch">Risiko „${esc(MR.ROT.lv[lv].name)}“, Mittel über alle Wochentage der Prüfung. Je nach Tag waren es ${f(br[0])} bis ${f(br[1])} $ und höchstens −${bd[1]} %. Gebühren eingerechnet, Steuern nicht.</p>`;
   $('alTxt').innerHTML = [`<b>Fast alles kam aus 2020 und 2021:</b> Seit 2022 brachte die Rotation mit Topf ${one(y[1])} statt ${one(y[0])} % im Jahr, seit 2024 gar nichts extra. Der Topf ist eine Wette darauf, dass wieder so ein Zyklus kommt.`,
     '<b>Mehr als die Hälfte der Käufe ging schief,</b> im Schnitt mit −21 %. Dafür hat sich etwa jeder achte Kauf mindestens verdoppelt. Deshalb viele kleine Beträge, Verlierer schnell raus und Gewinner laufen lassen.',
     '<b>Beispiel Sui:</b> Die Regel hätte im September 2024 gekauft und im Februar 2025 mit +138 % verkauft. Der zweite Versuch im Mai 2026 endete nach drei Wochen mit −32 %.',
@@ -1796,7 +1874,7 @@ function alBt() {
     '<b>Wenn alle von Altcoin-Saison reden, ist es oft zu spät:</b> Liefen in 30 Tagen mehr als die Hälfte der großen Coins besser als Bitcoin, verloren Altcoins in den vier Wochen danach im Mittel 3 %. Sonst gewannen sie 2 %.',
     'Getestet wurde jede Woche mit den 40 größten Coins von damals, auch mit abgestürzten wie Terra (LUNA). Die Liste hier ist kürzer und mit heutigem Wissen ausgesucht, deshalb kann es anders kommen.'].map(x => `<li>${x}</li>`).join('');
 }
-// Vergleich: 1.000 $ seit 2018
+// Vergleich: 1 000 $ seit 2018
 function roChart() {
   const lv = S.rot.lv, name = `Rotation (${MR.ROT.lv[lv].name})`, L = [['btc', 'Bitcoin halten', 'var(--ro-b)', 1.6], ['spx', 'S&P 500 halten', 'var(--ro-a)', 1.6], [lv, name, 'var(--ro-r)', 3]], n = RO_BT.btc.length, f = v => v.toLocaleString('de-AT'), box = $('roChart'), W = Math.min(760, box.clientWidth);
   if (W > 0) { // erst zeichnen, wenn der Bereich aufgeklappt ist: in echter Breite, damit die Schrift lesbar bleibt
@@ -1807,10 +1885,10 @@ function roChart() {
     svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show); svg.addEventListener('pointerleave', () => { tip.hidden = true; cr.setAttribute('visibility', 'hidden'); });
   }
   const st = { low: [10.5, 10], mid: [14.1, 14], high: [15.7, 20], btc: [13.3, 81], spx: [13.5, 34] }, end = k => RO_BT[k][n - 1], yr = (k, y) => { const a = y === 2018 ? 1000 : RO_BT[k][(y - 2018) * 12 - 1], b = RO_BT[k][Math.min(n - 1, (y - 2018) * 12 + 11)]; return Math.round((b / a - 1) * 100); }, pc = v => `<td class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${MR.sg(v, 0)} %</td>`, R = [L[2], L[0], L[1]];
-  $('roTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1.000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">pro Jahr</th><th scope="col">größter Rückgang</th></tr></thead><tbody>${R.map(([k, nm, c]) => `<tr><th scope="row"><u style="background:${c}"></u>${esc(nm)}</th><td>${f(end(k))} $</td><td>${MR.sg(st[k][0], 0)} %</td><td class="${st[k][1] > 30 ? 'down' : ''}">−${st[k][1]} %</td></tr>`).join('')}</tbody></table><div class="scroll" style="margin-top:14px"><table class="rot" style="min-width:560px"><thead><tr><th scope="col">Je Jahr</th>${Array.from({ length: 9 }, (_, i) => `<th scope="col">${2018 + i}</th>`).join('')}</tr></thead><tbody>${R.map(([k, nm]) => `<tr><th scope="row">${esc(nm.replace(/ \(.*| halten/, ''))}</th>${Array.from({ length: 9 }, (_, i) => pc(yr(k, 2018 + i))).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('roTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1 000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">pro Jahr</th><th scope="col">größter Rückgang</th></tr></thead><tbody>${R.map(([k, nm, c]) => `<tr><th scope="row"><u style="background:${c}"></u>${esc(nm)}</th><td>${f(end(k))} $</td><td>${MR.sg(st[k][0], 0)} %</td><td class="${st[k][1] > 30 ? 'down' : ''}">−${st[k][1]} %</td></tr>`).join('')}</tbody></table><div class="scroll" style="margin-top:14px"><table class="rot" style="min-width:560px"><thead><tr><th scope="col">Je Jahr</th>${Array.from({ length: 9 }, (_, i) => `<th scope="col">${2018 + i}</th>`).join('')}</tr></thead><tbody>${R.map(([k, nm]) => `<tr><th scope="row">${esc(nm.replace(/ \(.*| halten/, ''))}</th>${Array.from({ length: 9 }, (_, i) => pc(yr(k, 2018 + i))).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('roTxt').innerHTML = [`<b>Nicht mehr Gewinn, aber viel weniger Verlust:</b> Am Ende kam ähnlich viel heraus wie beim Halten von Bitcoin oder Aktien. Im schlimmsten Moment waren es aber −${st[lv][1]} % statt −81 % bei Bitcoin und −34 % bei Aktien.`,
     `<b>In starken Bitcoin-Jahren hinkt sie hinterher:</b> 2020 brachte Bitcoin ${MR.sg(yr('btc', 2020), 0)} %, die Rotation ${MR.sg(yr(lv, 2020), 0)} %. Wer Bitcoin schon seit 2013 hält, hat viel mehr verdient, musste dafür aber Rückgänge von über 80 % aushalten.`,
-    '<b>Schnell reich macht sie nicht:</b> Aus 1.000 $ wurden in neun Jahren rund ' + f(Math.round(end(lv) / 100) * 100) + ' $. Etwa jeder dritte Monat war im Minus, auch 2018, 2022 und 2026 endeten leicht im Minus.',
+    '<b>Schnell reich macht sie nicht:</b> Aus 1 000 $ wurden in neun Jahren rund ' + f(Math.round(end(lv) / 100) * 100) + ' $. Etwa jeder dritte Monat war im Minus, auch 2018, 2022 und 2026 endeten leicht im Minus.',
     '<b>Im Rückblick ist man klüger:</b> Dass Bitcoin, Gold und US-Aktien gut laufen, weiß man erst heute. Nur mit Gold und Aktien waren es seit 2001 rund 7 % pro Jahr bei höchstens 14 % Rückgang. Einfach halten brachte fast 11 %, aber mit 33 % Rückgang.',
     '<b>Alles in den stärksten Wert?</b> Auch getestet. Das brachte kaum mehr Gewinn, je nach Variante aber Rückgänge von 26 bis 56 %. Gold verlor zum Beispiel am 30. Jänner 2026 an einem Tag rund 11 %.'].map(x => `<li>${x}</li>`).join('');
 }
@@ -1818,7 +1896,7 @@ $('roBt').addEventListener('toggle', () => { if ($('roBt').open) roChart(); });
 { let t = null; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if ($('roBt').open) roChart(); renderRot(); }, 200); }); }
 $('roBox').addEventListener('click', e => {
   const b = e.target.closest('[data-ro]'); if (!b) return;
-  if (b.dataset.ro === 'done') { const D = rotData(); if (!D.M.act) return; S.rot = MR.rotDone(S.rot, D.M, D.px, Date.now()); rotSave('Gespeichert. Ab jetzt rechnet die App mit. Gekauft oder verkauft wird nichts von selbst, das machst du bei deiner Börse.' + srvHint().replace('deine Trades kennt', 'deine Rotation kennt').replace('das Abend-Update', 'das Daily Update')); }
+  if (b.dataset.ro === 'done') rotDone();
   else if (confirm('Rotation neu beginnen? Die App vergisst die gemerkte Aufteilung. An deinem Geld ändert sich nichts.')) { const v = rotData().M.V.total; S.rot = { ...S.rot, h: null, inn: 0, amt: Math.round(v) }; rotSave('Neu begonnen.'); }
 });
 $('roAmt').addEventListener('change', e => {
@@ -1847,12 +1925,6 @@ function renderOut() {
   const fc = S.remote && S.remote.fc;
   $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
 }
-// Link aus Telegram (…#crash): Während die Kurse laden, wächst die Seite darüber. Deshalb danach noch einmal hinspringen, außer man scrollt schon selbst
-let goTo = /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : '';
-for (const ev of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(ev, () => { goTo = ''; }, { passive: true, once: true });
-setTimeout(() => { goTo = ''; }, 25e3);
-const jump = () => { const el = goTo && $(goTo); if (el) el.scrollIntoView({ block: 'start' }); };
-
 // ---------- Falls es crasht ----------
 S.cref = {}; S.crSeen = store.get('crSeen', {}); S.pulled = false;
 const crashSyms = () => ['BTC', ...MR.LT.filter(a => a.sym !== 'BTC' && S.spot.w[a.sym] > 0).map(a => a.sym)];
@@ -1868,10 +1940,11 @@ function crashInfo() {
 }
 const crName = s => MR.ltAsset(s).name, crPct = x => MR.de(Math.abs(x) * 100, 0) + ' %', crSg = x => (Math.round(x * 100) === 0 ? '±' : x > 0 ? '+' : '−') + crPct(x);
 function renderCrash() {
-  const I = crashInfo(), { X, P, R } = I, box = $('crBox'), top = $('tdCrash'), wait = srvOn() && !S.pulled;
+  const I = crashInfo(), { X, P, R } = I, box = $('crBox'), wait = srvOn() && !S.pulled;
   if ($('crCash') !== document.activeElement) $('crCash').value = S.spot.crash > 0 ? Math.round(fromUsd(S.spot.crash)) : '';
   $('crCur').textContent = eurOn() ? 'EUR' : 'USD';
-  if (!X || wait) { top.hidden = true; box.className = 'crs'; box.innerHTML = `<b>${S.ampDone && !wait ? 'Die Kurse sind gerade nicht erreichbar' : 'Kaufkurse werden geladen …'}</b>`; $('crTbl').innerHTML = ''; $('crNote').textContent = ''; return; }
+  start();
+  if (!X || wait) { box.className = 'crs'; box.innerHTML = `<b>${S.ampDone && !wait ? 'Die Kurse sind gerade nicht erreichbar' : 'Kaufkurse werden geladen …'}</b>`; $('crTbl').innerHTML = ''; $('crNote').textContent = ''; return; }
   const L = MR.crashLevels('BTC', R.BTC), b = X.list[0], buyN = X.list.filter(x => x.wide && x.n >= 1), solo = X.list.filter(x => !x.wide && x.n >= 1), up = x => x.chg >= 0;
   const T = {
     calm: ['green', X.drop >= 0.05 ? `Bitcoin fällt, aber kein Crash: −${crPct(X.drop)}` : 'Ruhig, nichts zu tun', `Bitcoin steht bei ${crPx(b.p)}. Der erste Kaufkurs ist ${crPx(L.lv[0])}, dafür müsste er noch ${crPct(X.gap)} fallen.`],
@@ -1882,7 +1955,6 @@ function renderCrash() {
   box.className = 'crs ' + T[0];
   const at = x => (Math.max(0, Math.min(26.6, x)) / 27 * 100).toFixed(1);
   box.innerHTML = `<b>${esc(T[1])}</b><p>${esc(T[2])}</p><div class="crb" role="img" aria-label="Bitcoin liegt ${crPct(X.drop)} ${up(b) ? 'über' : 'unter'} dem Abendkurs. Kaufkurse bei 15, 20 und 25 Prozent darunter."><u style="left:${Math.max(0.6, +at(X.drop * 100))}%"></u></div><div class="crt" aria-hidden="true"><span><b>${X.drop < 0.05 ? 'jetzt' : ''}</b>${X.drop < 0.05 ? crSg(b.chg) : ''}</span>${[[10, 'Warnung'], [15, 'Teil 1'], [20, 'Teil 2'], [25, 'Teil 3']].map(([x, t]) => `<span style="left:${at(x)}%"><b>${t}</b>−${x} %</span>`).join('')}</div>`;
-  top.hidden = X.code === 'calm'; top.className = 'crs ' + T[0]; if (!top.hidden) top.innerHTML = `<b>${esc(T[1])}</b><p>${X.code === 'buy' ? `Erreicht: ${esc(buyN.map(x => `${crName(x.s)} Teil ${x.n > 1 ? '1 bis ' + x.n : 1}`).join(', '))}. Das gilt nur für deine Crash-Kasse, die Ampel darunter gilt für normale Nachkäufe.` : X.code === 'pre' ? `Noch nicht kaufen, nur vorbereiten. Erster Kaufkurs: ${esc(crPx(L.lv[0]))}.` : 'Nicht automatisch kaufen, zuerst den Grund prüfen.'} <a href="#crash" style="white-space:nowrap">Was tun?</a></p>`;
   $('crTbl').innerHTML = `<table class="crx"><thead><tr><th scope="col">Wert</th>${[1, 2, 3].map(i => `<th scope="col">Teil ${i}</th>`).join('')}</tr></thead><tbody>${P.rows.map(r => { const x = X.list.find(y => y.s === r.sym), n = x && x.wide ? x.n : 0; return `<tr><th scope="row"><b>${esc(r.name)}</b><small>${r.amt > 0 ? 'je ' + esc(money0(r.amt)) : P.cash > 0 ? 'kein Betrag' : ''}</small></th>${r.parts.length ? r.parts.map((p, i) => `<td${n >= i + 1 ? ' class="hit"' : ''}><b>${esc(usdPx(p.p))}</b>${eurOn() ? `<small>${esc(euroPx(p.p))}</small>` : ''}<small class="on">${n >= i + 1 ? 'erreicht' : `−${p.pct} %`}</small></td>`).join('') : '<td colspan="3" class="mute">lädt …</td>'}</tr>`; }).join('')}</tbody></table>`;
   const none = P.cash > 0 ? P.rows.filter(r => !(r.amt > 0)).map(r => r.name) : [];
   $('crNote').textContent = `Gerechnet ab dem Kurs ${I.srv ? 'vom Abend' : 'zum Tagesschluss'}: Bitcoin ${usdPx(R.BTC)}. Er wird erst neu gesetzt, wenn sich der Kurs um mehr als 5 % entfernt hat, damit du nicht ständig umstellen musst.${none.length ? ` Für ${none.join(', ')} wäre der Betrag unter 10 $. So kleine Orders nimmt kaum eine Börse an, der Anteil geht deshalb an ${P.rows.filter(r => r.amt > 0).sort((a, c) => c.amt - a.amt)[0].name}.` : ''}`;
@@ -1926,11 +1998,11 @@ function crashCheck() {
   else if (solo.length) toast(`Nur ${solo.map(x => crName(x.s)).join(' und ')} stürzt ab`, 'Nicht automatisch kaufen. Details bei „Falls es crasht“.');
 }
 $('crDlg').addEventListener('close', () => { document.title = 'Market Radar'; });
-$('crDlg').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b && e.target !== $('crDlg')) return; $('crDlg').close(); if (b && b.dataset.x === '2') $('crash').scrollIntoView({ block: 'start' }); });
-$('crCash').addEventListener('input', e => { S.spot.crash = Math.max(0, toUsd(+e.target.value || 0)); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); touched(); renderCrash(); $('crSaved').textContent = !(S.spot.crash > 0) ? '' : srvOn() ? 'Gespeichert. Telegram kennt die Beträge auch.' : 'Gespeichert. Damit auch Telegram die Beträge kennt, verbinde die App unten bei „Einstellungen“ mit deinem Server.'; });
+$('crDlg').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b && e.target !== $('crDlg')) return; $('crDlg').close(); if (b && b.dataset.x === '2') go('crash'); });
+$('crCash').addEventListener('input', e => { S.spot.crash = Math.max(0, toUsd(+e.target.value || 0)); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); touched(); renderCrash(); $('crSaved').textContent = !(S.spot.crash > 0) ? '' : srvOn() ? 'Gespeichert. Telegram kennt die Beträge auch.' : 'Gespeichert. Damit auch Telegram die Beträge kennt, verbinde die App bei „Mehr“ und „Einstellungen“ mit deinem Server.'; });
 $('crTest').addEventListener('click', async () => {
   const M = t => { $('crMsg').textContent = t; }, pop = () => crashDlg([{ s: crashInfo().P.rows.some(r => r.sym === 'BTC') ? 'BTC' : crashInfo().P.rows[0].sym, n: 1, was: 0 }], true);
-  if (!srvOn()) { M('Das Fenster hier geht. Für Telegram verbinde die App unten bei „Einstellungen“ mit deinem Server.'); pop(); return; }
+  if (!srvOn()) { M('Das Fenster hier geht. Für Telegram verbinde die App bei „Mehr“ und „Einstellungen“ mit deinem Server.'); pop(); return; }
   $('crTest').disabled = true; M('Wird gesendet …');
   try { await api('/api/crash/test', 'POST'); M('Gesendet. Schau jetzt in Telegram nach.'); pop(); } catch (e) { M('Nicht gesendet: ' + e.message); }
   $('crTest').disabled = false;
@@ -2024,7 +2096,7 @@ document.querySelector('.seg').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   S.view = b.dataset.view; store.set('view', S.view); applyView();
   if (S.view === 'pro') { resetCharts(); renderDetail(); drawLt(); }
-  renderSignals();
+  renderSignals(); pills();
 });
 applyView();
 // Werte, für die Monatskurse geladen werden: große Werte und alles im Portfolio
@@ -2054,7 +2126,7 @@ async function loadLt(force) {
 }
 const pctS = (x, d = 0) => x == null || !isFinite(x) ? '–' : MR.sg(x * 100, d) + ' %';
 const monthName = t => new Date(t).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const money0 = usd => { if (usd == null || !isFinite(usd)) return '–'; const cur = eurOn() ? 'EUR' : 'USD'; return toCur(usd).toLocaleString('de-AT', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
+const money0 = usd => { if (usd == null || !isFinite(usd)) return '–'; return geld(Math.round(toCur(usd)) || 0, 0, eurOn() ? 'EUR' : 'USD'); };
 const qf = q => q.toLocaleString('de-AT', { maximumFractionDigits: q >= 100 ? 2 : q >= 1 ? 4 : 6 });
 const unitOf = sym => { const a = MR.ltAsset(sym); return a.unit || sym; };
 function ltInfo() {
@@ -2074,17 +2146,107 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { start(); renderPlan(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+
+// ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['trades', 'trades', 'Offen'], ['bot', 'trades', 'Bot'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['set', 'mehr', 'Einstellungen']];
+S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
+const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
+function pills() {
+  const tab = (PAGES.find(x => x[0] === S.page) || PAGES[0])[1], L = PAGES.filter(p => p[1] === tab && pageOk(p[0])), box = $('jmp').firstElementChild; $('jmp').hidden = L.length < 2;
+  box.innerHTML = L.map(p => `<a href="#${p[0]}"${p[0] === S.page ? ' aria-current="page"' : ''}>${p[2]}</a>`).join(''); const on = box.querySelector('[aria-current]'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', String(b.dataset.tab === tab)));
+}
+// id = Seite oder etwas auf einer Seite. Diagramme brauchen eine Breite, deshalb werden sie beim Öffnen gezeichnet
+function go(id, push = true) {
+  const el = id && $(id), sec = el && el.closest('section[data-p]'), P = pageOk(id) || pageOk(sec && sec.dataset.p) || PAGES[0], neu = S.page !== P[0] || !document.querySelector('section.cur'); S.page = P[0];
+  if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
+  document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
+  if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
+}
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.tab, L = PAGES.filter(p => p[1] === t && pageOk(p[0])), cur = PAGES.find(p => p[0] === S.page)[1] === t; go(cur || !pageOk(S.tabPage[t]) || pageOk(S.tabPage[t])[1] !== t ? L[0][0] : S.tabPage[t]); if (cur) scrollTo(0, 0); });
+addEventListener('popstate', () => go(location.hash.slice(1), false));
+
+// ---------- Startseite: „Das machst du heute“ ----------
+let stT = 0; const start = () => { if (!stT) stT = setTimeout(() => { stT = 0; renderStart(); }, 30); };
+// Beträge je Topf, wie sie gerade in der App stehen
+function planNow(V, D) {
+  const M = D && D.M, v = M ? M.V.v : { B: 0, X: 0, C: S.rot.amt }, cr = V.items.filter(x => MR.ltAsset(x.sym).kind === 'Krypto').reduce((a, x) => a + (x.value || 0), 0), tr = S.trades.filter(t => t.dir === 1 && t.qty && t.sym !== 'PAXG').reduce((a, t) => a + t.qty * t.e, 0);
+  return MR.planView(S.plan, { S: V.total, R: M ? M.V.total : S.rot.amt, T: S.plan.T, K: S.spot.crash, C: S.plan.C }, { now: Date.now(), rot: S.rot.lv, worstS: V.worst, crypto: cr + v.B + v.X + tr, idle: v.C + S.spot.res });
+}
+const PLC = { S: 'var(--ro-b)', R: 'var(--ro-r)', T: 'var(--ro-x)', K: 'var(--ro-g)', C: 'var(--ro-c)' };
+const potBar = (rows, of) => rows.filter(x => of(x) > 0.004).map(x => `<span style="flex:${Math.max(3, of(x) * 100)} 1 0;background:${PLC[x.k]};color:${x.k === 'K' || x.k === 'R' ? '#0b0b0b' : x.k === 'C' ? 'var(--ink)' : '#fff'}" title="${esc(x.name)} ${Math.round(of(x) * 100)} %">${of(x) >= (innerWidth < 600 ? 0.13 : 0.08) ? Math.round(of(x) * 100) + ' %' : ''}</span>`).join('');
+function renderStart() {
+  const T = S.today; if (!T) return; const now = Date.now(), info = ltInfo(), V = MR.pfView(S.spot, info, now), D = rotData(), I = crashInfo(), P = planNow(V, D), checks = S.trades.map(tradeNow), z = S.zone.BTC, B = srvOn() && S.remote && S.remote.state && S.remote.state.bot, bv = B && B.id === S.bot.id ? MR.botView(B, botPx()) : null;
+  const evs = MR.agenda(now - 36e5, now + 4 * 864e5), today = new Date(now).toDateString(), hot = evs.filter(e => e.impact === 'hoch' && new Date(e.t).toDateString() === today && e.t > now - 36e5);
+  const L = S.L = MR.todayList({ spot: S.ampDone ? T : null, zone: z, checks, rot: D.wait ? null : D.M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, crash: srvOn() && !S.pulled ? null : I.X, ev: hot.map(e => ({ t: `${timeStr(e.t)} Uhr: ${e.name}`, s: 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' })), m: money0 }), H = S.ampDone ? MR.todayHead(L) : { c: 'grey', t: 'Wird berechnet …' };
+  document.querySelectorAll('#stBox .tl i').forEach(i => i.classList.toggle('on', i.classList.contains({ green: 'g', yellow: 'y', red: 'r' }[H.c])));
+  $('stDate').textContent = 'Das machst du heute · ' + new Date(now).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }); $('stTitle').textContent = H.t; $('stTitle').className = 'c-' + H.c;
+  $('stText').textContent = !S.ampDone ? 'Kurse werden geladen.' : H.n ? `${H.n > 1 ? `${H.n} Sachen für heute, das Wichtigste zuerst. ` : ''}Mehr ist heute nicht nötig.` : 'Alle Regeln sind erfüllt. Die App meldet sich auf Telegram, wenn sich das ändert.';
+  const link = (to, t) => `<a class="bt" href="#${to}">${t}</a>`, btn = (d, t, p = 1) => `<button type="button"${p ? ' class="btnp"' : ''} ${d}>${t}</button>`;
+  const act = x => x.k === 'spot' ? btn('data-do="spot"', 'Erledigt: gekauft') + link('spot', 'Warum?') : x.k === 'cash' ? link('pf', 'Betrag eintragen') : x.k === 'rot' ? btn('data-do="rot"', D.M.start ? 'Erledigt: aufgeteilt' : 'Erledigt: umgeschichtet') + link('rotation', 'Ansehen') : x.k === 'plan' ? btn('data-do="plan"', 'Übernehmen') + link('plan', 'Ansehen') : x.k === 'bal' ? btn('data-do="bal"', 'Erledigt: ausgeglichen') + link('plan', 'Ansehen') : x.k === 'crash' ? link('crash', 'Was tun?') : x.k === 'sell' ? btn(`data-do="sell" data-id="${esc(x.id)}" data-f="${x.f}"`, 'Erledigt: verkauft') + link('pf', 'Ansehen')
+    : x.k === 'trade' ? (x.v ? btn(`data-do="stop" data-id="${esc(x.id)}" data-v="${x.v}"`, `Stop ${esc(usdPx(x.v))} übernehmen`) : '') + (['stopped', 'close', 'touched', 'target', 'risk'].includes(x.act) ? btn(`data-do="close" data-id="${esc(x.id)}"`, 'Geschlossen') : '') + (['touched', 'target', 'wait'].includes(x.act) ? btn(`data-do="open" data-id="${esc(x.id)}"`, 'Ist noch offen', 0) : '') + link('trades', 'Ansehen') : '';
+  let n = 0; $('stDo').innerHTML = S.ampDone ? L.map(x => `<li class="${x.c}">${x.info ? `<b>${esc(x.t)}</b>` : `<b>${++n}. ${esc(x.t)}</b>`}${x.s ? `<p class="mute">${esc(x.s)}</p>` : ''}${x.li ? `<ul>${x.li.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}${act(x) ? `<div class="btnrow">${act(x)}</div>` : ''}</li>`).join('') : '';
+  // Alles im Blick
+  const pc = x => MR.sg(x * 100, 1) + ' %', open = checks.filter(c => c.act !== 'nodata'), sum = open.reduce((a, c) => a + (c.plAbs || 0), 0), M = D.M, tk = s => { const t = S.tick[s + 'USDT']; return t && +t.lastPrice > 0 ? { p: +t.lastPrice, c: +t.priceChangePercent } : null; }, kurs = (s, k) => { const t = tk(s), A = S.amp[k]; return [A ? { green: 'green', yellow: 'yellow', red: 'red' }[A.live.verdict.c] || 'grey' : 'grey', t ? `${usdPx(t.p)} (${MR.sg(t.c, 1)} %)${A ? `, Trend ${{ green: 'aufwärts', red: 'abwärts' }[A.live.verdict.c] || 'offen'}` : ''}` : 'Kurs lädt …']; };
+  const E = [['spot', 'Nachkaufen', ...(!S.ampDone || !z || z.error ? ['grey', 'wird berechnet …'] : T.done ? ['green', 'Diese Woche schon gekauft'] : z.zone === 'hot' ? ['red', `Nein, überhitzt (${z.hotN} von ${z.hotMax} Hoch-Signalen)`] : z.zone === 'normal' ? ['yellow', `Nein, ${z.buyN} von ${z.buyMax} Signalen, Kauf ab ${z.need}`] : ['green', `Ja, ${z.zone === 'strong' ? 'sehr günstig' : 'Kaufzone'}: ${z.buyN} von ${z.buyMax} Signalen`])],
+    ['rotation', 'Rotation', ...(D.wait ? ['grey', 'wird berechnet …'] : !S.rot.h && !(S.rot.amt > 0) ? ['grey', `Nicht gestartet. Regel: ${MR.rotSplit(M.tgt)}`] : M.act ? ['yellow', M.start ? 'Noch nicht aufgeteilt' : 'Umschichten'] : ['green', `Passt so: ${MR.rotSplit(M.V.w)}`])],
+    ['trades', 'Trades', ...(!S.trades.length ? ['grey', 'Keiner offen'] : !open.length ? ['grey', `${S.trades.length} offen, Kurse laden`] : [open.some(c => c.c === 'red') ? 'red' : open.some(c => c.act !== 'keep') ? 'yellow' : 'green', `${S.trades.length} offen${sum ? `, zusammen ${sum > 0 ? '+' : '−'}${amt(Math.abs(sum))}` : ''}`])],
+    ['bot', 'Bot', ...(bv ? [bv.pos.length ? 'green' : 'yellow', `${pc(bv.r)} mit Spielgeld, ${bv.pos.length ? `${bv.pos.length} ${bv.pos.length === 1 ? 'Trade' : 'Trades'} offen` : S.bot.on ? 'wartet' : 'Pause'}`] : ['grey', srvOn() ? 'lädt …' : 'Server verbinden'])],
+    ['crash', 'Crash', ...(!I.X ? ['grey', 'lädt …'] : I.X.code === 'calm' ? ['green', `Ruhig, erster Kaufkurs ${usdPx(MR.crashLevels('BTC', I.R.BTC).lv[0])}`] : [I.X.code === 'buy' ? 'red' : 'yellow', I.X.code === 'buy' ? 'Kaufkurs erreicht' : I.X.code === 'pre' ? `Bitcoin fällt schnell: −${crPct(I.X.drop)}` : 'Ein Altcoin stürzt ab'])],
+    ['sig', 'Bitcoin', ...kurs('BTC', 'BTC')], ['sig', 'Gold', ...kurs('PAXG', 'GOLD')]];
+  $('stEye').innerHTML = E.map(([to, n, c, t]) => `<li><a href="#${to}"><span class="dot ${c}"></span><b>${n}</b><span>${esc(t)}</span><span aria-hidden="true">›</span></a></li>`).join('');
+  $('stPlan').innerHTML = P.on && P.total > 0 ? `<div class="rob" role="img" aria-label="${esc(P.rows.map(x => `${x.name} ${Math.round(x.share * 100)} %`).join(', '))}">${potBar(P.rows, x => x.share)}</div><p class="small" style="margin:6px 0 0"><b>${esc(money0(P.sum))}</b> in ${P.rows.filter(x => x.ist > 0).length} Töpfen. Im schlimmsten Fall wären davon rund ${esc(money0(P.worst))} weg (${Math.round(P.worstPct * 100)} %). <a href="#plan" style="white-space:nowrap">Aufteilung ansehen</a></p>`
+    : `<p style="margin:0 0 6px">${V.total > 0 ? `Im Portfolio stehen ${esc(money0(V.total))}${V.pl != null ? ` (${pctS(V.pl, 1)})` : ''}. ` : ''}Leg einmal fest, wie viel Geld in welchen Topf gehört. Dann rechnen alle Teile mit den richtigen Beträgen.</p>${link('plan', 'Geld aufteilen')}`;
+  const ev = evs.filter(e => e.t > now - 36e5).slice(0, 4), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now);
+  $('stEv').innerHTML = [...ev, ...(big ? [big] : [])].map(e => `<li><b style="font-weight:600">${esc(new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }))}${e.day ? '' : `, ${timeStr(e.t)} Uhr`}</b> ${esc(e.name)}${e.impact === 'hoch' ? ' <span class="c-red small">wichtig</span>' : ''}</li>`).join('') || '<li class="mute">Nichts Wichtiges.</li>';
+}
+$('stDo').addEventListener('click', e => {
+  const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id, say = el => { $('stMsg').textContent = $(el).textContent; };
+  if (k === 'spot') { $('tdDone').click(); say('tdMsg'); } else if (k === 'rot') { rotDone(); say('roMsg'); } else if (k === 'plan') { planApply(); say('plMsg'); } else if (k === 'bal') { S.plan.t = Date.now(); planSave('Ausgeglichen. Die nächste Erinnerung kommt in einem Jahr.'); say('plMsg'); }
+  else if (k === 'sell') { pfSold(id, +b.dataset.f); say('pfMsg'); } else if (k === 'stop') { tradeStop(id, +b.dataset.v); say('taMsg'); } else if (k === 'close') { tradeClose(id); say('taMsg'); } else if (k === 'open') { tradeOpen(id); say('taMsg'); }
+});
+
+// ---------- Seite „Aufteilung“ ----------
+const planSave = msg => { S.plan = MR.cleanPlan(S.plan); store.set('plan', S.plan); touched(); if (msg != null) $('plMsg').textContent = msg; renderPlan(); start(); };
+function planApply() {
+  const P = planNow(MR.pfView(S.spot, ltInfo(), Date.now()), rotData()), by = k => P.steps.filter(x => x.k === k).reduce((a, x) => a + x.amt, 0), rest = P.steps.filter(x => x.k !== 'C').reduce((a, x) => a + x.amt, 0); if (!P.steps.length) return;
+  S.spot.res += by('S'); S.spot.crash += by('K'); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); if (S.rot.h) { S.rot.h.C += by('R'); S.rot.inn += by('R'); } else S.rot.amt += by('R'); S.rot = MR.cleanRot(S.rot); store.set('rot', S.rot);
+  S.plan.T += by('T'); S.plan.C = Math.max(0, S.plan.C + by('C') - Math.max(0, rest - P.free)); S.plan.neu = 0; S.plan.on = true; if (S.plan.T > 0) { S.acct = { ...S.acct, acc: S.plan.T }; store.set('acct', S.acct); }
+  planSave(`Übernommen: ${P.steps.map(x => `${x.name} ${money0(x.amt)}`).join(', ')}. Leg das Geld jetzt auch wirklich so zurecht, die App überweist nichts.`); renderSpot();
+}
+function renderPlan() {
+  const act = document.activeElement, p = S.plan, V = MR.pfView(S.spot, ltInfo(), Date.now()), D = rotData(), P = planNow(V, D), L = MR.PLAN.lv[p.lv], box = $('plBox'), pct = v => Math.round(v * 100) + ' %';
+  $('plLv').value = p.lv; $('plTot').parentElement.firstElementChild.innerHTML = `${p.on ? 'Neues Geld dazu' : 'Geld insgesamt'} (${eurOn() ? 'EUR' : 'USD'})`; if ($('plTot') !== act) $('plTot').value = p.on ? (p.neu > 0 ? Math.round(fromUsd(p.neu)) : '') : P.total > 0 ? Math.round(fromUsd(P.total)) : ''; $('plTot').placeholder = p.on ? 'z. B. 200' : 'z. B. 5000';
+  $('plTest').textContent = p.w ? 'Für eigene Anteile gibt es keinen Test.' : `Im Test seit 2019: rund ${L.r[0]} % im Jahr mit höchstens ${L.r[1]} % Rückgang, seit 2022 rund ${L.r[2]} % im Jahr mit ${L.r[3]} %. Keine Garantie.`;
+  const steps = P.steps.map(x => `<li><b>${esc(x.name)}:</b> ${esc(money0(x.amt))}${x.k === 'S' ? ' in die Kasse für Nachkäufe' : ''}</li>`).join(''), go1 = `<div class="btnrow"><button type="button" class="btnp" data-pl="ok">Übernehmen</button></div>`;
+  const [c, t, txt] = !(P.total > 0) ? ['', 'Wie viel Geld willst du insgesamt anlegen?', 'Trag den Betrag unten ein. Die App teilt ihn auf deine Töpfe auf.'] : !p.on ? ['yellow', `So teilst du ${money0(P.total)} auf`, P.sum > 0 ? `${money0(P.sum)} stehen schon in der App, es geht um den Rest.` : ''] : P.bal ? ['yellow', 'Einmal im Jahr ausgleichen', `Zu groß geworden: ${MR.joinDe(P.over.map(x => `${x.name} (${money0(x.diff)} zu viel)`))}. Bring den Betrag in die Töpfe, denen etwas fehlt. Verkäufe von Aktien und Verkäufe gegen Euro können Steuern kosten.`] : P.steps.length ? ['yellow', `${money0(P.steps.reduce((a, x) => a + x.amt, 0))} verteilen`, ''] : P.over.length ? ['green', 'Passt so', `${P.over.map(x => x.name).join(' und ')} ist größer als geplant. Gib neues Geld zuerst in die anderen Töpfe. Im Jänner erinnert dich die App ans Ausgleichen.`] : ['green', 'Passt so', 'Jeder Topf hat ungefähr, was er haben soll.'];
+  box.className = 'crs ' + c; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}${steps && !P.bal ? `<ol>${steps}</ol>${go1}` : !p.on && P.total > 0 ? go1.replace('Übernehmen', 'Diese Aufteilung verwenden').replace('"ok"', '"on"') : P.bal ? '<div class="btnrow"><button type="button" class="btnp" data-pl="bal">Erledigt: ausgeglichen</button></div>' : ''}`;
+  $('plKpi').hidden = !(P.sum > 0); if (P.sum > 0) $('plKpi').innerHTML = [['Insgesamt', money0(P.sum), ''], ['Im schlimmsten Fall weg', `${money0(P.worst)} (${pct(P.worstPct)})`, 'down'], ['Davon in Krypto', P.crypto == null ? '–' : pct(P.crypto), '']].map(([a, b, k]) => `<div><span>${a}</span><b class="${k}">${esc(b)}</b></div>`).join('');
+  $('plBar').innerHTML = potBar(P.rows, x => x.w); $('plBar').setAttribute('role', 'img'); $('plBar').setAttribute('aria-label', 'Geplante Aufteilung: ' + P.rows.map(x => `${x.name} ${pct(x.w)}`).join(', '));
+  if (!act || !act.closest || !act.closest('#plList')) $('plList').innerHTML = P.rows.map(x => { const d = x.diff, min = Math.max(5, P.total * 0.02), to = { S: 'spot', R: 'rotation', T: 'trades', K: 'crash' }[x.k], st = P.total > 0 ? `Jetzt ${money0(x.ist)}${Math.abs(d) > min ? d < 0 ? `, es fehlen ${money0(-d)}` : `, ${money0(d)} mehr als geplant` : ', passt'}.` : ''; return `<li><i style="background:${PLC[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pct(x.w)}${P.total > 0 ? ` · ${esc(money0(x.soll))}` : ''}</span><span class="inf"><span>${esc(x.sub[0].toUpperCase() + x.sub.slice(1))}. ${esc(st)}</span>${x.k === 'T' || x.k === 'C' ? `<label>Stand jetzt: <input type="number" min="0" step="1" inputmode="decimal" data-pot="${x.k}" value="${x.ist > 0 ? Math.round(fromUsd(x.ist)) : ''}" placeholder="0" aria-label="${esc(x.name)}: Stand jetzt"></label>` : `<a href="#${to}">Öffnen</a>`}</span></li>`; }).join('');
+  $('plBt').innerHTML = Object.entries(MR.PLAN.lv).map(([k, x]) => `<tr><th scope="row" style="font-weight:${k === p.lv && !p.w ? 600 : 400}">${x.name}</th><td><span class="up">+${x.r[0]} %</span>, <span class="down">−${x.r[1]} %</span></td><td><span class="up">+${x.r[2]} %</span>, <span class="down">−${x.r[3]} %</span></td></tr>`).join('');
+  if (!act || !act.closest || !act.closest('#plW')) $('plW').innerHTML = P.rows.map(x => `<label><span>${esc(x.name)} %</span><input type="number" min="0" max="100" step="5" inputmode="numeric" data-w="${x.k}" value="${Math.round(x.w * 100)}"></label>`).join(''); $('plWno').hidden = !p.w;
+}
+$('plTot').addEventListener('change', e => { const v = Math.max(0, toUsd(+e.target.value || 0)), sum = planNow(MR.pfView(S.spot, ltInfo(), Date.now()), rotData()).sum; S.plan.neu = S.plan.on ? v : Math.max(0, v - sum); planSave(!S.plan.on && v > 0 && v < sum - 1 ? `In der App stehen schon ${money0(sum)}. Mit weniger kann sie nicht rechnen.` : ''); });
+$('plLv').addEventListener('change', e => { S.plan.lv = e.target.value; S.plan.w = null; planSave(''); });
+$('plBox').addEventListener('click', e => { const b = e.target.closest('[data-pl]'); if (!b) return; if (b.dataset.pl === 'ok') planApply(); else if (b.dataset.pl === 'on') { S.plan.on = true; planSave('Gespeichert.'); } else { S.plan.t = Date.now(); planSave('Ausgeglichen. Die nächste Erinnerung kommt in einem Jahr.'); } });
+$('plList').addEventListener('change', e => { const k = e.target.dataset.pot; if (!k) return; const v = Math.max(0, toUsd(+e.target.value || 0)); S.plan[k] = v; if (k === 'T' && v > 0) { S.acct = { ...S.acct, acc: v }; store.set('acct', S.acct); } e.target.blur(); planSave('Gespeichert.'); });
+$('plWok').addEventListener('click', () => { const w = Object.fromEntries([...document.querySelectorAll('#plW input')].map(i => [i.dataset.w, Math.max(0, +i.value || 0)])); if (!(Object.values(w).reduce((a, b) => a + b, 0) > 0)) { $('plMsg').textContent = 'Bitte mindestens einen Anteil größer als 0 eintragen.'; return; } S.plan.w = w; planSave('Eigene Anteile gespeichert.'); });
+$('plWno').addEventListener('click', () => { S.plan.w = null; planSave('Es gilt wieder der Vorschlag.'); });
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten
 function zoneText(T, ctx) {
   const z = S.zone.BTC, fmt = t => new Date(t).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (T.c === 'grey') return !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich zur Seite legen kannst und wie es aufgeteilt wird.' : 'Die Tageskurse sind gerade nicht erreichbar. Die App versucht es jede Minute noch einmal.';
+  if (T.c === 'grey') return !T.sumW ? 'Leg unten bei „Mein Spot-Plan“ fest, wie viel du monatlich zur Seite legen kannst und wie es aufgeteilt wird.' : 'Die Tageskurse sind gerade nicht erreichbar. Die App versucht es jede Minute noch einmal.';
   if (T.done) return `Du hast diese Woche schon nachgekauft. Der nächste Kauf ist frühestens am ${fmt(S.spot.doneT + 7 * 864e5)} dran, falls die Kaufzone dann noch da ist.`;
   const buys = T.rows.filter(r => r.now > 0.5);
-  if (buys.length) return `${buys.map(r => `${r.name} für ${money0(r.now)}`).join(', ')} kaufen, dann erst wieder in einer Woche. ${T.now < T.pot - 0.5 ? `Das ist nur ein Teil deiner Kasse (${money0(T.pot)}), damit Geld übrig bleibt, falls es noch billiger wird.` : 'Das ist dein ganzer Monatsbetrag. Liegt mehr Bargeld für Nachkäufe bereit, trag es unten bei „Kasse“ ein, dann teilt die App es auf mehrere Wochen auf.'}`;
-  if (/kein Geld/.test(T.title)) return 'Gerade ist Kaufzone, aber in deiner Kasse steht 0. Trag unten bei „Mein Portfolio“ ein, wie viel Bargeld für Nachkäufe bereitliegt.';
+  if (buys.length) return `${buys.map(r => `${r.name} für ${money0(r.now)}`).join(', ')} kaufen, dann erst wieder in einer Woche. ${T.now < T.pot - 0.5 ? `Das ist nur ein Teil deiner Kasse (${money0(T.pot)}), damit Geld übrig bleibt, falls es noch billiger wird.` : 'Das ist dein ganzer Monatsbetrag. Liegt mehr Bargeld für Nachkäufe bereit, trag es bei „Portfolio“ als Kasse ein, dann teilt die App es auf mehrere Wochen auf.'}`;
+  if (/kein Geld/.test(T.title)) return 'Gerade ist Kaufzone, aber in deiner Kasse steht 0. Trag bei „Portfolio“ ein, wie viel Bargeld für Nachkäufe bereitliegt.';
   if (T.c === 'red') return 'Mehrere Hoch-Signale sind an. Nicht nachkaufen, sondern höchstens einmal pro Woche 10 % verkaufen und das Geld für die nächste Kaufzone zur Seite legen.';
   return z && !z.error ? `Bitcoin hat ${z.buyN} von ${z.buyMax} Boden-Signalen, gekauft wird ab ${z.need}. Geld liegen lassen und warten. In der Kasse: ${money0(T.pot)}. Sobald eine Kaufzone da ist, steht es hier und im Daily Update auf Telegram.` : 'Bitte warten, die Tageskurse werden geladen.';
 }
@@ -2104,7 +2266,7 @@ ${H && H.cur && z.zone !== 'normal' && !hot ? `<p class="small" style="margin:0 
 <div class="znt small"><span></span><b>Nach Kaufzonen-Tagen</b><b>Nach Tagen ohne Signal</b><span>Im Plus</span><span class="up">99 % der Tage</span><span>67 % der Tage</span><span>In der Mitte</span><span class="up">+93 %</span><span>+67 %</span><span>Schlechtester Fall</span><span>−27 %</span><span class="down">−84 %</span></div>
 <p class="small">Und als Plan gerechnet: 100 pro Monat, gekauft nur in der Kaufzone, Stand 22.12.2026. In Klammern der tiefste Rückgang zwischendurch:</p>
 <div class="znt small"><span>Beginn</span><b>Kaufzone</b><b>Sparplan</b><span>Anfang 2016</span><span>7,1-fach (65&nbsp;%)</span><span class="up">12,4-fach (83&nbsp;%)</span><span>Anfang 2018</span><span class="up">4,6-fach (65&nbsp;%)</span><span>2,8-fach (82&nbsp;%)</span><span>Anfang 2022</span><span class="up">1,14-fach (61&nbsp;%)</span><span>1,06-fach (67&nbsp;%)</span><span>Anfang 2024</span><span>0,66-fach (49&nbsp;%)</span><span>0,62-fach (66&nbsp;%)</span></div>
-<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Diese zweite Tabelle nutzt nur die Kurs-Signale, weil die Testdaten für MVRV und Puell im Mai enden. Die Kaufzonen-Tage vom Februar und März 2026 (Kurs rund 67.000 $) liegen derzeit rund 30 % im Minus. Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
+<p class="small mute" style="margin-bottom:0">Ehrlich dazu: Diese zweite Tabelle nutzt nur die Kurs-Signale, weil die Testdaten für MVRV und Puell im Mai enden. Die Kaufzonen-Tage vom Februar und März 2026 (Kurs rund 67 000 $) liegen derzeit rund 30 % im Minus. Seit 2013 gab es nur rund fünf echte Tiefphasen, und die Schwellen sind aus der Vergangenheit bekannt. In langen Bullenmärkten wartet man lange und kauft wenig. Auch in einer Kaufzone kann der Kurs erst noch weiter fallen. Keine Garantie, keine Anlageberatung.</p></details>`;
 }
 function renderToday() {
   const ctx = todayCtx(), T = MR.spotToday(S.spot, ltInfo(), ctx), ct = closeNow();
@@ -2122,7 +2284,7 @@ function renderToday() {
     yellow: T.now > 0.5 && !waits.length ? `Laut ${M} heute ${money0(T.now)} kaufen: ${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}. ${T.method === 'amp' ? `Bei ${T.rows.filter(r => r.now < 0.5).map(nm).join(', ')} stehen die Indikatoren nicht auf Kaufen: dort nichts kaufen, ${money0(T.toRes)} kommen in die Reserve.` : `Bei ${T.rows.filter(r => r.light.c !== 'green').map(nm).join(', ')} ist der Trend schwach: ${T.method === 'dca' ? 'Der Sparplan kauft trotzdem weiter.' : `Deshalb nur ein Teil, ${money0(T.toRes)} kommen in die Reserve.`}`}` : T.now > 0.5 ? `Heute ${money0(T.now)} kaufen (${buys.map(r => `${nm(r)} ${money0(r.now)}`).join(', ')}). Bei ${waits.map(nm).join(', ')} lieber noch warten.` : (T.blocked ? `Heute steht ein wichtiger Termin an. ${waits.map(r => r.cond)[0] || ''} kaufen.` : `Bei ${waits.map(nm).join(', ')} ist der Trend gerade unsicher. Noch nicht kaufen.`),
     red: `${T.method === 'amp' ? 'Die Indikatoren stehen bei allem in deinem Plan auf Verkaufen.' : 'Alles in deinem Plan ist im Abwärtstrend.'} Laut ${M} heute nichts kaufen${T.toRes > 0.5 ? ` und ${money0(T.toRes)} als Reserve zur Seite legen` : ''}.`,
     done: `Du hast den Plan für diesen Monat schon erledigt. Nächste Käufe ab Anfang ${nextMonth}. Bis dahin musst du nichts tun.`,
-    grey: !T.sumW ? 'Leg unten bei „Mein Plan“ fest, wie viel du monatlich anlegst und wie es aufgeteilt wird.' : 'Die Monatskurse konnten noch nicht geladen werden. Bitte gleich noch einmal versuchen.'
+    grey: !T.sumW ? 'Leg unten bei „Mein Spot-Plan“ fest, wie viel du monatlich anlegst und wie es aufgeteilt wird.' : 'Die Monatskurse konnten noch nicht geladen werden. Bitte gleich noch einmal versuchen.'
   }[T.c];
   $('tdText').textContent = load ? 'Kurse werden geladen.' : T.method === 'zone' ? zoneText(T, ctx) : txt;
   renderZone();
@@ -2142,7 +2304,7 @@ function renderToday() {
   }).join('');
   const others = MR.LT.filter(a => !(S.spot.w[a.sym] > 0)).map(a => { const d = S.lt.data[a.sym], L = MR.spotLight(d && d.st, { now: ctx.now, ...(T.method === 'zone' ? { zone: S.zone[a.sym] || null } : T.method === 'amp' ? { amp: S.amp[a.sym] ? { live: S.amp[a.sym].live, state: S.amp[a.sym].state } : null } : {}) }); return `<span style="white-space:nowrap"><span class="dot ${L.c}" style="width:10px;height:10px;margin:0 4px 0 0"></span>${esc(a.name)}</span>`; });
   const pv = MR.pfView(S.spot, ltInfo(), Date.now()), reds = pv.items.filter(x => x.advice.c === 'red');
-  $('tdFoot').innerHTML = [reds.length ? `<b class="c-red">Im Portfolio: ${reds.map(x => esc(x.name) + ' – ' + esc(x.advice.label)).join(', ')}.</b> Details unten.` : '',
+  $('tdFoot').innerHTML = [reds.length ? `<b class="c-red">Im Portfolio: ${reds.map(x => esc(x.name) + ' – ' + esc(x.advice.label)).join(', ')}.</b> Details bei „Portfolio“.` : '',
     others.length ? `Nicht in deinem Plan: ${others.join(' · ')}` : '',
     T.method === 'zone' ? 'Grün = Kaufzone, Gelb = Geld liegen lassen, Rot = überhitzt. Altcoins haben nur die drei Kurs-Signale. Keine Anlageberatung.' : T.method === 'amp' ? 'Grün = Indikatoren auf Kaufen, Gelb = neutral oder ein Signal kippt gerade, Rot = Ampel-Regel hält Bargeld. Die Regel zählt nur abgeschlossene Tage. Keine Anlageberatung.' : 'Grün = Aufwärtstrend, Gelb = unsicher oder heute ein Termin, Rot = Abwärtstrend. Entscheidend ist der Monatsschluss gegen den Durchschnitt der letzten 10 Monate. Keine Anlageberatung.'].filter(Boolean).join('<br>');
   const btn = $('tdDone');
@@ -2183,6 +2345,7 @@ $('tdDone').addEventListener('click', () => {
 
 // ---------- Portfolio ----------
 function renderPf() {
+  start();
   const act = document.activeElement, foc = act && act.closest && act.closest('#pfTbl') ? (act.dataset.pq ? `[data-pq="${act.dataset.pq}"]` : act.dataset.pa ? `[data-pa="${act.dataset.pa}"]` : null) : null;
   if ($('pfCash') !== act) $('pfCash').value = Math.round(fromUsd(S.spot.res));
   const V = MR.pfView(S.spot, ltInfo(), Date.now());
@@ -2232,16 +2395,17 @@ $('pfTbl').addEventListener('change', () => setTimeout(renderSpot, 0));
 $('pfTbl').addEventListener('click', e => {
   const rm = e.target.closest('[data-prm]'), sold = e.target.closest('[data-sold]');
   if (rm) { const sym = rm.dataset.prm; S.spot.pf = S.spot.pf.filter(x => x.sym !== sym); spotSave(`${MR.ltAsset(sym).name} entfernt.`, 'pfMsg'); renderSpot(); }
-  if (sold) {
-    const sym = sold.dataset.sold, f = +sold.dataset.f, it = S.spot.pf.find(x => x.sym === sym), d = S.lt.data[sym]; if (!it) return;
+  if (sold) pfSold(sold.dataset.sold, +sold.dataset.f);
+});
+function pfSold(sym, f) {
+    const it = S.spot.pf.find(x => x.sym === sym), d = S.lt.data[sym]; if (!it) return;
     const q = it.qty * f, price = d && (d.price || (d.st && d.st.price));
     if (!confirm(`${MR.ltAsset(sym).name}: ${qf(q)} ${unitOf(sym)} als verkauft eintragen? Der Erlös (etwa ${money0(price ? q * price : null)}) kommt in die Reserve.`)) return;
     it.qty -= q; if (it.qty <= 1e-12) S.spot.pf = S.spot.pf.filter(x => x.sym !== sym);
     if (price) S.spot.res += q * price * 0.999;
     if (f < 0.5) S.spot.hotT = { ...S.spot.hotT, [sym]: Date.now() };
     S.spot = MR.cleanSpot(S.spot); spotSave(`${MR.ltAsset(sym).name}: Verkauf eingetragen, Reserve jetzt ${money0(S.spot.res)}.`, 'pfMsg'); renderSpot();
-  }
-});
+}
 $('pfCash').addEventListener('input', e => { S.spot.res = Math.max(0, toUsd(+e.target.value || 0)); S.spot.accM = MR.monthKey(Date.now()); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); touched(); });
 $('pfCash').addEventListener('change', () => renderSpot());
 
@@ -2361,7 +2525,7 @@ function stamp() {
   if (!t) { el.textContent = 'Keine Kursdaten: Internetverbindung prüfen'; el.className = 'small down'; return; }
   const m = Math.round((Date.now() - t) / 60e3);
   el.className = m >= 3 ? 'small down' : 'small mute';
-  el.textContent = m >= 3 ? `Achtung: Kurse seit ${m} Min. nicht aktualisiert` : 'Stand ' + timeStr(t) + ' · aktualisiert sich jede Minute';
+  el.textContent = m >= 3 ? `Achtung: Kurse seit ${m} Min. nicht aktualisiert` : `Stand ${timeStr(t)}${innerWidth < 600 ? '' : ' · aktualisiert sich jede Minute'}`;
 }
 async function refreshAll(full) {
   if (busy) { S.again = true; return; } busy = true;
@@ -2377,7 +2541,7 @@ async function refreshAll(full) {
   } finally { busy = false; }
   if (S.again) { S.again = false; return refreshAll(false); }
   checkLog().then(ch => { if (ch) renderLog(); }).catch(() => {});
-  if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); jump(); }
+  if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); }
   else renderStatus();
 }
 
@@ -2439,7 +2603,7 @@ $('notif').addEventListener('click', async () => {
   } catch (e) { $('notifmsg').textContent = 'Hinweise gehen hier nicht. Warnungen erscheinen trotzdem unten im Fenster.'; }
 });
 
-computeAll(); renderAll(); renderLog(); renderLabCur(); renderSpot();
+computeAll(); renderAll(); renderLog(); renderLabCur(); renderSpot(); go(location.hash.slice(1), false); S.ready = true;
 refreshAll(true);
 loadLt(true);
 if (srvOn()) pull(true);

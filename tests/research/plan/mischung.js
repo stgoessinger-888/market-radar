@@ -1,0 +1,7 @@
+const {sim}=require('../rotation/bt.js');const day=864e5,B=JSON.parse(require('fs').readFileSync('/tmp/ideas/bot_eq.json'));
+const t0=Date.UTC(2019,0,1),R=sim({lv:'mid'},t0,null,{cost:0.005}).eq; // Rotation mit denselben Kosten wie der Bot (0,5 % je Seite)
+const rot=new Map(R.map(r=>[Math.round(r[0]/day),r[1]]));let last=R[0][1];const D=[];for(let i=0;i<B.length;i++){const d=Math.round(t0/day)+i;if(rot.has(d))last=rot.get(d);D.push([d,B[i],last])}
+const st=(e,y)=>{let h=0,dd=0;for(const v of e){h=Math.max(h,v);dd=Math.max(dd,1-v/h)}return `${((Math.pow(e[e.length-1]/e[0],1/y)-1)*100).toFixed(1)} %/J, Rückgang ${(dd*100).toFixed(1)} %`};
+for(const [n,from] of [['seit 2019',0],['seit 2022',Math.round((Date.UTC(2022,0,1)-t0)/day)]]){const X=D.slice(from),y=X.length/365.25;
+ for(const w of [0,.25,.5,.75,1]){let a=w,b=1-w;const e=[1];for(let i=1;i<X.length;i++){a*=X[i][2]/X[i-1][2];b*=X[i][1]/X[i-1][1];const t=a+b;e.push(t);if(i%365===0){a=w*t;b=(1-w)*t}}console.log(n,'Rotation',w*100+' %',st(e,y))}}
+const wk=x=>{const o=[];for(let i=7;i<D.length;i+=7)o.push(D[i][x]/D[i-7][x]-1);return o},c=(a,b)=>{const m=v=>v.reduce((x,y)=>x+y,0)/v.length,ma=m(a),mb=m(b);let s=0,p=0,q=0;a.forEach((v,i)=>{s+=(v-ma)*(b[i]-mb);p+=(v-ma)**2;q+=(b[i]-mb)**2});return s/Math.sqrt(p*q)};console.log('Gleichlauf (Wochen)',c(wk(1),wk(2)).toFixed(2), 'letzter Tag Rotation',new Date(R[R.length-1][0]).toISOString().slice(0,10));
