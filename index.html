@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.9">
+<meta name="mr-version" content="2026-12-23.10">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -647,7 +647,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.9"></script>
+<script src="logic.js?v=2026-12-23.10"></script>
 
 <script>
 {
@@ -1420,7 +1420,7 @@ async function loadAmp(force) {
     catch (e) { S.ampErr[sym] = e.message; }
   }));
   if (!Object.keys(S.amp).length) S.ampT = Date.now() - 4.5 * 60e3; // nichts bekommen: bald noch einmal
-  S.ampTest = null; S.ampDone = true; renderSpot();
+  S.ampTest = null; S.ampDone = true; renderSpot(); jump();
   loadTrend(force);
 }
 // ---------- Trend-Trades (Gold und die großen Coins) ----------
@@ -1542,6 +1542,12 @@ function renderOut() {
   const fc = S.remote && S.remote.fc;
   $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
 }
+// Link aus Telegram (…#crash): Während die Kurse laden, wächst die Seite darüber. Deshalb danach noch einmal hinspringen, außer man scrollt schon selbst
+let goTo = /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : '';
+for (const ev of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(ev, () => { goTo = ''; }, { passive: true, once: true });
+setTimeout(() => { goTo = ''; }, 25e3);
+const jump = () => { const el = goTo && $(goTo); if (el) el.scrollIntoView({ block: 'start' }); };
+
 // ---------- Falls es crasht ----------
 S.cref = {}; S.crSeen = store.get('crSeen', {}); S.pulled = false;
 const crashSyms = () => ['BTC', ...MR.LT.filter(a => a.sym !== 'BTC' && S.spot.w[a.sym] > 0).map(a => a.sym)];
@@ -2066,7 +2072,7 @@ async function refreshAll(full) {
   } finally { busy = false; }
   if (S.again) { S.again = false; return refreshAll(false); }
   checkLog().then(ch => { if (ch) renderLog(); }).catch(() => {});
-  if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); }
+  if (await loadNews(full).catch(() => false)) { computeAll(); renderAll(); jump(); }
   else renderStatus();
 }
 
