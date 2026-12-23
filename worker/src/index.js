@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.22';
+const VERSION = '2026-12-23.23';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -470,7 +470,7 @@ async function trendTask(syms, now, src, regime) {
   await Promise.all(syms.map(async sym => {
     try {
       const k = await klines(B, { src, srcT: src === 'kraken' ? Date.now() : 0 }, sym, '1d', 420), gold = sym === 'PAXG', r = MR.trendTrade(k, { now, gold, btc: regime });
-      out[sym] = r.error ? { code: 'nodata' } : r; if (gold || sym === 'BTC') out[sym].rs = rotOf(k, now, gold);
+      out[sym] = r.error ? { code: 'nodata' } : r; if (gold || sym === 'BTC') { out[sym].rs = rotOf(k, now, gold); out[sym].h = k.slice(-30).map(x => +x.c.toPrecision(6)); } // h: 30 Tage für das Widget
     } catch (e) { out[sym] = { code: 'nodata' }; }
   }));
   return out;
@@ -1060,7 +1060,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   // Trend-Regel einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
   const uday = new Date(now).toISOString().slice(0, 10), tt = cache.trendTry && cache.trendTry.day === uday ? cache.trendTry.n : 0;
   let slow = false; // je Durchlauf nur eine der beiden großen Rechnungen
-  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 3) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
+  if (!busy && (!cache.trend || cache.trend.day !== uday || cache.trend.v !== 3 || !(cache.trend.res.BTC && cache.trend.res.BTC.h)) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
     cache.trendTry = { day: uday, n: tt + 1 }; slow = true;
     try {
       const reg = await task('regime', now, cache.src), G = []; for (let i = 0; i < MR.TRADE.length; i += 5) G.push(MR.TRADE.slice(i, i + 5));
@@ -1211,11 +1211,11 @@ const gleich = (a, b) => { if (a.length !== b.length) return false; let d = 0; f
 let WIDGET = null; // Gedächtnis dieser Umgebung, damit viele Abrufe nicht viele Abfragen auslösen
 async function widgetData(env, now) {
   if (WIDGET && now - WIDGET.at < 4 * 6e4 && now >= WIDGET.at) return WIDGET;
-  const [st, c, bot] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'bot', null)]), B = budget(4), coin = s => ((st && st.coins) || []).find(x => x.sym === s && x.price > 0), T = (c.trend && c.trend.res) || {}, r3 = v => +(+v).toPrecision(6);
-  const reihe = async pair => { try { const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1440&since=${Math.floor(now / 1000) - 31 * 86400}`, {}, 5000), k = Object.values(j.result || {}).find(Array.isArray) || []; return k.slice(-30).map(x => r3(x[4])); } catch (e) { return []; } };
-  const [hb, hg] = await Promise.all([reihe('XBTUSD'), reihe('PAXGUSD')]), wert = (s, h) => { const x = coin(s), p = (h.length && h[h.length - 1]) || (x && x.price) || (T[s] && T[s].price) || null; return p ? { p: r3(p), ch: x && x.chg24 != null ? +(+x.chg24).toFixed(2) : h.length > 1 ? +((h[h.length - 1] / h[h.length - 2] - 1) * 100).toFixed(2) : null, h } : null; };
-  const z = c.zone, v = bot ? MR.botView(bot, botPx(c)) : null, ev = MR.agenda(now, now + 14 * 864e5).find(e => e.impact === 'hoch');
-  return (WIDGET = { at: now, t: (st && st.t) || null, zone: z ? { n: z.buyN, max: z.buyMax, need: z.need, c: z.zone === 'hot' ? 'red' : z.zone === 'normal' ? 'yellow' : 'green', strong: z.zone === 'strong' } : null, btc: wert('BTC', hb), gold: wert('PAXG', hg), bot: v ? { pct: +(v.r * 100 || 0).toFixed(1), open: Object.keys(bot.pos).map(MR.botName).slice(0, 3), n: bot.n, since: bot.t0 } : null, next: ev ? { n: ev.name, t: ev.t, day: !!ev.day } : null });
+  const [st, c, bot] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'bot', null)]), coin = s => ((st && st.coins) || []).find(x => x.sym === s && x.price > 0), T = (c.trend && c.trend.res) || {}, r3 = v => +(+v).toPrecision(6);
+  // Kurs vom letzten Durchlauf, dazu die Tagesschlüsse der letzten 30 Tage
+  const wert = s => { const x = coin(s), t = T[s] || {}, p = (x && x.price) || t.price, h = t.h || []; return p ? { p: r3(p), ch: x && x.chg24 != null ? +(+x.chg24).toFixed(2) : null, h: h.length ? [...h, r3(p)].slice(-30) : [] } : null; };
+  const z = c.zone, v = bot ? MR.botView(bot, botPx(c)) : null, ev = MR.agenda(now, now + 40 * 864e5).find(e => e.impact === 'hoch');
+  return (WIDGET = { at: now, t: (st && st.t) || null, zone: z ? { n: z.buyN, max: z.buyMax, need: z.need, c: z.zone === 'hot' ? 'red' : z.zone === 'normal' ? 'yellow' : 'green', strong: z.zone === 'strong' } : null, btc: wert('BTC'), gold: wert('PAXG'), bot: v ? { pct: +(v.r * 100 || 0).toFixed(1), open: Object.keys(bot.pos).map(MR.botName).slice(0, 3), n: bot.n, since: bot.t0 } : null, next: ev ? { n: ev.name, t: ev.t, day: !!ev.day } : null });
 }
 async function handle(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/', spaeter = p => { const q = p.catch(e => console.log('Nebenaufgabe fehlgeschlagen', e && e.stack)); if (ctx && ctx.waitUntil) ctx.waitUntil(q); return q; };
