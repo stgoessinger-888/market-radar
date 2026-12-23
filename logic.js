@@ -500,7 +500,7 @@ const MR = (() => {
   }
   function cleanSpot(x) {
     const src = x && typeof x === 'object' ? x : {}, o = { ...DEF_SPOT, ...src };
-    o.on = !!o.on; o.amt = Math.min(1e7, Math.max(0, +o.amt || 0)); o.res = Math.min(1e9, Math.max(0, +o.res || 0));
+    o.on = !!o.on; o.amt = Math.min(1e7, Math.max(0, +o.amt || 0)); o.res = Math.min(1e9, Math.max(0, +o.res || 0)); o.crash = Math.min(1e9, Math.max(0, +o.crash || 0));
     if (!LT_METHODS[o.method]) o.method = 'mix';
     const w = {}; for (const a of LT) w[a.sym] = Math.min(100, Math.max(0, Math.round(+((o.w || {})[a.sym]) || 0)));
     o.w = w;
@@ -956,6 +956,30 @@ const MR = (() => {
     return out('green', 'keep', 'Laufen lassen', rule ? `Der Stop bleibt, wo er ist. Nach der Trend-Regel zählt er erst zum Tagesschluss um ${closeAt(ctx.now || Date.now())}.` : 'Der Stop bleibt, wo er ist.');
   }
 
+  // ---------- Flash Crash: Kaufkurse ----------
+  // Geprüft an Bitcoin-Minutenkursen (2017 bis 22.12.2026). Bezug ist der Kurs vom Abend, neu gesetzt nur bei mehr als 5 % Abweichung:
+  //   −15 %: 39-mal berührt, einen Tag später 32-mal höher (Mitte +6,5 %), nach 3 Tagen 31-mal (Mitte +9,5 %). −20 %: 9-mal, −25 %: 3-mal
+  //   Von Hand gekauft, 10 Minuten nach dem Alarm: 31 von 39 (Mitte +5,6 %), nach 30 Minuten: 29 von 39 (Mitte +4,0 %)
+  //   Außerhalb der Kaufzone nach 3 Tagen verkauft: Ø +8,8 %, 26 von 34 im Gewinn. In der Kaufzone gekauft und behalten: 5 von 5 im Plus
+  //   Vorwarnung bei −10 %: 131-mal, in 31 % ging es bis zum nächsten Abend auf −15 %
+  // Die Alts fallen im Crash stärker. Der Faktor macht ihre Kaufkurse etwa gleich selten wie bei Bitcoin (aus Tageskursen 2021 bis Mai 2026, nicht auf Minuten geprüft)
+  const CRASH = { lv: [0.15, 0.2, 0.25], pre: 0.1, drift: 0.05, f: { BTC: 1, ETH: 1.3, SOL: 1.6, XRP: 1.4 }, days: 3, slip: 0.03 };
+  const crashRef = (old, p) => !(p > 0) ? (old > 0 ? old : null) : !(old > 0) || Math.abs(p / old - 1) > CRASH.drift ? +p.toPrecision(6) : old;
+  function crashLevels(sym, ref) {
+    if (!(ref > 0)) return null; const f = CRASH.f[sym] || 1.5;
+    return { ref, pre: tick(ref * (1 - CRASH.pre * f)), lv: CRASH.lv.map(x => tick(ref * (1 - x * f))), pct: CRASH.lv.map(x => Math.round(x * f * 100)) };
+  }
+  // Stufe: 0 = ruhig, 0.5 = Vorwarnung, 1 bis 3 = so viele Kaufkurse sind erreicht
+  function crashStage(sym, ref, p) { const L = crashLevels(sym, ref); return !L || !(p > 0) ? 0 : p <= L.lv[2] ? 3 : p <= L.lv[1] ? 2 : p <= L.lv[0] ? 1 : p <= L.pre ? 0.5 : 0; }
+  // Kaufzettel: Crash-Kasse in drei gleiche Teile, jeder Teil nach den Anteilen im Plan (Beträge in USD).
+  // Unter 10 $ nimmt kaum eine Börse eine Order an: Solche Anteile gehen an den größten Wert
+  function crashPlan(sp, R) {
+    const w = (sp && sp.w) || {}, cash = Math.max(0, +(sp && sp.crash) || 0), part = cash / 3; let act = LT.filter(a => +w[a.sym] > 0); if (!act.length) act = [LT[0]];
+    const W = a => +w[a.sym] > 0 ? +w[a.sym] : 1, list = act.slice().sort((a, b) => W(b) - W(a)), sum = () => list.reduce((x, a) => x + W(a), 0);
+    if (cash > 0) while (list.length > 1 && part * W(list[list.length - 1]) / sum() < 10) list.pop();
+    const total = sum();
+    return { cash, part, rows: act.map(a => { const L = crashLevels(a.sym, R && R[a.sym]), amt = cash > 0 && list.includes(a) ? part * W(a) / total : 0; return { sym: a.sym, name: a.name, amt, L, parts: L ? L.lv.map((p, i) => ({ p, pct: L.pct[i], amt, qty: amt > 0 ? amt / p : null })) : [] }; }) };
+  }
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
   function newsTop(items, now, syms = [], max = 3) {
@@ -1453,6 +1477,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

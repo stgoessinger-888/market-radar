@@ -5,8 +5,8 @@
   "compatibility_date": "2026-12-01",
   // Speicher für Einstellungen, Signal-Protokoll und Zwischenstände (wird beim ersten Deploy automatisch angelegt)
   "kv_namespaces": [{ "binding": "KV" }],
-  // Alle 15 Minuten: Kurse prüfen, Signale protokollieren, Telegram-Hinweise senden
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Alle 15 Minuten: Kurse prüfen, Signale protokollieren, Telegram-Hinweise senden. Jede Minute: Flash-Crash-Wache
+  "triggers": { "crons": ["*/15 * * * *", "* * * * *"] },
   "vars": {
     "APP_ORIGIN": "https://stgoessinger-888.github.io",
     "APP_URL": "https://stgoessinger-888.github.io/market-radar/"

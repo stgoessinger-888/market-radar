@@ -1,6 +1,7 @@
 // Market Radar – Server bei Cloudflare.
 // Läuft alle 15 Minuten: Kurse prüfen, Signale protokollieren und auswerten,
 // Hinweise, Daily Update und Abend-Update per Telegram senden, Wirtschaftsdaten sammeln.
+// Läuft zusätzlich jede Minute: Flash-Crash-Wache (sehr klein, eine Abfrage).
 // Die App holt sich über /api/... Einstellungen, Protokoll und Daten (nur mit Schlüssel).
 //
 // Geheimnisse (bei Cloudflare unter "Variablen und Geheimnisse" eintragen, nie ins Projekt):
@@ -30,10 +31,11 @@ const MR = globalThis.MR;
   MR.zoneCalc(dz, { btc: true, mvrv: 1.2, puell: 0.8 }); MR.cmMetrics(Array.from({ length: 366 }, (_, i) => ({ time: '2026-01-01', CapMVRVCur: '1.2', IssTotUSD: String(20 + i % 7) })));
   const rg = MR.btcRegime(dz.slice(-420)); for (let j = 0; j < 3; j++) MR.trendPlan({ BTC: MR.trendTrade(dz.slice(-420), { btc: rg, now: 1e13 }), PAXG: MR.trendTrade(dz.slice(-420), { gold: true, now: 1e13 }) });
   { const O = MR.outlook(dz.slice(-720), { now: dz[dz.length - 1].t + 72e6 }), tr = MR.cleanTrades([{ sym: 'BTC', dir: 1, e: O.price * 0.8, stop: O.price * 0.75 }, { sym: 'ETH', dir: -1, e: O.price }]); for (const t of tr) MR.tradeCheck(t, O, { amp: { total: 0.2, verdict: { label: 'x' } }, t4: 1, news: MR.newsFor(items, MR.meta('BTC'), 1), ev: MR.agenda(0, 4e12) }); MR.newsTop(items, 1, ['BTC']); MR.kurz(O.lo); }
+  MR.crashPlan(MR.cleanSpot({ crash: 100 }), { BTC: 5e4, ETH: 2e3 }); MR.crashStage('BTC', 5e4, 4e4); MR.crashRef(1, 2);
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.6';
+const VERSION = '2026-12-23.7';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -44,7 +46,7 @@ const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
 const DEFAULTS = {
   wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
-  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, mine: true, results: true, lt: true }, updated: 0
+  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true, results: true, lt: true }, updated: 0
 };
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
@@ -168,10 +170,10 @@ async function tgSend(B, env, chat, text) {
   }
 }
 // Befehle, die Telegram im Menü neben dem Textfeld anzeigt
-const CMDS = [['ausblick', 'Abend-Update sofort: Prognose und Check deiner Trades'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was die Nachrichten bedeuten']];
+const CMDS = [['ausblick', 'Abend-Update sofort: Prognose und Check deiner Trades'], ['crash', 'Kaufkurse für einen Flash Crash'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was die Nachrichten bedeuten']];
 async function tgPoll(B, env, tg, state) {
   if (!env.TELEGRAM_TOKEN) return { changed: false, error: 'Kein Telegram-Schlüssel hinterlegt' };
-  let changed = false, ask = null;
+  let changed = false, ask = null, crash = false;
   const j = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?offset=${(tg.offset || 0) + 1}&timeout=0&allowed_updates=%5B%22message%22%5D`);
   if (!tg.bot) { try { const me = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getMe`); tg.bot = me.result && me.result.username; changed = true; } catch (e) {} }
   if (tg.cmds !== CMDS.length) { tg.cmds = CMDS.length; changed = true; try { await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/setMyCommands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commands: CMDS.map(([command, description]) => ({ command, description })) }) }); } catch (e) {} }
@@ -188,9 +190,10 @@ async function tgPoll(B, env, tg, state) {
     if (!tg.owner || m.chat.id !== tg.owner.id) { await tgSend(B, env, m.chat.id, 'Dieser Bot ist privat.'); continue; }
     if (cmd === '/status' || cmd === '/start') await tgSend(B, env, m.chat.id, state ? statusText(state, env) : 'Noch keine Daten. Der erste Durchlauf kommt in den nächsten 15 Minuten.');
     else if (['/ausblick', '/abend', '/morgen'].includes(cmd)) ask = 'eve';
+    else if (cmd === '/crash') crash = true;
     else await tgSend(B, env, m.chat.id, helpText());
   }
-  return { changed, ask };
+  return { changed, ask, crash };
 }
 const ICON = { long: '🟢', short: '🔴', exit: '🟠', hold: '🔵', wait: '🟡', pause: '⛔', nodata: '⚪' };
 function statusText(st, env) {
@@ -214,10 +217,11 @@ function helpText() {
     '☀️ Daily Update: jeden Morgen, was heute zu tun ist. Bitcoin nachkaufen ja oder nein, Portfolio, Trading, Termine.',
     '🌙 Abend-Update: Ausblick bis zum nächsten Abend und ein Check deiner offenen Trades (Stop nachziehen, laufen lassen, schließen).',
     '🎯 Eigene Trades: Sobald der Kurs deinen Stop oder dein Ziel erreicht, kommt innerhalb von 15 Minuten eine Nachricht.',
+    '⚡ Flash Crash: Jede Minute wird geprüft, ob Bitcoin oder ein anderer Wert aus deinem Plan abstürzt. Dann kommt sofort eine Nachricht mit dem Kaufplan.',
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
-    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort (kommt innerhalb von 15 Minuten)', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
+    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort (kommt innerhalb von 15 Minuten)', '/crash – deine Kaufkurse für einen Flash Crash', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
 }
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
@@ -497,14 +501,27 @@ function eveText(o) {
     if (TP.open.length && !trades.length) L.push(`• Laut Trend-Regel offen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} (Stop ${usd(x.stop)})`).join(', ')}.`);
   }
 
-  // 5. Markt und Nachrichten
+  // 5. Flash Crash: Kaufkurse und was aus den letzten Crash-Käufen wurde
+  if (o.crash && o.crash.R && st.notify.crash !== false) {
+    const { R, neu, log: cl } = o.crash, { mon, px } = crashMoney(st, o.eur), P = MR.crashPlan(sp, R), X = P.rows.filter(r => r.L), seen = {};
+    L.push('', '<b>⚡ Falls es crasht</b>');
+    for (const h of (cl || []).filter(h => now - h.t < 5 * 864e5 && O[h.s])) {
+      if (seen[h.s + h.n]) continue; seen[h.s + h.n] = 1; const d = Math.floor((now - h.t) / 864e5), keep = h.z || zoneOn(cache);
+      L.push(`• Crash-Kauf vom ${esc(dayName(h.t, { weekday: 'long' }))}, ${esc(MR.tName(h.s))} Teil ${h.n} bei ${MR.pxT(h.lv)}: jetzt ${MR.sg((O[h.s].price / h.lv - 1) * 100, 1)} %. ${keep ? 'Kaufzone, also behalten.' : d >= MR.CRASH.days ? '<b>Drei Tage sind um, laut Plan verkaufen.</b>' : `Tag ${d + 1} von ${MR.CRASH.days}, laufen lassen.`}`);
+    }
+    if (neu.length) L.push('Kaufkurse für deine Limit-Kauforders (Spot, ohne Hebel)' + (neu.length < X.length ? ` (neu bei ${neu.map(s => esc(MR.ltAsset(s).name)).join(', ')})` : '') + ':', ...crashList(P, px, mon));
+    else L.push(`Kaufkurse unverändert, nichts zu tun: ${X.map(r => `${esc(r.name)} ab ${MR.pxT(r.L.lv[0])}`).join(', ')}.`);
+    if (!P.cash && neu.length) L.push('Trag in der App bei „Falls es crasht“ deine Crash-Kasse ein, dann stehen hier auch die Beträge.');
+  }
+
+  // 6. Markt und Nachrichten
   const m = state.market || {}, fg = cache.fg, sx = (cache.macro && cache.macro.items || []).filter(x => ['SP500', 'NASDAQCOM'].includes(x.id)), nw = MR.newsTop(items, now, trades.map(t => t.sym), 3);
   L.push('', '<b>📊 Markt und Nachrichten</b>', `Marktlage ${m.score == null ? '–' : m.score}/100, ${esc(m.verdict || '')}${fg ? ` · Fear &amp; Greed ${fg.value} (${esc(MR.FG_DE[fg.cls] || fg.cls)}${fg.y != null ? `, gestern ${fg.y}` : ''})` : ''}`);
   if (sx.length) L.push('US-Börsen zuletzt: ' + sx.map(x => `${esc(x.name)} ${MR.sg(x.chg, 1)} %`).join(', '));
   if (nw.n) L.push(`${nw.n} Meldungen in 24 Stunden: ${nw.pos} positiv, ${nw.neg} negativ`); else L.push('Keine passenden Meldungen in den letzten 24 Stunden.');
   for (const it of nw.top) L.push(`• <a href="${esc(it.link)}">${esc(it.title)}</a> (${esc(it.src)})`);
 
-  // 6. Kontrolle: Hat die letzte Prognose gestimmt?
+  // 7. Kontrolle: Hat die letzte Prognose gestimmt?
   if (y) { const r = Object.entries(y.r || {}); if (r.length) L.push('', `🎯 Prognose von gestern: ${r.filter(x => x[1]).length} von ${r.length} im Bereich (${r.map(([s, v]) => `${esc(MR.tName(s))} ${v ? '✓' : '✗'}`).join(', ')})${fc.n >= 15 ? `. Seit dem Start ${Math.round(fc.k / fc.n * 100)} % von ${fc.n}` : ''}`); }
   const td = log.filter(e => e.tOut > mid && e.r != null && e.status !== 'offen'); if (td.length) L.push(`👀 Signale zum Beobachten, heute beendet: ${td.length}, zusammen ${MR.sg(td.reduce((x, e) => x + e.r, 0), 1)} R`);
   L.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Prognosen sind Wahrscheinlichkeiten, keine Garantie. Keine Anlageberatung.`);
@@ -520,6 +537,111 @@ export class Task extends WorkerEntrypoint {
   regime(now, src) { return regimeTask(now, src); }
   trend(syms, now, src, regime) { return trendTask(syms, now, src, regime); }
   out(sym, now, src, since) { return outOne(sym, now, src, since); }
+}
+
+// ---------- Flash-Crash-Wache: läuft jede Minute ----------
+// Speicher: 'crash' = Bezugskurse vom Abend, 'crashHit' = erreichte Stufen (schreibt nur die Wache)
+const crashSyms = st => ['BTC', ...MR.LT.filter(a => a.sym !== 'BTC' && st.spot.w[a.sym] > 0).map(a => a.sym)];
+const crashHour = N => N.eve !== false && N.eveHour != null ? N.eveHour : 21;
+const spot2 = (B, s) => B.json(`https://api.coinbase.com/v2/prices/${s}-USD/spot`, {}, 5000).then(j => +j.data.amount || null).catch(() => null);
+// Kurse aller Werte mit einer Abfrage. Gerechnet wird die Mitte zwischen Kauf- und Verkaufsgebot, damit ein einzelner Ausreißer nichts auslöst
+async function quotes(B, syms) {
+  const q = { src: 'Kraken' };
+  try {
+    const j = await B.json(`https://api.kraken.com/0/public/Ticker?pair=${[...syms.map(s => KRAKEN_PAIR[s]), 'EURUSD'].join(',')}`, {}, 6000);
+    const R = Object.fromEntries(Object.entries(j.result || {}).map(([k, v]) => [k.replace(/^X(\w{3})ZUSD$/, '$1USD').replace('ZEURZUSD', 'EURUSD'), v]));
+    for (const s of syms) { const v = R[KRAKEN_PAIR[s]], a = v && v.a ? +v.a[0] : 0, b = v && v.b ? +v.b[0] : 0; if (a > 0 && b > 0) q[s] = (a + b) / 2; }
+    if (R.EURUSD && R.EURUSD.c) q.EUR = +R.EURUSD.c[0] || null;
+  } catch (e) {}
+  // Im Crash sind Börsen oft überlastet: dann Coinbase
+  if (!(q.BTC > 0)) { q.src = 'Coinbase'; await Promise.all(syms.map(s => spot2(B, s).then(p => { if (p) q[s] = p; }))); }
+  return q;
+}
+function crashRefs(C, P, now, day) {
+  const R = { ...((C && C.R) || {}) };
+  for (const [s, p] of Object.entries(P)) { const r = MR.crashRef(R[s], p); if (r) R[s] = r; }
+  return { ...(C || {}), day, t: now, R };
+}
+const zoneOn = cache => !!(cache && cache.zone && (cache.zone.zone === 'buy' || cache.zone.zone === 'strong'));
+const crashMoney = (st, eur) => {
+  const e = st.cur === 'EUR' && eur > 0 ? eur : null;
+  return { mon: x => e ? de(x / e, 0) + ' €' : de(x, 0) + ' $', px: p => MR.pxT(p) + (e ? ` (≈ ${MR.pxT(MR.tick(p / e)).replace(/\s*\$$/, '')} €)` : '') };
+};
+const crashList = (P, px, mon) => P.rows.filter(r => r.L).map(r => `• <b>${esc(r.name)}</b>: ${r.L.lv.map(px).join(' · ')}${r.amt > 0 ? `, je ${mon(r.amt)}` : ''}`);
+function crashText(o) {
+  const { kind, fresh, q, R, st, cache, env, now, probe } = o, { mon, px } = crashMoney(st, q.EUR), P = MR.crashPlan(st.spot, R), row = s => P.rows.find(r => r.sym === s), nm = s => esc(MR.ltAsset(s).name), pc = s => de((1 - q[s] / R[s]) * 100, 0);
+  const L = probe ? ['🔔 <b>PROBE-ALARM, kein echter Crash</b>', 'So sieht die Nachricht im Ernstfall aus:', ''] : [], end = `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Garantie, keine Anlageberatung.`;
+  if (kind === 'pre') {
+    L.push(`⚠️ <b>Bitcoin fällt schnell: −${pc('BTC')} %</b>`, `Kurs ${px(q.BTC)}, am Abend waren es ${MR.pxT(R.BTC)}.`, '', '<b>Noch nicht kaufen, nur vorbereiten:</b>', '1. Liegt genug Guthaben auf deinem Spot-Konto?', '2. Sind diese Limit-Kauforders eingestellt?', ...crashList(P, px, mon), '3. Bei offenen Trades die Stops nicht lockern.', '',
+      'In rund 3 von 10 Fällen ging es bis zum nächsten Abend auf den ersten Kaufkurs weiter. Dann melde ich mich sofort.', end);
+    return L.join('\n');
+  }
+  if (kind === 'solo') {
+    const x = fresh[0];
+    L.push(`⚠️ <b>Nur ${fresh.map(f => nm(f.s)).join(' und ')} stürzt ab: −${pc(x.s)} %</b>`, `Kurs ${px(q[x.s])}, am Abend waren es ${MR.pxT(R[x.s])}. Bitcoin hält sich (${MR.sg((q.BTC / R.BTC - 1) * 100, 0)} %).`, '', '<b>Nicht automatisch kaufen.</b> Fällt nur ein Wert, steckt meist eine eigene schlechte Nachricht dahinter, zum Beispiel ein Hack oder eine Klage. Prüf zuerst den Grund. Hast du dort eine Limit-Kauforder, nimm sie vorerst heraus.', end);
+    return L.join('\n');
+  }
+  // Kaufkurs erreicht
+  const lead = fresh.find(f => f.s === 'BTC') || fresh[0];
+  L.push('⚡ <b>FLASH CRASH: Kaufkurs erreicht</b>', `Bitcoin ${px(q.BTC)}, ${pc('BTC')} % unter dem Abendkurs (${MR.pxT(R.BTC)})`, '', '<b>👉 Jetzt kaufen</b>');
+  for (const f of fresh) {
+    const r = row(f.s), k = f.n - f.was, part = `Teil ${k > 1 ? `${f.was + 1} bis ${f.n}` : f.n} von 3`, lim = MR.tick(r && r.L ? r.L.lv[f.n - 1] * (1 + MR.CRASH.slip) : q[f.s]);
+    if (!r) { L.push(`• ${nm(f.s)}: steht nicht in deinem Plan`); continue; }
+    L.push(`• <b>${nm(f.s)}, ${part}</b>: ${r.amt > 0 ? `${mon(r.amt * k)} (≈ ${de(r.amt * k / q[f.s], r.amt * k / q[f.s] >= 1 ? 2 : 5)} ${f.s})` : P.cash > 0 ? 'kein Betrag, deine Crash-Kasse ist dafür zu klein' : `${k > 1 ? k + ' Drittel' : 'ein Drittel'} deiner Crash-Kasse`}, höchstens ${px(lim)} bezahlen`);
+  }
+  const next = fresh.map(f => ({ f, r: row(f.s) })).filter(x => x.r && x.r.L && x.f.n < 3).map(x => `${nm(x.f.s)} ${x.r.L.lv.slice(x.f.n).map(MR.pxT).join(' und ')}`);
+  const steps = ['Nur Spot, kein Hebel. Limit-Order statt „Market“.', 'Steht der Kurs schon über deinem Höchstpreis, nicht hinterherlaufen.'];
+  if (next.length) steps.push(`Nächste Limit-Kauforders einstellen: ${next.join(', ')}.`);
+  steps.push(zoneOn(cache) ? `Danach: behalten. Bitcoin ist in der Kaufzone (${cache.zone.buyN} von ${cache.zone.buyMax} Boden-Signalen).` : `Danach: nach ${MR.CRASH.days} Tagen wieder verkaufen. Außerhalb der Kaufzone lohnte sich im Test vor allem die schnelle Erholung.`);
+  L.push('', '<b>So gehst du vor</b>', ...steps.map((x, i) => `${i + 1}. ${x}`));
+  const nw = probe ? null : MR.newsTop((cache && cache.news && cache.news.items) || [], now, [], 1).top.filter(it => now - it.t < 3 * 3600e3)[0];
+  if (nw) L.push('', `📰 Neueste Meldung: <a href="${esc(nw.link)}">${esc(nw.title)}</a> (${esc(nw.src)})`);
+  L.push('', `📊 Bitcoin fiel seit 2017 39-mal auf den ersten Kaufkurs. Einen Tag später stand er 32-mal höher. Er kann aber weiter fallen, im März 2020 noch einmal um 42 %.${lead.s !== 'BTC' || fresh.length > 1 ? ' Für Ethereum, Solana und XRP ist das nicht so genau geprüft.' : ''}`);
+  if (!P.cash) L.push('Trag in der App bei „Falls es crasht“ deine Crash-Kasse ein, dann stehen hier genaue Beträge.');
+  L.push(end); return L.join('\n');
+}
+// Antwort auf /crash
+function crashPlanText(st, C, q, env) {
+  const { mon, px } = crashMoney(st, q && q.EUR), P = MR.crashPlan(st.spot, C && C.R), b = C && C.R && C.R.BTC;
+  if (!b) return 'Die Kaufkurse werden gerade berechnet. Versuch es in ein paar Minuten noch einmal.';
+  return ['⚡ <b>Deine Kaufkurse für einen Flash Crash</b>', '', ...crashList(P, px, mon), '', 'Stell sie als Limit-Kauforders (Spot, ohne Hebel) bei deiner Börse ein. Dann wird auch gekauft, wenn du schläfst.', P.cash ? `Crash-Kasse: ${mon(P.cash)}, aufgeteilt in drei Teile.` : 'Trag in der App bei „Falls es crasht“ deine Crash-Kasse ein, dann stehen hier auch die Beträge.', 'Ändern sich die Kurse, steht es im Abend-Update.', '', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`].join('\n');
+}
+const SENT = {}; // Gedächtnis dieser Umgebung: Der Speicher braucht manchmal eine Minute, bis er überall gleich ist
+async function watch(env, now = Date.now()) {
+  const [settings, C0, H] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {})]);
+  const st = cleanSettings(settings), N = st.notify, syms = crashSyms(st), B = budget(16), q = await quotes(B, syms), out = { t: now, src: q.src, sent: [] };
+  if (!(q.BTC > 0)) return { ...out, error: 'keine Kurse' };
+  const vp = viennaParts(now), P = Object.fromEntries(syms.filter(s => q[s] > 0).map(s => [s, q[s]])), evening = vp.hour * 60 + +vp.time.slice(3) >= crashHour(N) * 60 + 20;
+  let C = C0, dirty = false;
+  // Bezugskurse: Das setzt normalerweise das Abend-Update. Fällt es aus, springt die Wache 20 Minuten später ein. Neue Werte bekommen sofort einen
+  const miss = Object.fromEntries(Object.entries(P).filter(([s]) => !(C && C.R && C.R[s] > 0)));
+  if (evening && (!C || C.day !== vp.day)) { C = crashRefs(C, P, now, vp.day); await kvPut(env, 'crash', C); }
+  else if (Object.keys(miss).length) { C = crashRefs(C, miss, now, C ? C.day : null); await kvPut(env, 'crash', C); }
+  const drop = 1 - q.BTC / C.R.BTC, fresh = [];
+  for (const s of syms) {
+    const ref = C.R[s]; if (!(P[s] > 0) || !(ref > 0)) continue;
+    let n = MR.crashStage(s, ref, P[s]); const h = H[s] && H[s].ref === ref ? H[s] : null, m = SENT[s] && SENT[s].ref === ref && Math.abs(now - SENT[s].t) < 6e5 ? SENT[s] : null, wide = s === 'BTC' || drop >= 0.05;
+    let was = Math.max(h && !(h.solo && wide) ? h.n : 0, m && !(m.solo && wide) ? m.n : 0);
+    if (s !== 'BTC' && n < 1) continue; if (n <= was) continue;
+    // Zweite Quelle muss den Absturz bestätigen (höchstens 1,5 % Unterschied)
+    if (q.src === 'Kraken') { const p2 = await spot2(B, s); if (p2) n = Math.min(n, MR.crashStage(s, ref, p2 * 0.985)); if (n <= was) { out.odd = s; continue; } }
+    fresh.push({ s, n, was: Math.floor(was), wide, ref });
+  }
+  if (fresh.length) {
+    const [tg, cache] = await Promise.all([kvGet(env, 'tg', {}), kvGet(env, 'cache', {})]), chat = N.crash !== false && tg.owner && tg.owner.id, buy = fresh.filter(f => f.n >= 1 && f.wide), solo = fresh.filter(f => !f.wide), pre = fresh.filter(f => f.n < 1), o = { q, R: C.R, st, cache, env, now };
+    for (const [kind, list] of [['buy', buy], ['solo', solo], ['pre', buy.length ? [] : pre]]) {
+      if (!list.length) continue;
+      if (chat && !(await tgSend(B, env, chat, crashText({ ...o, kind, fresh: list })))) { out.fail = true; continue; } // nicht zugestellt: in der nächsten Minute noch einmal
+      for (const f of list) {
+        H[f.s] = SENT[f.s] = { ref: f.ref, n: f.n, t: now, ...(kind === 'solo' ? { solo: true } : {}) }; dirty = true;
+        if (kind === 'buy') H.log = [...Array.from({ length: f.n - f.was }, (_, i) => ({ s: f.s, n: f.was + i + 1, lv: MR.crashLevels(f.s, f.ref).lv[f.was + i], p: +q[f.s].toPrecision(6), t: now, z: zoneOn(cache) })).reverse(), ...(H.log || [])].slice(0, 40);
+      }
+      out.sent.push(kind + ':' + list.map(f => f.s + f.n).join('+'));
+    }
+  }
+  if (!H.chk || now - H.chk > 55 * 6e4) { H.chk = now; H.src = q.src; dirty = true; }
+  if (dirty) await kvPut(env, 'crashHit', H);
+  return { ...out, drop, R: C.R };
 }
 
 // ---------- Einstellungen ----------
@@ -563,7 +685,7 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Telegram-Befehle
   let tgChanged = false;
-  try { const q = await tgPoll(B, env, tg, prev); tgChanged = q.changed; if (q.ask) cache.askEve = now; } catch (e) { errors.push('Telegram: ' + e.message); }
+  try { const q = await tgPoll(B, env, tg, prev); tgChanged = q.changed; if (q.ask) cache.askEve = now; if (q.crash && tg.owner) { const C = await kvGet(env, 'crash', null); await tgSend(B, env, tg.owner.id, crashPlanText(st, C, st.cur === 'EUR' ? await quotes(B, ['BTC']) : null, env)); } } catch (e) { errors.push('Telegram: ' + e.message); }
   const chat = tg.owner && tg.owner.id;
   const vp = viennaParts(now), dHour = N.dailyHour != null ? N.dailyHour : 7, daily = chat && N.report !== false && vp.hour >= dHour && cache.reportDay !== vp.day;
   const eveDue = chat && N.eve !== false && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.eveDay !== vp.day, eve = !daily && (eveDue || !!(chat && cache.askEve)), busy = daily || eve;
@@ -734,8 +856,15 @@ async function run(env, now = Date.now(), ctx = null) {
     if (!O.BTC && tries < 2) { cache.eveTry = { day: vp.day, n: tries + 1 }; errors.push('Abend-Update: Bitcoin-Kurse fehlen, neuer Versuch in 15 Minuten'); }
     else {
       if (y && !y.r) { y.r = {}; for (const [s, [, lo, hi]] of Object.entries(y.x)) if (O[s] && O[s].y) { const ok = O[s].y[0] >= lo && O[s].y[1] <= hi; y.r[s] = ok ? 1 : 0; fc.n++; if (ok) fc.k++; } }
-      let text; try { text = eveText({ state, st, O, A, cache, fc, y, items, now, env, trades, log, eur: await eurRate() }); } catch (e) { errors.push('Abend-Update Text: ' + e.message); text = statusText(state, env); }
+      // Kaufkurse für einen Flash Crash: Abendkurs als neuer Bezug, wenn er mehr als 5 % vom alten entfernt ist
+      let crash = null, C = await kvGet(env, 'crash', null); const cs = crashSyms(st);
+      try {
+        if (eveDue && (!C || C.day !== vp.day)) C = crashRefs(C, Object.fromEntries(cs.filter(s => O[s]).map(s => [s, O[s].price])), now, vp.day);
+        if (C && C.R) crash = { R: C.R, neu: cs.filter(s => C.R[s] && (C.told || {})[s] !== C.R[s]), log: (await kvGet(env, 'crashHit', {})).log };
+      } catch (e) { errors.push('Crash-Kaufkurse: ' + e.message); }
+      let text; try { text = eveText({ state, st, O, A, cache, fc, y, items, now, env, trades, log, crash, eur: await eurRate() }); } catch (e) { errors.push('Abend-Update Text: ' + e.message); text = statusText(state, env); }
       const sentOk = await tgSend(B, env, chat, text);
+      if (crash) { if (sentOk) C.told = { ...C.R }; if (sentOk || eveDue) await kvPut(env, 'crash', C); }
       if (eveDue) {
         cache.eveDay = vp.day; cache.eveSent = sentOk;
         if (!sentOk) { errors.push('Abend-Update: Telegram hat die Nachricht nicht angenommen'); const f = cache.eveFail && cache.eveFail.day === vp.day ? cache.eveFail.n + 1 : 1; cache.eveFail = { day: vp.day, n: f }; if (f < 3) cache.eveDay = null; }
@@ -801,9 +930,10 @@ async function handle(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
   if (path === '/') {
-    const st = await kvGet(env, 'state', null), c = await kvGet(env, 'cache', {}), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
+    const [st, c, cr, hit] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {})]), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
-      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`];
+      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
+      `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
@@ -811,8 +941,8 @@ async function handle(req, env, ctx) {
   if (!authorized(req, env)) return json(env, { error: 'Falscher Schlüssel.' }, 401);
   const tg = await kvGet(env, 'tg', { owner: null, offset: 0 });
   if (path === '/api/state' && req.method === 'GET') {
-    const [settings, state, log, fc] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'fc', null)]);
-    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, fc: fc ? { n: fc.n, k: fc.k, days: fc.days.slice(0, 14) } : null, telegram: { token: !!env.TELEGRAM_TOKEN, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
+    const [settings, state, log, fc, cr, hit] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'fc', null), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {})]);
+    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, fc: fc ? { n: fc.n, k: fc.k, days: fc.days.slice(0, 14) } : null, crash: cr && cr.R ? { R: cr.R, t: cr.t, hit: Object.fromEntries(MR.LT.filter(a => hit[a.sym]).map(a => [a.sym, hit[a.sym]])), log: (hit.log || []).slice(0, 12), chk: hit.chk || null } : null, telegram: { token: !!env.TELEGRAM_TOKEN, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
   }
   if (path === '/api/settings' && req.method === 'PUT') {
     let body; try { body = await req.json(); } catch (e) { return json(env, { error: 'Ungültige Daten' }, 400); }
@@ -836,6 +966,14 @@ async function handle(req, env, ctx) {
     const ok = await tgSend(B, env, tg.owner.id, '✅ Testnachricht von Market Radar. Die Verbindung funktioniert.');
     return json(env, ok ? { ok: true, owner: tg.owner.name, bot: tg.bot } : { error: 'Senden fehlgeschlagen.' }, ok ? 200 : 502);
   }
+  // Probe-Alarm: So sieht die Nachricht im Ernstfall aus
+  if (path === '/api/crash/test' && req.method === 'POST') {
+    if (!tg.owner) return json(env, { error: 'Telegram ist noch nicht verbunden.' }, 409);
+    const [settings, cr, cache] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'crash', null), kvGet(env, 'cache', {})]), st = cleanSettings(settings), B = budget(10), q = await quotes(B, crashSyms(st)), R = cr && cr.R && cr.R.BTC ? cr.R : q.BTC > 0 ? crashRefs(null, Object.fromEntries(crashSyms(st).filter(s => q[s] > 0).map(s => [s, q[s]])), 0, null).R : null;
+    if (!R) return json(env, { error: 'Gerade sind keine Kurse erreichbar. Versuch es in einer Minute noch einmal.' }, 502);
+    const ok = await tgSend(B, env, tg.owner.id, crashText({ kind: 'buy', probe: true, fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }], q: { ...q, BTC: MR.crashLevels('BTC', R.BTC).lv[0] * 0.998 }, R, st, cache, env, now: Date.now() }));
+    return json(env, ok ? { ok: true } : { error: 'Senden fehlgeschlagen.' }, ok ? 200 : 502);
+  }
   if (path === '/api/telegram/reset' && req.method === 'POST') {
     tg.owner = null; await kvPut(env, 'tg', tg);
     return json(env, { ok: true });
@@ -846,6 +984,7 @@ async function handle(req, env, ctx) {
 
 export default {
   fetch: (req, env, ctx) => handle(req, env, ctx).catch(e => json(env, { error: 'Serverfehler: ' + e.message }, 500)),
-  scheduled: (ev, env, ctx) => { ctx.waitUntil(run(env, ev.scheduledTime || Date.now(), ctx).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
+  // Jede Minute die Flash-Crash-Wache, alle 15 Minuten der große Durchlauf
+  scheduled: (ev, env, ctx) => { ctx.waitUntil((ev.cron === '* * * * *' ? watch(env, ev.scheduledTime || Date.now()) : run(env, ev.scheduledTime || Date.now(), ctx)).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
 };
-export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText };
+export { run, watch, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText };

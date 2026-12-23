@@ -14,7 +14,7 @@ function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
     p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
   return rows; }
 // Bärenmarkt für den Test der Kaufzone: 2000 Tage seitwärts, dann 200 Tage deutlich gefallen
-let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = []; const cmdSet = [];
+let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = []; const cmdSet = []; let tkr = null, cb = null, cbDown = false, krDown = false, tkCalls = 0, kvPuts = 0;
 // Zusammenhängender Kursverlauf in Stunden (für Abend-Update und Prognose-Kontrolle): Tages- und Stundenkerzen passen zueinander
 let mkt = false; const H0 = Date.UTC(2024, 5, 1), PATH = {};
 function hours(sym) { if (PATH[sym]) return PATH[sym]; let q = [...sym].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647, p = { BTC: 60000, ETH: 3000, SOL: 100, XRP: 1, PAXG: 3000 }[sym] || 50; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5), v = sym === 'PAXG' ? 0.004 : 0.012, a = [];
@@ -38,6 +38,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === 'community-api.coinmetrics.io') { if (cmDown) return res({ error: 'limit' }, 429); const from = Date.parse(u.searchParams.get('start_time')), rows = []; for (let t = from; t < clock - 864e5; t += 864e5) rows.push({ asset: 'btc', time: new Date(t).toISOString(), CapMVRVCur: '0.92', IssTotUSD: String(t > clock - 40 * 864e5 ? 20e6 : 50e6) }); return res({ data: rows }); }
   if (u.hostname === 'fapi.binance.com' && u.pathname.endsWith('/klines')) return res(monthly(u.searchParams.get('symbol'), +u.searchParams.get('limit')));
   if (u.hostname === 'api.kraken.com' && dayDown) return res({ error: ['EService:Unavailable'] }, 503);
+  if (u.hostname === 'api.coinbase.com') { const c = u.pathname.split('/')[3].replace('-USD', ''); if (cbDown || !tkr) return res({}, 500); return res({ data: { amount: String((cb && cb[c]) || tkr[c]) } }); }
+  if (u.hostname === 'api.kraken.com' && u.pathname.endsWith('/Ticker') && tkr) { if (krDown) return res({}, 502); tkCalls++; const KEY = { XBTUSD: 'XXBTZUSD', ETHUSD: 'XETHZUSD', XRPUSD: 'XXRPZUSD', EURUSD: 'ZEURZUSD' }, S = { XBTUSD: 'BTC', ETHUSD: 'ETH', SOLUSD: 'SOL', XRPUSD: 'XRP', EURUSD: 'EUR' }; return res({ error: [], result: Object.fromEntries(u.searchParams.get('pair').split(',').map(p => { const v = tkr[S[p]]; return [KEY[p] || p, { a: [String(v * 1.0002), '1', '1'], b: [String(v * 0.9998), '1', '1'], c: [String(tkr.wick && S[p] === 'BTC' ? tkr.wick : v), '1'] }]; })) }); }
   if (u.hostname === 'api.kraken.com' && u.pathname.endsWith('/Ticker')) return res({ error: [], result: Object.fromEntries(u.searchParams.get('pair').split(',').map(p => [p === 'LTCUSD' ? 'XLTCZUSD' : p, { c: [String(p === 'LTCUSD' ? 80 : 25), '1'] }])) });
   if (u.hostname === 'api.kraken.com') { const iv = +u.searchParams.get('interval'); return res({ error: [], result: { XXBTZUSD: kl(720, iv * 60e3, 0.001, 100).map(r => [r[0] / 1000, r[1], r[2], r[3], r[4], r[4], r[5], 10]), last: 1 } }); }
   if (u.hostname === 'api.alternative.me') return res({ data: [{ value: '40', value_classification: 'Fear', timestamp: String(NOW / 1000) }] });
@@ -54,7 +56,7 @@ globalThis.fetch = async (url, init = {}) => {
   return res(`<rss><item><title>Bitcoin rally continues</title><link>https://x.example/a</link><pubDate>${t}</pubDate></item></rss>`, 200, 'application/xml');
 };
 const store = new Map();
-const env = { KV: { get: async (k, t) => store.has(k) ? JSON.parse(store.get(k)) : null, put: async (k, v) => { store.set(k, v); } }, SYNC_KEY: 'test-schluessel-123', TELEGRAM_TOKEN: 'x', APP_ORIGIN: 'https://stgoessinger-888.github.io', APP_URL: 'https://stgoessinger-888.github.io/market-radar/' };
+const env = { KV: { get: async (k, t) => store.has(k) ? JSON.parse(store.get(k)) : null, put: async (k, v) => { kvPuts++; store.set(k, v); } }, SYNC_KEY: 'test-schluessel-123', TELEGRAM_TOKEN: 'x', APP_ORIGIN: 'https://stgoessinger-888.github.io', APP_URL: 'https://stgoessinger-888.github.io/market-radar/' };
 let pass = 0; const ok = (c, m) => { assert.ok(c, m); pass++; console.log('ok  ', m); };
 
 // 1. Erster Durchlauf
@@ -65,7 +67,7 @@ ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet 
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
-ok(cmdSet.join('|') === 'ausblick,status,hilfe' && JSON.parse(store.get('tg')).cmds === 3, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
+ok(cmdSet.join('|') === 'ausblick,crash,status,hilfe' && JSON.parse(store.get('tg')).cmds === 4, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
 const daily1 = sent.find(m => /Daily Update ·/.test(m.text));
 console.log('  ' + (daily1 ? daily1.text : 'kein Daily Update').split('\n').join('\n  '));
 ok(daily1 && /Heute zu tun/.test(daily1.text) && /Bitcoin/.test(daily1.text) && /US-Inflation|keine wichtigen US-Termine/.test(daily1.text) && /Markt/.test(daily1.text), 'Daily Update ab 7 Uhr Wiener Zeit: To-do, Bitcoin, Termine, Markt');
@@ -190,6 +192,11 @@ clock = Date.UTC(2027, 1, 12, 6, 0); nA = sent.length; await W.run(env, clock, c
 ok(/Gold Long/.test(mMsg) && /Ethereum Long/.test(mMsg), 'Daily Update prüft offene Trades mit');
 clock = e1 + 864e5; nA = sent.length; await W.run(env, clock, ctx); const eMsg2 = sent.slice(nA).map(m => m.text).find(t => /Abend-Update/.test(t));
 ok(/Bitcoin Short[^\n]*Stop (wurde berührt\. Noch offen\?|erreicht)/.test(eMsg2) && /noch offen/.test(eMsg2), 'Am nächsten Abend: berührter Stop wird nachgefragt'); ok(/tippe in der App/.test(eMsg2), 'Hinweis, die App nachzuführen');
+// Kaufkurse für den Flash Crash im Abend-Update: erst die Liste, dann „unverändert“, danach die Nachkontrolle von Crash-Käufen
+{ const tx = eMsg => (eMsg.split('⚡ Falls es crasht</b>')[1] || '').split('\n\n')[0]; ok(/Kaufkurse für deine Limit-Kauforders/.test(tx(eMsg)) && (/unverändert, nichts zu tun/.test(tx(eMsg2)) || /Kaufkurse für deine/.test(tx(eMsg2))), 'Abend-Update nennt die Crash-Kaufkurse');
+  const C1 = JSON.parse(store.get('crash')); ok(C1.R.BTC > 0 && C1.told.BTC === C1.R.BTC && C1.day === '2027-02-12', 'Abend-Update setzt den Bezugskurs');
+  const L0 = MR.crashLevels('BTC', C1.R.BTC).lv; store.set('crashHit', JSON.stringify({ log: [{ s: 'BTC', n: 2, lv: L0[1], t: clock - 864e5, z: false }, { s: 'BTC', n: 1, lv: L0[0], t: clock - 3.2 * 864e5, z: false }] })); const cz = JSON.parse(store.get('cache')), z0 = cz.zone; cz.zone = { ...z0, zone: 'normal', t: clock }; store.set('cache', JSON.stringify(cz));
+  tgQueue = ['/ausblick']; nA = sent.length; await W.run(env, clock + 9e5, ctx); const e3 = tx(sent.slice(nA).map(m => m.text).find(t => /Abend-Update ·/.test(t))); console.log('  ' + e3.trim().split('\n').join('\n  ')); ok(/Teil 1 bei .*Drei Tage sind um, laut Plan verkaufen/.test(e3) && /Teil 2 bei .*Tag 2 von 3, laufen lassen/.test(e3) && /unverändert/.test(e3), 'Crash-Käufe werden bis zum Verkauf begleitet'); store.delete('crashHit'); }
 const day1 = hours('BTC').filter(b => b[0] >= e1 && b[0] < e1 + 864e5), hitB = Math.min(...day1.map(b => b[3])) >= fcKV.days[0].x.BTC[1] && Math.max(...day1.map(b => b[2])) <= fcKV.days[0].x.BTC[2];
 fcKV = JSON.parse(store.get('fc')); console.log('  ' + eMsg2.split('\n').find(x => /Prognose von gestern/.test(x)), fcKV.n, fcKV.k);
 ok(/Prognose von gestern: \d von 5 im Bereich/.test(eMsg2) && fcKV.n === 5 && fcKV.days.length === 2 && fcKV.days[1].r.BTC === (hitB ? 1 : 0), 'Am nächsten Abend wird die Prognose mit den echten Kursen verglichen');
@@ -221,6 +228,43 @@ ok(r.headers.get('Access-Control-Allow-Origin') === env.APP_ORIGIN && s.telegram
 r = await req('/api/telegram/test', 'POST'); ok((await r.json()).ok, 'Telegram-Testnachricht');
 const env2 = { ...env, SYNC_KEY: undefined }; r = await W.handle(new Request('https://x.workers.dev/api/state'), env2, {}); ok(r.status === 503, 'Ohne SYNC_KEY auf dem Server: klare Meldung');
 ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nachrichten');
+// ---------- Flash-Crash-Wache ----------
+{
+  mkt = false; const D = Date.UTC(2027, 2, 10), t = (h, m = 0) => D + h * 36e5 + m * 6e4, W0 = { wl: ['BTC', 'ETH', 'SOL', 'PAXG'], spot: { v: 2, method: 'zone', amt: 200, w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 900 }, updated: NOW + 20 }, put = x => req('/api/settings', 'PUT', { settings: { ...W0, ...x } });
+  const last = i => sent.slice(i).map(m => m.text), base = { BTC: 50000, ETH: 2000, SOL: 100, XRP: 1, EUR: 1.16 };
+  store.delete('crash'); store.delete('crashHit'); await put({}); tkr = { ...base }; let i0 = sent.length, puts0 = kvPuts;
+  let w = await W.watch(env, t(10)); ok(w.R.BTC === 50000 && w.R.XRP === 1 && w.sent.length === 0 && sent.length === i0, 'Wache: erste Prüfung setzt Bezugskurse, keine Nachricht'); ok(kvPuts - puts0 === 2 && tkCalls === 1, 'Eine Abfrage, zwei Speichervorgänge beim Start');
+  puts0 = kvPuts; for (let m = 1; m < 50; m++) await W.watch(env, t(10, m)); ok(kvPuts === puts0 && tkCalls === 50, 'Ruhige Minuten: eine Abfrage, kein Speichervorgang');
+  tkr = { ...base, BTC: 47000, ETH: 1850 }; w = await W.watch(env, t(11)); ok(w.sent.length === 0, 'Normaler Rückgang (−6 %): kein Alarm');
+  tkr = { ...base, wick: 30000 }; w = await W.watch(env, t(11, 1)); ok(w.sent.length === 0, 'Einzelner Ausreißer bei den Abschlüssen löst nichts aus');
+  tkr = { ...base, BTC: 44900, ETH: 1780, SOL: 88, XRP: 0.9 }; i0 = sent.length; w = await W.watch(env, t(11, 5)); let m = last(i0); ok(w.sent.join() === 'pre:BTC0.5' && m.length === 1 && /Bitcoin fällt schnell: −10 %/.test(m[0]) && /Noch nicht kaufen/.test(m[0]) && /42.500.\$ · 40.000.\$ · 37.500.\$, je 210 \$/.test(m[0]), 'Vorwarnung bei −10 % mit Limit-Orders');
+  await W.watch(env, t(11, 6)); ok(sent.length === i0 + 1, 'Vorwarnung nur einmal');
+  tkr = { ...base, BTC: 42300, ETH: 1650, SOL: 78, XRP: 0.8 }; cb = { ...tkr, BTC: 43800 }; i0 = sent.length; w = await W.watch(env, t(11, 9)); ok(w.odd === 'BTC' && sent.length === i0, 'Nur eine Börse fällt: kein Kaufalarm'); cb = null;
+  tgBad = 2; w = await W.watch(env, t(11, 10)); ok(w.fail && JSON.parse(store.get('crashHit')).BTC.n === 0.5, 'Telegram nimmt nicht an: Stufe bleibt offen'); tgBad = 0;
+  i0 = sent.length; w = await W.watch(env, t(11, 11)); m = last(i0); console.log('  ' + (m[0] || '').replace(/<[^>]+>/g, '').split('\n').join('\n  ')); ok(w.sent.join() === 'buy:BTC1' && /FLASH CRASH/.test(m[0]) && /Bitcoin, Teil 1 von 3<\/b>: 210 \$ \(≈ 0,00496 BTC\), höchstens 43.780.\$ bezahlen/.test(m[0]) && /40.000.\$ und 37.500.\$/.test(m[0]), 'Kaufkurs 1: Nachricht mit Betrag, Höchstpreis und nächsten Orders');
+  await W.watch(env, t(11, 12)); ok(sent.length === i0 + 1, 'Kaufkurs nur einmal gemeldet');
+  tkr = { ...base, BTC: 37000, ETH: 1490, SOL: 66, XRP: 0.7 }; i0 = sent.length; w = await W.watch(env, t(11, 20)); m = last(i0); ok(m.length === 1 && /Bitcoin, Teil 2 bis 3 von 3<\/b>: 420 \$/.test(m[0]) && /Solana, Teil 1 bis 2 von 3/.test(m[0]) && /Ethereum, Teil 1 von 3/.test(m[0]) && /XRP, Teil 1 bis 2 von 3/.test(m[0]), 'Schneller Sturz: mehrere Teile und Werte in einer Nachricht');
+  const H = JSON.parse(store.get('crashHit')); ok(H.BTC.n === 3 && H.log.filter(x => x.s === 'BTC').map(x => x.n).join() === '3,2,1' && H.log.length === 8, 'Alle Käufe stehen im Protokoll');
+  tkr = { ...base, BTC: 45500, ETH: 1800, SOL: 90, XRP: 0.9 }; i0 = sent.length; await W.watch(env, t(12)); tkr = { ...base, BTC: 42000, ETH: 1650, SOL: 78, XRP: 0.8 }; await W.watch(env, t(12, 5)); ok(sent.length === i0, 'Erholung und neuer Rückgang am selben Tag: keine doppelte Meldung');
+  // Abend: neuer Bezug, wenn das Abend-Update ihn nicht gesetzt hat
+  tkr = { ...base, BTC: 44000, ETH: 1750, SOL: 85, XRP: 0.99 }; w = await W.watch(env, t(20, 10)); ok(w.R.BTC === 50000, 'Vor 21:20 Uhr bleibt der Bezug'); w = await W.watch(env, t(20, 21)); ok(w.R.BTC === 44000 && w.R.SOL === 85 && w.R.XRP === 1, 'Abends neuer Bezug, aber nur bei mehr als 5 % Abweichung');
+  tkr = { BTC: 37300, ETH: 1500, SOL: 70, XRP: 0.85, EUR: 1.16 }; i0 = sent.length; w = await W.watch(env, t(23)); ok(w.sent.join() === 'buy:BTC1' && /37.400|38.520/.test(last(i0)[0]), 'Nach dem neuen Bezug gelten neue Kaufkurse');
+  // Nur ein Wert stürzt ab
+  store.delete('crash'); store.delete('crashHit'); tkr = { ...base }; await W.watch(env, t(30)); tkr = { ...base, SOL: 74 }; i0 = sent.length; w = await W.watch(env, t(30, 5)); m = last(i0); ok(w.sent.join() === 'solo:SOL1' && /Nur Solana stürzt ab: −26 %/.test(m[0]) && /Nicht automatisch kaufen/.test(m[0]), 'Fällt nur ein Wert, gibt es eine Warnung statt eines Kaufs');
+  tkr = { ...base, BTC: 42000, SOL: 70 }; i0 = sent.length; w = await W.watch(env, t(30, 9)); m = last(i0); ok(w.sent.join() === 'buy:BTC1+SOL1' && m.length === 1, 'Zieht Bitcoin nach, kommt der Wert doch in den Kaufplan');
+  // Kraken weg: Coinbase springt ein; alles weg: keine falsche Meldung
+  store.delete('crash'); store.delete('crashHit'); tkr = { ...base }; await W.watch(env, t(54)); krDown = true; tkr = { ...base, BTC: 41000 }; i0 = sent.length; w = await W.watch(env, t(54, 5)); ok(w.src === 'Coinbase' && w.sent.join() === 'buy:BTC1', 'Kraken nicht erreichbar: Coinbase springt ein'); cbDown = true; w = await W.watch(env, t(54, 6)); ok(w.error === 'keine Kurse' && sent.length === i0 + 1, 'Keine Kurse: keine falsche Meldung'); krDown = cbDown = false;
+  // Ausgeschaltet
+  store.delete('crash'); store.delete('crashHit'); tkr = { ...base }; await put({ notify: { crash: false }, updated: NOW + 21 }); await W.watch(env, t(80)); tkr = { ...base, BTC: 40500 }; i0 = sent.length; await W.watch(env, t(80, 3)); ok(sent.length === i0 && JSON.parse(store.get('crashHit')).BTC.n === 1, 'Ausgeschaltet: keine Nachricht, die App weiß trotzdem Bescheid');
+  // Euro, ohne Crash-Kasse, Probe-Alarm, /crash
+  await put({ cur: 'EUR', spot: { ...W0.spot, crash: 0 }, updated: NOW + 22 }); store.delete('crashHit'); store.delete('crash'); tkr = { ...base }; await W.watch(env, t(104)); tkr = { ...base, BTC: 42400 }; i0 = sent.length; await W.watch(env, t(104, 3)); m = last(i0); ok(/ein Drittel deiner Crash-Kasse/.test(m[0]) && /≈ 36.550 €/.test(m[0]) && /Trag in der App/.test(m[0]), 'Euro-Anzeige und Hinweis ohne Crash-Kasse');
+  i0 = sent.length; const pr = await req('/api/crash/test', 'POST'); m = last(i0); ok(pr.status === 200 && /^🔔 <b>PROBE-ALARM/.test(m[0]) && /FLASH CRASH/.test(m[0]) && JSON.parse(store.get('crashHit')).log.length === 1, 'Probe-Alarm ist gekennzeichnet und ändert nichts');
+  const sj = await (await req('/api/state')).json(); ok(sj.crash.R.BTC === 50000 && sj.crash.hit.BTC.n === 1 && sj.crash.log.length === 1 && sj.crash.chk > 0, 'App bekommt Kaufkurse und Stufen');
+  tgQueue = ['/crash']; i0 = sent.length; clock = t(105); await W.run(env, clock, ctx); m = last(i0); ok(m.some(x => /Deine Kaufkurse für einen Flash Crash/.test(x) && /Bitcoin<\/b>: 42.500/.test(x)), 'Befehl /crash zeigt die Kaufkurse');
+  const pg = await (await W.handle(new Request('https://x.dev/'), env)).text(); ok(/Flash-Crash-Wache: läuft jede Minute/.test(pg) && !/50000|crash.*900/.test(pg), 'Statusseite zeigt die Wache, aber keine Beträge');
+  tkr = null; clock = NOW;
+}
+
 // SHOW=1 zeigt die Nachrichten so, wie sie in Telegram ankommen
 if (process.env.SHOW) { const plain = m => m.text.replace(/<[^>]+>/g, ''), E = sent.filter(m => /Abend-Update ·/.test(m.text || '')), D = sent.filter(m => /Daily Update/.test(m.text || '')); console.log('\n===== ABEND 1\n' + plain(E[0]) + '\n===== ABEND 2\n' + plain(E[1]) + '\n===== MORGEN\n' + (D.length ? plain(D[D.length - 1]) : '–')); }
 console.log(`\nAlle ${pass} Server-Tests bestanden`);
