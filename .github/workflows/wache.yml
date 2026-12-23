@@ -1,0 +1,57 @@
+# Wache von außen: Ruft den Server zweimal pro Stunde an. Antwortet er nicht oder rechnet er nicht mehr, entsteht in diesem
+# Projekt eine Meldung (Issue), und GitHub schickt dem Besitzer eine E-Mail. Läuft er wieder, schließt sich die Meldung von selbst.
+name: Server-Wache
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+  actions: write
+concurrency:
+  group: wache
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BESITZER: ${{ github.repository_owner }}
+      SERVER: https://market-radar.st-goessinger.workers.dev/health
+    steps:
+      - name: Server anrufen und Meldung öffnen oder schließen
+        run: |
+          gut=nein; antwort=""
+          for i in 1 2 3 4; do
+            antwort=$(curl -sS --max-time 20 -w ' HTTP %{http_code}' "$SERVER" 2>&1 || true)
+            case "$antwort" in *' HTTP 200') gut=ja; break;; esac
+            if [ "$i" -lt 4 ]; then sleep 60; fi
+          done
+          echo "$antwort" | head -c 600; echo
+          jetzt=$(TZ=Europe/Vienna date '+%d.%m. um %H:%M Uhr')
+          offen=$(gh issue list -R "$REPO" --state open --limit 50 --json number,title --jq 'map(select(.title | startswith("Market Radar: Server"))) | .[0].number // empty')
+          if [ "$gut" = ja ]; then
+            if [ -n "$offen" ]; then gh issue close "$offen" -R "$REPO" --comment "✅ Der Server läuft wieder, geprüft am $jetzt. Du musst nichts tun."; fi
+            exit 0
+          fi
+          if [ -n "$offen" ]; then echo "Meldung $offen ist schon offen."; exit 0; fi
+          kurz=$(echo "$antwort" | tr -d '`' | tr '\n' ' ' | head -c 300)
+          cat > meldung.md <<TEXT
+          Der Server von Market Radar antwortet nicht oder rechnet nicht mehr (geprüft am $jetzt, vier Versuche).
+
+          **Was heißt das?** Solange kommt nichts auf Telegram: kein Daily Update, kein Crash-Alarm, keine Kurs-Alarme. Hast du Trades offen, schau bitte selbst auf deine Stops.
+
+          **Was tun?**
+          1. Eine Stunde warten. Meistens ist es eine kurze Störung bei Cloudflare, dann schließt sich diese Meldung von selbst.
+          2. Dauert es länger: Öffne Claude und schreib „Mein Market-Radar-Server steht.“
+
+          Antwort des Servers: \`$kurz\`
+          TEXT
+          sed -i 's/^          //' meldung.md
+          gh issue create -R "$REPO" --title "Market Radar: Server antwortet nicht" --body-file meldung.md --assignee "$BESITZER" || gh issue create -R "$REPO" --title "Market Radar: Server antwortet nicht" --body-file meldung.md
+      - name: Einmal am Tag bestätigen, dass die Wache gebraucht wird
+        if: github.event_name == 'schedule'
+        run: |
+          # GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung am Projekt ab. Erneutes Einschalten setzt die Frist zurück
+          if [ "$(date -u +%H)" = 03 ]; then gh workflow enable wache.yml -R "$REPO" || true; fi
