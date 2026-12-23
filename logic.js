@@ -271,7 +271,7 @@ const MR = (() => {
   const NFP = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'];
   const FOMC = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'];
   // PCE-Inflation (Lieblingsmaß der Fed), oft zusammen mit dem BIP; Quelle: Terminplan des BEA
-  const PCE = ['2026-12-23', '2027-01-28', '2027-02-25', '2027-03-31', '2027-04-29', '2027-05-27', '2027-07-29', '2027-08-25', '2027-09-30', '2027-10-28', '2027-12-22'];
+  const PCE = ['2026-12-23', '2027-01-28', '2027-02-25', '2027-03-31', '2027-04-29', '2027-05-27', '2027-06-25', '2027-07-29', '2027-08-25', '2027-09-30', '2027-10-28', '2027-11-24', '2027-12-22'];
   const EV_INFO = {
     pce: 'Inflationsmaß, auf das die Fed am meisten schaut, dazu oft Wirtschaftswachstum. Höher als erwartet ist kurzfristig oft schlecht für Krypto und Gold. Bewegt meist weniger als CPI oder Fed.',
     cpi: 'Verbraucherpreise. Höher als erwartet heißt meist länger hohe Zinsen und ist kurzfristig oft schlecht für Krypto und Gold.',
