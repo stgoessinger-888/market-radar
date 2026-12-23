@@ -998,6 +998,65 @@ const MR = (() => {
     const drop = 1 - q.BTC / R.BTC, list = syms.filter(s => R[s] > 0 && q[s] > 0).map(s => ({ s, ref: R[s], p: q[s], chg: q[s] / R[s] - 1, n: crashStage(s, R[s], q[s]), wide: s === 'BTC' || drop >= CRASH.wide })), L = crashLevels('BTC', R.BTC);
     return { drop, list, gap: 1 - L.lv[0] / q.BTC, code: list.some(x => x.wide && x.n >= 1) ? 'buy' : list[0].n > 0 ? 'pre' : list.some(x => x.n >= 1) ? 'solo' : 'calm' };
   }
+  // ---------- Geld-Rotation: Bitcoin, Gold, Aktien oder USDC ----------
+  // Einmal pro Woche: Liegt ein Wert über seiner 200-Tage-Linie, bekommt er seinen Anteil, sonst wartet das Geld in USDC.
+  // Bitcoin bekommt in der Kaufzone den halben Anteil. Je stärker ein Wert schwankt, desto kleiner ist sein Anteil.
+  // t = Ziel für die Schwankung des ganzen Topfs pro Jahr, geprüft mit Tageskursen seit 2013 (tests/research/rotation)
+  const ROT = {
+    lv: { low: { t: 0.1, name: 'Vorsichtig' }, mid: { t: 0.2, name: 'Ausgewogen' }, high: { t: 0.5, name: 'Mutig' } }, step: 0.05, band: 0.0999,
+    A: [{ k: 'B', name: 'Bitcoin', sym: 'BTC', cap: 0.5 }, { k: 'G', name: 'Gold', sym: 'PAXG', cap: 0.7 }, { k: 'A', name: 'Aktien', sym: 'SP500', cap: 0.7 }]
+  };
+  const rotWeek = now => { const d = Math.floor(now / 864e5); return (d - (d + 3) % 7) * 864e5; }; // Montag 0 Uhr UTC dieser Woche
+  // Kurs, 200-Tage-Linie und Schwankung pro Jahr aus Tagesschlüssen vor asOf. wd: nur Montag bis Freitag zählen (Gold, Aktien)
+  function rotStat(k, o = {}) {
+    const x = (k || []).filter(r => r.c > 0 && r.t < (o.asOf || Infinity) && (!o.wd || ![0, 6].includes(new Date(r.t).getUTCDay()))), n = x.length, m = o.wd ? 60 : 87; if (n < 200) return null;
+    let s = 0; for (let i = n - 200; i < n; i++) s += x[i].c;
+    const r = []; for (let i = n - m; i < n; i++) r.push(Math.log(x[i].c / x[i - 1].c));
+    const a = r.reduce((p, q) => p + q, 0) / m, vol = Math.sqrt(r.reduce((p, q) => p + (q - a) ** 2, 0) / (m - 1) * (o.wd ? 252 : 365));
+    return { p: x[n - 1].c, sma: s / 200, vol, d: x[n - 1].t };
+  }
+  function cleanRot(x) {
+    const s = x && typeof x === 'object' ? x : {}, n = v => Math.min(1e9, Math.max(0, +v || 0)), h = s.h && typeof s.h === 'object' && +s.h.t > 0 ? s.h : null, u = s.use || {};
+    return { lv: ROT.lv[s.lv] ? s.lv : 'mid', use: { B: u.B !== false, G: u.G !== false, A: u.A !== false }, amt: n(s.amt), inn: n(s.inn),
+      h: h ? { t: +h.t, t0: +h.t0 > 0 ? +h.t0 : +h.t, C: n(h.C), ...Object.fromEntries(ROT.A.filter(a => h[a.k] && +h[a.k].u > 0 && +h[a.k].p > 0).map(a => [a.k, { u: n(h[a.k].u), p: +h[a.k].p }])) } : null };
+  }
+  // Zielaufteilung. st = { B, G, A: rotStat oder null }, zone = ist Bitcoin in der Kaufzone?
+  function rotPlan(st, zone, cfg) {
+    const r = cleanRot(cfg), act = ROT.A.filter(a => r.use[a.k]), t = ROT.lv[r.lv].t / Math.sqrt(act.length || 1);
+    const rows = act.map(a => { const x = st && st[a.k]; if (!x) return { ...a, nodata: true, on: 0, base: 0 }; const up = x.p > x.sma, on = up ? 1 : a.k === 'B' && zone ? 0.5 : 0; return { ...a, ...x, up, on, zone: a.k === 'B' && !!zone, dist: x.p / x.sma - 1, base: Math.min(t / x.vol, a.cap) }; });
+    const sum = Math.max(1, rows.reduce((p, x) => p + x.base, 0)), w = { B: 0, G: 0, A: 0 }, fine = {};
+    for (const x of rows) { fine[x.k] = x.base / sum * x.on; w[x.k] = Math.round(fine[x.k] / ROT.step) * ROT.step; }
+    while (w.B + w.G + w.A > 1 + 1e-9) { const k = Object.keys(fine).sort((a, b) => (w[b] - fine[b]) - (w[a] - fine[a]))[0]; w[k] -= ROT.step; }
+    for (const x of rows) x.w = w[x.k] = +w[x.k].toFixed(2);
+    w.C = +(1 - w.B - w.G - w.A).toFixed(2); return { w, rows, lv: r.lv };
+  }
+  // Begründung je Wert in einem Satz
+  function rotWhy(x) {
+    if (x.nodata) return { c: 'grey', text: 'Kurs fehlt gerade, dieser Anteil bleibt wie er ist.' };
+    const d = de(Math.abs(x.dist) * 100, Math.abs(x.dist) < 0.1 ? 1 : 0) + ' %';
+    return x.up ? { c: 'green', text: `${d} über der 200-Tage-Linie, der Trend zeigt nach oben.` } : x.on ? { c: 'yellow', text: `${d} unter der 200-Tage-Linie, aber in der Kaufzone: halber Anteil.` } : { c: 'red', text: `${d} unter der 200-Tage-Linie, das Geld wartet in USDC.` };
+  }
+  const ROTN = { B: 'Bitcoin', G: 'Gold', A: 'Aktien', C: 'USDC' };
+  const rotSplit = w => ['B', 'A', 'G', 'C'].filter(k => w[k] > 0.004).map(k => `${ROTN[k]} ${Math.round(w[k] * 100)} %`).join(', ');
+  // Wert des Topfs heute: h = Beträge und Kurse beim letzten Umschichten, px = Kurse jetzt
+  function rotValue(h, px) {
+    const v = { B: 0, G: 0, A: 0, C: h ? h.C : 0 }; if (h) for (const a of ROT.A) { const x = h[a.k]; if (x) v[a.k] = x.u * (px && px[a.k] > 0 ? px[a.k] / x.p : 1); }
+    const total = v.B + v.G + v.A + v.C; return { total, v, w: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, total > 0 ? x / total : 0])) };
+  }
+  // Was ist zu verschieben? Nur wenn ein Wert neu dazukommt, ganz rausfliegt oder sein Anteil um 10 Punkte daneben liegt
+  function rotMoves(plan, cfg, px) {
+    const r = cleanRot(cfg), start = !r.h, V = start ? { total: r.amt, v: { B: 0, G: 0, A: 0, C: r.amt }, w: { B: 0, G: 0, A: 0, C: 1 } } : rotValue(r.h, px), tgt = { ...plan.w };
+    for (const x of plan.rows) if (x.nodata) tgt[x.k] = V.w[x.k]; // ohne Kurs nichts verschieben
+    tgt.C = Math.max(0, 1 - tgt.B - tgt.G - tgt.A);
+    const K = ['B', 'G', 'A'], flip = K.filter(k => (tgt[k] > 0) !== (V.w[k] > 0.001)), dev = Math.max(...K.map(k => Math.abs(tgt[k] - V.w[k]))), act = start ? r.amt > 0 : flip.length > 0 || dev > ROT.band;
+    const moves = act ? K.map(k => ({ k, name: ROT.A.find(a => a.k === k).name, d: (tgt[k] - V.w[k]) * V.total, all: tgt[k] === 0 })).filter(m => Math.abs(m.d) > Math.max(1, V.total * 0.005)).sort((a, b) => a.d - b.d) : [];
+    return { act: act && (start || moves.length > 0), start, V, tgt, moves, flip };
+  }
+  // „Erledigt“: neue Aufteilung zu den Kursen von jetzt merken
+  function rotDone(cfg, M, px, now) {
+    const r = cleanRot(cfg), h = { t: now, t0: r.h ? r.h.t0 : now, C: M.tgt.C * M.V.total }; for (const a of ROT.A) if (M.tgt[a.k] > 0 && px[a.k] > 0) h[a.k] = { u: M.tgt[a.k] * M.V.total, p: px[a.k] };
+    return cleanRot({ ...r, h, inn: r.h ? r.inn : M.V.total });
+  }
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
   function newsTop(items, now, syms = [], max = 3) {
@@ -1495,6 +1554,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

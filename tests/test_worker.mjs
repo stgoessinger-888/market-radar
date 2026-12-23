@@ -14,7 +14,7 @@ function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
     p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
   return rows; }
 // Bärenmarkt für den Test der Kaufzone: 2000 Tage seitwärts, dann 200 Tage deutlich gefallen
-let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = []; const cmdSet = []; let tkr = null, cb = null, cbDown = false, krDown = false, tkCalls = 0, kvPuts = 0;
+let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = []; const cmdSet = []; let tkr = null, cb = null, cbDown = false, krDown = false, tkCalls = 0, kvPuts = 0, spx = null;
 // Zusammenhängender Kursverlauf in Stunden (für Abend-Update und Prognose-Kontrolle): Tages- und Stundenkerzen passen zueinander
 let mkt = false; const H0 = Date.UTC(2024, 5, 1), PATH = {};
 function hours(sym) { if (PATH[sym]) return PATH[sym]; let q = [...sym].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647, p = { BTC: 60000, ETH: 3000, SOL: 100, XRP: 1, PAXG: 3000 }[sym] || 50; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5), v = sym === 'PAXG' ? 0.004 : 0.012, a = [];
@@ -43,6 +43,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === 'api.kraken.com' && u.pathname.endsWith('/Ticker')) return res({ error: [], result: Object.fromEntries(u.searchParams.get('pair').split(',').map(p => [p === 'LTCUSD' ? 'XLTCZUSD' : p, { c: [String(p === 'LTCUSD' ? 80 : 25), '1'] }])) });
   if (u.hostname === 'api.kraken.com') { const iv = +u.searchParams.get('interval'); return res({ error: [], result: { XXBTZUSD: kl(720, iv * 60e3, 0.001, 100).map(r => [r[0] / 1000, r[1], r[2], r[3], r[4], r[4], r[5], 10]), last: 1 } }); }
   if (u.hostname === 'api.alternative.me') return res({ data: [{ value: '40', value_classification: 'Fear', timestamp: String(NOW / 1000) }] });
+  if (u.hostname === 'fred.stlouisfed.org' && spx && u.searchParams.get('id') === 'SP500') { let c = 'observation_date,SP500\n'; const last = Math.floor(clock / 864e5) - 1; for (let i = 419; i >= 0; i--) { const d = last - i; if (![0, 6].includes(new Date(d * 864e5).getUTCDay())) c += `${new Date(d * 864e5).toISOString().slice(0, 10)},${d % 97 === 0 ? '' : spx(i).toFixed(2)}\n`; } return res(c, 200, 'text/csv'); }
   if (u.hostname === 'fred.stlouisfed.org') { const id = u.searchParams.get('id'); let csv = 'observation_date,' + id + '\n'; for (let m = 0; m < 14; m++) csv += `2025-${String((m % 12) + 1).padStart(2, '0')}-01,${(100 + m).toFixed(2)}\n`.replace('2025-01', m >= 12 ? '2026-01' : '2025-01').replace('2025-02', m >= 12 ? '2026-02' : '2025-02'); return res(csv, 200, 'text/csv'); }
   if (u.hostname === 'api.telegram.org') {
     if (u.pathname.endsWith('/getUpdates') && tgQueue.length) return res({ ok: true, result: tgQueue.splice(0).map((text, i) => ({ update_id: 100 + calls + i, message: { chat: { id: 42, type: 'private' }, from: { first_name: 'Stefan' }, text } })) });
@@ -67,7 +68,7 @@ ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet 
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
-ok(cmdSet.join('|') === 'ausblick,crash,status,hilfe' && JSON.parse(store.get('tg')).cmds === 4, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
+ok(cmdSet.join('|') === 'ausblick,crash,rotation,status,hilfe' && JSON.parse(store.get('tg')).cmds === 5, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
 const daily1 = sent.find(m => /Daily Update ·/.test(m.text));
 console.log('  ' + (daily1 ? daily1.text : 'kein Daily Update').split('\n').join('\n  '));
 ok(daily1 && /Heute zu tun/.test(daily1.text) && /Bitcoin/.test(daily1.text) && /US-Inflation|keine wichtigen US-Termine/.test(daily1.text) && /Markt/.test(daily1.text), 'Daily Update ab 7 Uhr Wiener Zeit: To-do, Bitcoin, Termine, Markt');
@@ -159,7 +160,7 @@ bear = true; clock = Date.UTC(2027, 1, 8, 14, 0); nA = sent.length; await W.run(
 ok(sent.slice(nA).filter(m => /jetzt in der Kaufzone/.test(m.text)).length === 1, 'Sofort-Hinweis beim Eintritt in die Kaufzone, nur einmal');
 // Trend-Trades im Daily Update: eröffnen mit Stop und Größe, schließen, offene mit Stop
 cacheKV = JSON.parse(store.get('cache')); clock = Date.UTC(2027, 1, 9, 6, 0);
-cacheKV.trend = { day: '2027-02-09', t: clock - 3 * 3600e3, res: { PAXG: { code: 'entry', e: 4200, s0: 4000, price: 4210, strength: 1.1, dist: 0.01, btcUp: null, up200: true }, ETH: { code: 'exit', last: { r: 1.2 }, btcUp: false }, SOL: { code: 'in', since: clock - 9e8, r: 2.1, stop: 100, btcUp: false }, ADA: { code: 'nodata' } } };
+cacheKV.trend = { day: '2027-02-09', t: clock - 3 * 3600e3, v: 2, res: { PAXG: { code: 'entry', e: 4200, s0: 4000, price: 4210, strength: 1.1, dist: 0.01, btcUp: null, up200: true }, ETH: { code: 'exit', last: { r: 1.2 }, btcUp: false }, SOL: { code: 'in', since: clock - 9e8, r: 2.1, stop: 100, btcUp: false }, ADA: { code: 'nodata' } } };
 store.set('cache', JSON.stringify(cacheKV)); nA = sent.length; await W.run(env, clock, ctx);
 const tMsg = sent.slice(nA).map(m => m.text).find(t => /Daily Update/.test(t)); console.log('  ' + tMsg.split('\n').slice(2, 12).join('\n  '));
 ok(/Trend-Trade eröffnen: Gold Long/.test(tMsg) && /Stop 4\D?000 \$/.test(tMsg) && /1,0 % Risiko/.test(tMsg) && /schließen: Ethereum/.test(tMsg) && /Offen laut Trend-Regel, Stop nachziehen: Solana \+2,1 R/.test(tMsg), 'Trend-Trades stehen mit Einstieg, Stop und Größe im Daily Update');
@@ -171,7 +172,7 @@ ok(sent.slice(nA).filter(m => /Daily Update/.test(m.text)).length === 1, 'Zustel
 // ---------- Abend-Update: Prognose, offene Trades, Kontrolle am nächsten Tag ----------
 mkt = true; bear = false; const priceAt = (sym, t) => hours(sym).filter(b => b[0] < t).pop()[4];
 const e1 = Date.UTC(2027, 1, 11, 20, 0), pG = priceAt('PAXG', e1), pB = priceAt('BTC', e1), pE = priceAt('ETH', e1);
-cacheKV = JSON.parse(store.get('cache')); cacheKV.src = 'binance'; cacheKV.trend = { day: '2027-02-11', t: e1 - 12 * 3600e3, res: { PAXG: { code: 'in', since: e1 - 9e8, e: pG * 0.9, s0: pG * 0.87, stop: pG * 0.96, r: 3, strength: 1.1, dist: 0, btcUp: null, up200: true }, ETH: { code: 'out', hi55: pE * 1.03, dist: -0.03, up200: true, btcUp: true } } }; cacheKV.htf = {}; delete cacheKV.news; delete cacheKV.fg; store.set('cache', JSON.stringify(cacheKV));
+cacheKV = JSON.parse(store.get('cache')); cacheKV.src = 'binance'; cacheKV.trend = { day: '2027-02-11', t: e1 - 12 * 3600e3, v: 2, res: { PAXG: { code: 'in', since: e1 - 9e8, e: pG * 0.9, s0: pG * 0.87, stop: pG * 0.96, r: 3, strength: 1.1, dist: 0, btcUp: null, up200: true }, ETH: { code: 'out', hi55: pE * 1.03, dist: -0.03, up200: true, btcUp: true } } }; cacheKV.htf = {}; delete cacheKV.news; delete cacheKV.fg; store.set('cache', JSON.stringify(cacheKV));
 await req('/api/settings', 'PUT', { settings: { cur: 'EUR', wl: ['BTC', 'ETH', 'PAXG'], pos: { BTC: 'none' }, acct: { acc: 2000, risk: 1, lev: 1 }, trades: [
   { sym: 'Gold', dir: 1, e: pG * 0.9, stop: pG * 0.87, target: pG * 1.2, t: e1 - 9e8, src: 'trend' }, { sym: 'BTC', dir: -1, e: pB * 0.95, stop: pB * 0.99, qty: 0.1, t: e1 - 4 * 36e5, ts: e1 - 4 * 36e5 }, { sym: 'ETHUSDT', dir: 1, e: pE * 0.99, qty: 1 }, { sym: '', e: 5 } ],
   spot: { v: 2, method: 'zone', amt: 250, w: { BTC: 100 } }, updated: NOW + 9 } });
@@ -264,6 +265,24 @@ ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nac
   const pg = await (await W.handle(new Request('https://x.dev/'), env)).text(); ok(/Flash-Crash-Wache: läuft jede Minute/.test(pg) && !/50000|crash.*900/.test(pg), 'Statusseite zeigt die Wache, aber keine Beträge');
   tkr = null; clock = NOW;
 }
+
+// Geld-Rotation: Wochen-Check am Montag, Start, Umschichten, Befehl
+{ mkt = true; tkr = null; spx = i => 7000 * (1 - i * 0.0004) + (i % 7) * 12; const Mo = Date.UTC(2027, 2, 15); ok(new Date(Mo).getUTCDay() === 1 && MR.rotWeek(Mo + 5e7) === Mo && MR.rotWeek(Mo - 1) === Mo - 7 * 864e5, 'Die Woche beginnt am Montag um 0 Uhr UTC');
+  const W0 = { wl: ['BTC', 'ETH', 'PAXG'], cur: 'USD', spot: { v: 2, method: 'zone', amt: 200, w: { BTC: 100 } } }, put = x => req('/api/settings', 'PUT', { settings: { ...W0, ...x } }), daily = async t => { clock = t; const c = JSON.parse(store.get('cache')); c.reportDay = null; store.set('cache', JSON.stringify(c)); const i0 = sent.length; await W.run(env, t, ctx); const m = sent.slice(i0).map(m => m.text).find(x => /Daily Update/.test(x)); return m; };
+  store.set('cache', JSON.stringify({ ...JSON.parse(store.get('cache')), src: 'binance', rot: null, rotHi: 0, trend: null, trendTry: null, macro: null, reportDay: '2027-03-15', eveDay: '2027-03-15' })); await put({ updated: NOW + 40 });
+  clock = Mo + 20 * 6e4; const s1 = await W.run(env, clock, ctx), R = s1.rot; ok(R && R.w === Mo && R.n === 3 && R.st.B.d === Mo - 864e5 && R.st.G.d === Mo - 3 * 864e5 && R.st.A.d === Mo - 3 * 864e5 && R.st.A.vol > 0 && Math.abs(R.st.A.p - 7000 * (1 - 2 * 0.0004) - 24) < 1 + 12, 'Wochenstand: Bitcoin bis Sonntag, Gold und Aktien bis Freitag'); console.log('  ', JSON.stringify(R));
+  const st0 = await (await req('/api/state', 'GET')).json(); ok(st0.state.rot.w === Mo && st0.settings.rot.lv === 'mid' && st0.settings.rot.h === null, 'App bekommt den Wochenstand');
+  let m = await daily(Mo + 6 * 36e5); console.log('  ' + m.split('\n').filter((x, i, a) => /Rotation/.test(x) || (i && /Rotation/.test(a[i - 1]))).join('\n  ')); ok(/Rotation, Wochen-Check:<\/b> Laut Regel gerade .*Aktien \d+ %/.test(m) && /deinen Betrag ein/.test(m), 'Montag ohne Betrag: Aufteilung und Hinweis'); ok(JSON.parse(store.get('cache')).rotHi === 1, 'Einmal vorgestellt');
+  m = await daily(Mo + 30 * 36e5); ok(!/Rotation/.test(m), 'Dienstag ohne Betrag: keine Zeile');
+  await put({ rot: { lv: 'mid', amt: 2000 }, updated: NOW + 41 }); m = await daily(Mo + (7 * 24 + 6) * 36e5); console.log('  ' + m.split('🔄')[1].split(/\n\d+\. |\n\n/)[0].split('\n').join('\n  ')); ok(/So startest du mit 2\D?000 \$/.test(m) && /Aktien <b>für [\d\s\u00a0\u202f.]+ \$ kaufen<\/b>/.test(m) && /„Erledigt“/.test(m), 'Betrag eingetragen: Startaufteilung mit Beträgen');
+  const px = { B: JSON.parse(store.get('cache')).trend.res.BTC.price, G: JSON.parse(store.get('cache')).trend.res.PAXG.price, A: JSON.parse(store.get('cache')).macro.items.find(x => x.id === 'SP500').v }, cfg = (await (await req('/api/state', 'GET')).json()).settings.rot, c1 = JSON.parse(store.get('cache')).rot, plan = MR.rotPlan(c1.st, c1.zone, cfg), done = MR.rotDone(cfg, MR.rotMoves(plan, cfg, px), px, clock);
+  await put({ rot: done, updated: NOW + 42 }); m = await daily(Mo + (8 * 24 + 6) * 36e5); ok(!/Rotation/.test(m), 'Alles erledigt: an anderen Tagen keine Zeile'); await put({ updated: NOW + 43 }); ok((await (await req('/api/state', 'GET')).json()).settings.rot.h.t === done.h.t, 'Ältere App-Version löscht die Rotation nicht');
+  m = await daily(Mo + (14 * 24 + 6) * 36e5); console.log('  ' + m.split('🔄')[1].split(/\n\d+\. |\n\n/)[0].split('\n').join('\n  ')); ok(/Wochen-Check: nichts umschichten/.test(m) && /Dein Topf: /.test(m), 'Montag ohne Änderung: nichts umschichten');
+  spx = i => 7000 * (1 + i * 0.0006); const c2 = JSON.parse(store.get('cache')); c2.macro = null; store.set('cache', JSON.stringify(c2)); clock = Mo + (21 * 24) * 36e5 + 20 * 6e4; await W.run(env, clock, ctx); m = await daily(Mo + (21 * 24 + 6) * 36e5); console.log('  ' + m.split('🔄')[1].split(/\n\d+\. |\n\n/)[0].split('\n').join('\n  ')); ok(/Wochen-Check: umschichten/.test(m) && /Aktien <b>ganz verkaufen<\/b> \([^)]+\)/.test(m) && /🔴 Aktien: [\d,]+ % unter der 200-Tage-Linie/.test(m), 'Aktien fallen unter die Linie: umschichten mit Grund');
+  m = await daily(Mo + (22 * 24 + 6) * 36e5); ok(/Rotation: umschichten<\/b> \(noch offen\)/.test(m), 'Noch nicht erledigt: am nächsten Tag erinnern');
+  tgQueue = ['/rotation']; const i1 = sent.length; await W.run(env, clock + 9e5, ctx); const rm = sent.slice(i1).map(x => x.text).find(x => /🔄/.test(x)); console.log('  ' + rm.replace(/<[^>]+>/g, '').split('\n').join('\n  ')); ok(/umschichten/.test(rm) && /jeden Montag/.test(rm) && /#rotation/.test(rm), 'Befehl /rotation');
+  // Ohne S&P-Daten am Montag: alter Stand bleibt, Bitcoin und Gold laufen weiter
+  spx = i => i > 200 ? 0 : 7000; const c3 = JSON.parse(store.get('cache')); c3.macro = null; store.set('cache', JSON.stringify(c3)); clock = Mo + (28 * 24 + 1) * 36e5; let s3 = await W.run(env, clock, ctx); ok(s3.rot.w === Mo + 21 * 864e5, 'Unvollständig in der Nacht: warten'); clock = Mo + (28 * 24 + 5.3) * 36e5; s3 = await W.run(env, clock, ctx); ok(s3.rot.w === Mo + 28 * 864e5 && s3.rot.n < 3 && s3.rot.st.A, 'Am Morgen gilt für Aktien der alte Stand'); spx = null; }
 
 // SHOW=1 zeigt die Nachrichten so, wie sie in Telegram ankommen
 if (process.env.SHOW) { const plain = m => m.text.replace(/<[^>]+>/g, ''), E = sent.filter(m => /Abend-Update ·/.test(m.text || '')), D = sent.filter(m => /Daily Update/.test(m.text || '')); console.log('\n===== ABEND 1\n' + plain(E[0]) + '\n===== ABEND 2\n' + plain(E[1]) + '\n===== MORGEN\n' + (D.length ? plain(D[D.length - 1]) : '–')); }

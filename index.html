@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.10">
+<meta name="mr-version" content="2026-12-23.12">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,6 +50,15 @@ input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-r
 </div>
 </header>
 
+<nav class="jmp" id="jmp" aria-label="Zu den Abschnitten springen">
+<style>
+.jmp{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:-1px}
+.jmp div{max-width:1240px;margin:0 auto;padding:7px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.jmp div::-webkit-scrollbar{display:none}
+.jmp a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--card)}.jmp a:hover{background:var(--line)}
+section[id]{scroll-margin-top:52px}
+</style>
+<div><a href="#heute">Heute</a><a href="#trades">Trades</a><a href="#rotation">Rotation</a><a href="#morgen">Ausblick</a><a href="#crash">Crash</a><a href="#trend">Trend</a><a href="#sig">Signale</a><a href="#pf">Portfolio</a><a href="#spot">Plan</a><a href="#set">Einstellungen</a></div>
+</nav>
 <section id="heute">
 <style>
 body[data-view=easy] .pro{display:none!important}
@@ -93,6 +102,7 @@ body[data-view=easy] .pro{display:none!important}
 </div>
 </div>
 <p id="tdTrades" style="margin:14px 0 0" hidden></p>
+<p id="tdRot" style="margin:14px 0 0" hidden></p>
 <div class="alist" id="tdList"></div>
 <div class="zn" id="zoneBox" hidden></div>
 <p class="small mute" id="tdFoot" style="max-width:80ch"></p>
@@ -132,6 +142,54 @@ body[data-view=easy] .pro{display:none!important}
 <p class="small mute" style="max-width:76ch;margin-bottom:0">Deshalb greift der Check nur ein, wenn es einen klaren Grund gibt, und schlägt nie einen weiter entfernten Stop vor. Keine Garantie, keine Anlageberatung.</p></details>
 </div>
 </section>
+
+<section id="rotation">
+<style>
+#rotation{--ro-b:light-dark(#f47230,#e76624);--ro-a:light-dark(#257de0,#338ced);--ro-g:light-dark(#f2a600,#d28e05);--ro-c:light-dark(#c3c9d0,#4b535c);--ro-r:light-dark(#00b894,#00a888)}
+.rog{display:grid;gap:0 44px}.rog h3:first-child{margin-top:26px}
+.crs ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}.crs ol b{font-weight:600}.crs .btnrow{margin-top:14px}
+.rob{display:flex;gap:2px;height:46px;border-radius:10px;overflow:hidden;margin:0 0 6px}
+.rob span{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rol{list-style:none;margin:0;padding:0}.rol li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.rol i{width:12px;height:12px;border-radius:3px;align-self:center}.rol b{font-weight:600}.rol .val{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}.rol .inf{grid-column:2/-1;font-size:13px;color:var(--mute)}
+.rof{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:18px}.rof label>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}.rof input[type=number]{width:150px}
+.ros{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
+.roc{position:relative;max-width:760px;margin:6px 0 8px}.roc svg{display:block;touch-action:pan-y}
+.lnk{border:0;background:none;min-height:36px;padding:0 4px;font-size:14px;color:var(--mute);text-decoration:underline}
+.roc .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 8px 26px rgba(0,0,0,.18);display:grid;gap:3px;min-width:150px}.roc .tip div{display:grid;grid-template-columns:14px auto 1fr;gap:6px;align-items:center}.roc .tip u{height:3px;border-radius:2px}.roc .tip b{font-weight:600;font-variant-numeric:tabular-nums}
+.rot{width:100%;max-width:760px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rot td{white-space:nowrap}.rot th,.rot td{text-align:right;padding:8px 0 8px 8px;border-bottom:1px solid var(--line)}.rot th:first-child{text-align:left;padding-left:0;font-weight:600}.rot thead th{font-size:13px;color:var(--mute);font-weight:600}.rot u{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:4px}
+@media(min-width:900px){.rog{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.rog h3:first-child{margin-top:0}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Geld-Rotation</h2><p>Dein Geld liegt dort, wo der Trend nach oben zeigt: Bitcoin, Aktien oder Gold. Dreht ein Wert nach unten, wartet sein Anteil in USDC. Geprüft wird einmal pro Woche, am Montag in der Früh kommt die Nachricht auf Telegram.</p></div>
+<div class="rog"><div>
+<div class="crs" id="roBox"><b>Wird berechnet …</b></div>
+<div class="rof"><label><span>Betrag im Topf (<span class="cu" style="display:inline">USD</span>)</span><input id="roAmt" type="number" min="0" step="10" inputmode="decimal" placeholder="z. B. 1000"></label><label><span>Risiko</span><select id="roLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label></div>
+<div class="ros" id="roUse"><label class="chk"><input type="checkbox" data-ro="B"> Bitcoin</label><label class="chk"><input type="checkbox" data-ro="A"> Aktien</label><label class="chk"><input type="checkbox" data-ro="G"> Gold</label></div>
+<p class="small mute" id="roTest" style="margin:6px 0 0;max-width:60ch"></p>
+<p class="small mute" id="roMsg" style="margin:6px 0 0;max-width:60ch"></p>
+</div><div>
+<h3>Aufteilung laut Regel</h3>
+<div class="rob" id="roBar"></div>
+<ul class="rol" id="roList"></ul>
+<p class="small mute" id="roNote"></p>
+</div></div>
+<details class="trd"><summary>Schritt für Schritt: So funktioniert es</summary>
+<ol class="crl"><li>Nimm für die Rotation einen eigenen Betrag, den du ein paar Jahre nicht brauchst.</li><li>Trag ihn oben ein und wähl dein Risiko.</li><li>Kauf, was in der Liste steht: Bitcoin bei deiner Krypto-Börse, Gold zum Beispiel als PAXG, Aktien als ETF auf den S&amp;P 500 oder die ganze Welt bei einem Broker. Der Rest wartet in USDC, beim Broker einfach als Bargeld.</li><li>Tippe auf „Erledigt“. Ab dann rechnet die App mit, was dein Topf wert ist.</li><li>Am Montag steht im Daily Update, ob du etwas verschieben sollst. Das ist im Schnitt etwa einmal im Monat der Fall. Dazwischen machst du nichts, auch wenn es wackelt.</li></ol>
+<p class="small" style="max-width:76ch"><b>Ohne Broker:</b> Nimm das Häkchen bei Aktien weg. Dann wechselt die Regel nur zwischen Bitcoin, Gold und USDC. Im Test schwankte das stärker (größter Rückgang 22 statt 14 %).</p>
+<p class="small" style="max-width:76ch"><b>Gebühren:</b> Gerechnet ist mit 0,2 % pro Umschichtung. Bei 1 % blieben im Test rund 11 statt 14 % im Jahr. Kein Hebel.</p>
+<p class="small" style="max-width:76ch;margin-bottom:0"><b>Steuer in Österreich</b> (Stand Dezember 2026): Krypto in Krypto zu tauschen, also auch Bitcoin in USDC, ist steuerneutral. Beim Verkauf gegen Euro und bei Aktien fallen 27,5 % auf den Gewinn an. Damit blieben im Test rund 10 bis 11 % im Jahr. Das ist keine Steuerberatung.</p></details>
+<details class="trd" id="roBt"><summary>Wie gut war das bisher?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen bis 21.12.2026, Kosten eingerechnet, Steuern nicht. So wären aus 1.000&nbsp;$ seit Anfang 2018 geworden:</p>
+<div class="roc" id="roChart"></div>
+<div id="roTbl"></div>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px" id="roTxt"></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Vergangene Ergebnisse sind keine Garantie. Keine Anlageberatung.</p></details>
+<details class="trd"><summary>Was ist der Unterschied zur Kaufzone?</summary>
+<p class="small" style="max-width:76ch;margin:0">Die Kaufzone oben ist für Bitcoin, den du jahrelang behältst: Sie kauft billig ein und hält Rückgänge aus. Die Rotation ist ein eigener Topf: Sie steigt aus, wenn der Trend dreht, und braucht dafür jede Woche einen Blick. Beides nebeneinander geht, nur nicht mit demselben Geld. In der Kaufzone hält die Rotation den halben Bitcoin-Anteil, weil das im Test mehr brachte und die Rückgänge nicht größer machte.</p></details>
+</div>
+</section>
+
 
 <section id="morgen">
 <style>
@@ -647,7 +705,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.10"></script>
+<script src="logic.js?v=2026-12-23.12"></script>
 
 <script>
 {
@@ -688,7 +746,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.rot = MR.cleanRot(store.get('rot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -704,7 +762,7 @@ const mark = key => { S.last[key] = Date.now(); };
 
 // ---------- Laden ----------
 async function loadTickers() {
-  const syms = [...new Set([...S.wl, ...crashSyms()])].map(s => s + 'USDT').concat('EURUSDT');
+  const syms = [...new Set([...S.wl, ...crashSyms(), 'PAXG'])].map(s => s + 'USDT').concat('EURUSDT');
   let n = 0;
   try {
     const arr = await getJSON(`${BIN}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`);
@@ -1043,7 +1101,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderTrades(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { renderHero(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1056,7 +1114,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, cur: S.cur, updated: S.updated });
 let pushT = null;
 function touched() {
   S.updated = Date.now(); store.set('updated', S.updated);
@@ -1066,8 +1124,8 @@ function touched() {
 function applyRemote(r) {
   if (!r || !(r.updated > S.updated)) return false;
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1075,10 +1133,11 @@ function applyRemote(r) {
 }
 // Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
 function firstSync(r) {
-  const same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
+  const R0 = S.rot, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
   S.updated = -1; applyRemote(r);
   let ch = false;
   if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
+  if ((R0.h || R0.amt > 0) && !S.rot.h && !(S.rot.amt > 0)) { S.rot = R0; store.set('rot', S.rot); ch = true; }
   if (pf.length && !S.spot.pf.length) { S.spot.pf = pf; if (!(S.spot.res > 0)) S.spot.res = res; S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); ch = true; }
   if (ch) touched();
 }
@@ -1099,7 +1158,7 @@ async function pull(quiet) {
     setStatus('Server (Cloudflare)', false, e.message);
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
-  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderCrash(); crashCheck();
+  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderRot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1410,7 +1469,7 @@ function ampCompute(sym, k) {
   const live = MR.rateAt(P, n - 1, { fg: a.kind === 'Krypto' && S.fg ? S.fg.value : null, funding: a.kind === 'Krypto' ? S.fund[sym] : undefined });
   return { P, live, state: MR.rateState(P, n - 2), price: k[n - 1].c, chg24: k[n - 2] ? k[n - 1].c / k[n - 2].c - 1 : null, t: Date.now() };
 }
-function outCompute(sym, k) { if (MR.CRASH.f[sym]) { const d0 = Math.floor(Date.now() / 864e5) * 864e5; S.cref[sym] = k.filter(x => x.t < d0).slice(-90).reduce((r, x) => MR.crashRef(r, x.c), null); } const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
+function outCompute(sym, k) { if (MR.CRASH.f[sym]) { const d0 = Math.floor(Date.now() / 864e5) * 864e5; S.cref[sym] = k.filter(x => x.t < d0).slice(-90).reduce((r, x) => MR.crashRef(r, x.c), null); } if (sym === 'BTC' || sym === 'GOLD') S.rotK[sym === 'BTC' ? 'B' : 'G'] = MR.rotStat(k.slice(-420), { asOf: MR.rotWeek(Date.now()), wd: sym === 'GOLD' }); const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
 async function loadAmp(force) {
   if (!force && Date.now() - S.ampT < 5 * 60e3) return;
   S.ampT = Date.now();
@@ -1526,6 +1585,82 @@ $('trTodo').addEventListener('click', e => {
   S.trades = [...S.trades, { id: `${sym}-${Date.now()}`, sym, dir: 1, e: MR.tick(x.e), stop: MR.tick(x.code === 'entry' ? x.s0 : x.stop), s0: MR.tick(x.s0), target: null, qty: z ? +z.qty.toPrecision(4) : null, t: Date.now(), ts: Date.now(), src: 'trend' }];
   tradeSave(`${MR.tName(sym)} Long eingetragen. Stimmen Einstieg, Stop oder Menge nicht genau, tippe auf „Ändern“.${srvHint()}`); ensureOut(sym); $('trades').scrollIntoView({ block: 'start' });
 });
+
+// ---------- Geld-Rotation ----------
+// Monatsstände aus 1.000 $ seit Jänner 2018, gerechnet mit denselben Funktionen (tests/research/rotation)
+const RO_BT = {
+low: [1018,989,973,973,968,970,986,1000,1003,959,956,940,959,960,955,965,1008,1078,1080,1101,1086,1109,1106,1136,1155,1099,1118,1132,1144,1151,1225,1253,1212,1235,1321,1403,1418,1461,1514,1544,1512,1488,1506,1533,1474,1556,1523,1524,1458,1471,1494,1472,1444,1438,1451,1438,1436,1440,1442,1450,1519,1484,1569,1592,1572,1616,1642,1618,1546,1550,1600,1669,1688,1801,1919,1874,1950,1963,1986,1969,2015,2038,2137,2096,2192,2148,2148,2193,2208,2235,2253,2286,2411,2443,2472,2486,2566,2608,2518,2575,2628,2587,2596,2628,2650,2606,2471,2441],
+mid: [1015,991,975,975,975,977,994,1008,1011,966,963,941,958,961,961,974,1031,1122,1106,1124,1098,1123,1120,1153,1175,1119,1152,1189,1213,1230,1355,1398,1337,1371,1495,1636,1654,1741,1842,1883,1800,1765,1785,1814,1745,1834,1793,1795,1707,1719,1749,1710,1662,1655,1671,1656,1653,1657,1660,1670,1799,1741,1868,1901,1869,1938,1970,1919,1844,1851,1918,1999,2006,2192,2348,2312,2396,2417,2453,2435,2497,2532,2719,2661,2807,2703,2699,2768,2801,2875,2979,3039,3240,3291,3355,3381,3516,3557,3401,3523,3613,3513,3537,3616,3656,3581,3342,3262],
+high: [981,960,933,933,934,937,950,963,965,927,928,903,916,924,926,936,1055,1191,1144,1179,1152,1172,1163,1193,1213,1155,1184,1238,1274,1285,1423,1473,1404,1460,1652,1882,1946,2113,2295,2327,2117,2080,2101,2138,2032,2212,2158,2066,1988,2000,2032,1991,1946,1935,1971,1936,1930,1940,1947,1948,2127,2074,2249,2291,2239,2343,2363,2283,2204,2219,2305,2421,2433,2762,3000,2891,3024,2993,3003,2899,2950,2992,3319,3242,3435,3235,3174,3235,3298,3388,3478,3525,3742,3782,3842,3871,4021,4124,3950,4072,4150,4012,4054,4167,4228,4131,3836,3699],
+btc: [691,703,483,630,510,423,526,478,450,429,271,252,233,258,279,359,582,842,687,653,565,623,528,488,635,593,437,588,642,622,774,794,734,924,1342,1975,2333,3155,4005,3936,2432,2387,2877,3212,2986,4244,3881,3148,2622,2942,3101,2629,2164,1357,1620,1367,1323,1396,1170,1131,1576,1576,1940,1998,1854,2076,1991,1767,1833,2361,2570,2866,2899,4167,4823,4131,4597,4109,4402,4027,4312,4784,6643,6362,6977,5744,5623,6416,7087,7302,7885,7382,7771,7463,6193,5961,5731,4487,4647,5199,4999,3987,4279,5353,5693,5258,4056,3065],
+spx: [1049,1011,983,988,1012,1018,1056,1089,1096,1020,1039,948,1023,1057,1076,1120,1048,1121,1138,1119,1141,1166,1208,1243,1243,1144,1002,1129,1183,1204,1274,1363,1312,1280,1419,1471,1456,1497,1565,1648,1658,1696,1737,1789,1705,1825,1810,1894,1794,1741,1807,1648,1652,1516,1655,1588,1441,1558,1645,1550,1647,1606,1665,1692,1700,1810,1869,1839,1752,1714,1870,1955,1987,2090,2159,2072,2176,2253,2280,2334,2383,2361,2502,2442,2508,2476,2338,2318,2463,2590,2649,2704,2800,2867,2872,2875,2917,2892,2749,3038,3198,3165,3166,3251,3240,3211,3114,3118]
+};
+S.rotK = {};
+const RO_C = { B: 'var(--ro-b)', A: 'var(--ro-a)', G: 'var(--ro-g)', C: 'var(--ro-c)' }, RO_ORD = ['B', 'A', 'G', 'C'];
+const dayName = t => new Date(t).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
+// Stand vom letzten Wochenschluss: vom Server, sonst Bitcoin und Gold aus den Tageskursen hier
+function rotData() {
+  const now = Date.now(), w = MR.rotWeek(now), Z = srvOn() && S.remote && S.remote.state, R = Z && Z.rot, sp = Z && (Z.macro || []).find(x => x.id === 'SP500'), ok = R && R.w === w;
+  const st = ok ? R.st : { B: S.rotK.B || null, G: S.rotK.G || null, A: (sp && sp.rs && sp.rs.w === w && sp.rs) || (R && R.st && R.st.A) || null }, live = { B: S.tick.BTCUSDT && +S.tick.BTCUSDT.lastPrice, G: S.tick.PAXGUSDT && +S.tick.PAXGUSDT.lastPrice, A: sp && sp.v };
+  const px = {}; for (const k of ['B', 'G', 'A']) px[k] = live[k] > 0 ? live[k] : st[k] ? st[k].p : null;
+  const plan = MR.rotPlan(st, ok ? R.zone : crashOn(), S.rot); return { now, w, plan, px, M: MR.rotMoves(plan, S.rot, px), wait: (srvOn() && !S.pulled) || !(st.B || S.ampDone), next: w + 7 * 864e5 + 6 * 36e5 };
+}
+const rotSave = msg => { S.rot = MR.cleanRot(S.rot); store.set('rot', S.rot); touched(); if (msg != null) $('roMsg').textContent = msg; renderRot(); };
+function renderRot() {
+  const r = S.rot, act = document.activeElement; $('roLv').value = r.lv; document.querySelectorAll('#roUse input').forEach(c => { c.checked = r.use[c.dataset.ro]; });
+  const D = rotData(), { plan, M, px } = D, box = $('roBox'), top = $('tdRot'), V = M.V, zug = m => `<b>${esc(m.name)}</b> ${m.d < 0 && m.all ? `ganz verkaufen (${esc(money0(-m.d))})` : `für ${esc(money0(Math.abs(m.d)))} ${m.d > 0 ? 'kaufen' : 'verkaufen'}`}`;
+  if ($('roAmt') !== act) $('roAmt').value = V.total > 0 ? Math.round(fromUsd(V.total)) : '';
+  if (D.wait) { box.className = 'crs'; box.innerHTML = '<b>Wird berechnet …</b>'; top.hidden = true; $('roBar').innerHTML = ''; $('roList').innerHTML = ''; $('roNote').textContent = ''; return; }
+  const tgt = M.start && !r.amt ? plan.w : M.tgt, g = V.total - r.inn, topf = r.h ? `Dein Topf: ${money0(V.total)}${r.inn > 0 && Math.abs(g) >= 0.5 ? ` (${g >= 0 ? '+' : '−'}${money0(Math.abs(g))}, ${MR.sg(g / r.inn * 100, 1)} % seit ${new Date(r.h.t0).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: 'numeric' })})` : ''}. ` : '', naechste = `Nächste Prüfung: ${dayName(D.next)}.`;
+  const [c, title, text, list, btn] = !r.h && !(r.amt > 0) ? ['', 'Trag deinen Betrag ein', `Laut Regel wäre die Aufteilung gerade: ${MR.rotSplit(tgt)}.`, [], '']
+    : M.start ? ['yellow', `So startest du mit ${money0(r.amt)}`, '', [...M.moves.map(zug), `Den Rest (${esc(money0(M.tgt.C * V.total))}) in USDC oder als Bargeld warten lassen`], 'Erledigt: so aufgeteilt']
+    : M.act ? ['yellow', 'Umschichten', topf, M.moves.map(zug), 'Erledigt: umgeschichtet'] : ['green', 'Nichts umschichten', topf + naechste, [], ''];
+  box.className = 'crs ' + c; box.innerHTML = `<b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ''}${list.length ? `<ol>${list.map(x => `<li>${x}</li>`).join('')}</ol>` : ''}${btn || r.h ? `<div class="btnrow">${btn ? `<button type="button" class="btnp" data-ro="done">${btn}</button>` : ''}${r.h ? '<button type="button" class="lnk" data-ro="reset">Neu beginnen</button>' : ''}</div>` : ''}`;
+  top.hidden = !(r.h || r.amt > 0); if (!top.hidden) top.innerHTML = `<span class="dot ${M.act ? 'yellow' : 'green'}" style="margin:0 8px 0 0;vertical-align:-1px"></span><b>Deine Rotation:</b> ${M.start ? 'noch nicht aufgeteilt' : M.act ? 'umschichten' : 'nichts umschichten'} <a href="#rotation" style="white-space:nowrap">Ansehen</a>`;
+  // Balken und Liste: Aufteilung nach der Regel
+  const on = RO_ORD.filter(k => tgt[k] > 0.004), pc = k => Math.round(tgt[k] * 100) + ' %';
+  $('roBar').innerHTML = on.map(k => `<span style="flex:${Math.max(3, tgt[k] * 100)} 1 0;background:${RO_C[k]};color:${k === 'G' ? '#0b0b0b' : k === 'C' ? 'var(--ink)' : '#fff'}" title="${esc(MR.ROTN[k])} ${pc(k)}">${tgt[k] >= (innerWidth < 600 ? 0.13 : 0.075) ? pc(k) : ''}</span>`).join(''); $('roBar').setAttribute('role', 'img'); $('roBar').setAttribute('aria-label', 'Aufteilung: ' + MR.rotSplit(tgt));
+  const sum = V.total > 0 ? k => ` · ${money0(tgt[k] * V.total)}` : () => '', rows = ['B', 'A', 'G'].map(k => plan.rows.find(x => x.k === k)).filter(Boolean);
+  $('roList').innerHTML = rows.map(x => { const y = x.nodata && x.k === 'A' ? { text: srvOn() ? 'Der Kurs fehlt gerade. Dieser Anteil bleibt, wie er ist.' : 'Den Kurs liefert dein Server. Verbinde die App unten bei „Einstellungen“ oder nimm das Häkchen weg.' } : MR.rotWhy(x); return `<li><i style="background:${RO_C[x.k]}"></i><b>${esc(x.name)}</b><span class="val">${pc(x.k)}${esc(sum(x.k))}</span><span class="inf">${esc(y.text)}${!x.nodata && Math.abs(x.dist) < 0.02 ? ' Das ist knapp und kann sich am Montag ändern.' : ''}</span></li>`; }).join('') + `<li><i style="background:${RO_C.C}"></i><b>USDC</b><span class="val">${pc('C')}${esc(sum('C'))}</span><span class="inf">Wartet auf den nächsten Aufwärtstrend. Beim Broker einfach als Bargeld.</span></li>`;
+  $('roNote').textContent = `Stand vom letzten Wochenschluss. ${r.h && !M.act ? '' : naechste + ' '}Aktien sind mit dem S&P 500 gerechnet. Je stärker ein Wert schwankt, desto kleiner ist sein Anteil.`;
+  const T = { low: ['10 bis 11', '10 bis 17'], mid: ['12 bis 15', '14 bis 24'], high: ['14 bis 17', '16 bis 27'] }[r.lv]; $('roTest').textContent = `Im Test seit 2018: ${T[0]} % pro Jahr, größter Rückgang ${T[1]} %, je nach Wochentag der Prüfung. Keine Garantie.`;
+  if (S.roLv !== r.lv) { S.roLv = r.lv; roChart(); }
+}
+// Vergleich: 1.000 $ seit 2018
+function roChart() {
+  const lv = S.rot.lv, name = `Rotation (${MR.ROT.lv[lv].name})`, L = [['btc', 'Bitcoin halten', 'var(--ro-b)', 1.6], ['spx', 'S&P 500 halten', 'var(--ro-a)', 1.6], [lv, name, 'var(--ro-r)', 3]], n = RO_BT.btc.length, f = v => v.toLocaleString('de-AT'), box = $('roChart'), W = Math.min(760, box.clientWidth);
+  if (W > 0) { // erst zeichnen, wenn der Bereich aufgeklappt ist: in echter Breite, damit die Schrift lesbar bleibt
+    const H = W < 500 ? 230 : 300, x0 = 46, x1 = W - 8, y0 = 10, y1 = H - 26, X = i => x0 + i / (n - 1) * (x1 - x0), Y = v => y1 - v / 8000 * (y1 - y0), mName = i => new Date(Date.UTC(2018, i, 15)).toLocaleDateString('de-AT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf von 1.000 Dollar seit Jänner 2018: ${esc(name)}, Bitcoin und S&amp;P 500. Die Zahlen stehen in der Tabelle darunter.">${[0, 2000, 4000, 6000, 8000].map(v => `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${x0 - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${f(v)}</text>`).join('')}${[2018, 2020, 2022, 2024, 2026].map(y => `<text x="${X((y - 2018) * 12)}" y="${H - 6}" font-size="12" fill="var(--mute)" text-anchor="${y === 2018 ? 'start' : 'middle'}">${y}</text>`).join('')}${L.map(([k, , c, w]) => `<polyline points="${RO_BT[k].map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}<line id="roCr" y1="${y0}" y2="${y1}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+    const svg = box.querySelector('svg'), tip = box.querySelector('.tip'), cr = box.querySelector('#roCr');
+    const show = e => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - b.left - x0) / (x1 - x0) * (n - 1)))), px = X(i); cr.setAttribute('x1', px); cr.setAttribute('x2', px); cr.setAttribute('visibility', 'visible'); tip.hidden = false; tip.innerHTML = `<span class="mute">${esc(mName(i))}</span>` + L.slice().reverse().map(([k, nm, c]) => `<div><u style="background:${c}"></u><b>${f(RO_BT[k][i])} $</b><span class="mute">${esc(nm.replace(/ \(.*| halten/, ''))}</span></div>`).join(''); tip.style.left = px > W / 2 ? 'auto' : px + 12 + 'px'; tip.style.right = px > W / 2 ? box.clientWidth - px + 12 + 'px' : 'auto'; };
+    svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show); svg.addEventListener('pointerleave', () => { tip.hidden = true; cr.setAttribute('visibility', 'hidden'); });
+  }
+  const st = { low: [10.5, 10], mid: [14.1, 14], high: [15.7, 20], btc: [13.3, 81], spx: [13.5, 34] }, end = k => RO_BT[k][n - 1], yr = (k, y) => { const a = y === 2018 ? 1000 : RO_BT[k][(y - 2018) * 12 - 1], b = RO_BT[k][Math.min(n - 1, (y - 2018) * 12 + 11)]; return Math.round((b / a - 1) * 100); }, pc = v => `<td class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${MR.sg(v, 0)} %</td>`, R = [L[2], L[0], L[1]];
+  $('roTbl').innerHTML = `<table class="rot"><thead><tr><th scope="col">1.000 $ seit 2018</th><th scope="col">Heute</th><th scope="col">pro Jahr</th><th scope="col">größter Rückgang</th></tr></thead><tbody>${R.map(([k, nm, c]) => `<tr><th scope="row"><u style="background:${c}"></u>${esc(nm)}</th><td>${f(end(k))} $</td><td>${MR.sg(st[k][0], 0)} %</td><td class="${st[k][1] > 30 ? 'down' : ''}">−${st[k][1]} %</td></tr>`).join('')}</tbody></table><div class="scroll" style="margin-top:14px"><table class="rot" style="min-width:560px"><thead><tr><th scope="col">Je Jahr</th>${Array.from({ length: 9 }, (_, i) => `<th scope="col">${2018 + i}</th>`).join('')}</tr></thead><tbody>${R.map(([k, nm]) => `<tr><th scope="row">${esc(nm.replace(/ \(.*| halten/, ''))}</th>${Array.from({ length: 9 }, (_, i) => pc(yr(k, 2018 + i))).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('roTxt').innerHTML = [`<b>Nicht mehr Gewinn, aber viel weniger Verlust:</b> Am Ende kam ähnlich viel heraus wie beim Halten von Bitcoin oder Aktien. Im schlimmsten Moment waren es aber −${st[lv][1]} % statt −81 % bei Bitcoin und −34 % bei Aktien.`,
+    `<b>In starken Bitcoin-Jahren hinkt sie hinterher:</b> 2020 brachte Bitcoin ${MR.sg(yr('btc', 2020), 0)} %, die Rotation ${MR.sg(yr(lv, 2020), 0)} %. Wer Bitcoin schon seit 2013 hält, hat viel mehr verdient, musste dafür aber Rückgänge von über 80 % aushalten.`,
+    '<b>Schnell reich macht sie nicht:</b> Aus 1.000 $ wurden in neun Jahren rund ' + f(Math.round(end(lv) / 100) * 100) + ' $. Etwa jeder dritte Monat war im Minus, auch 2018, 2022 und 2026 endeten leicht im Minus.',
+    '<b>Im Rückblick ist man klüger:</b> Dass Bitcoin, Gold und US-Aktien gut laufen, weiß man erst heute. Nur mit Gold und Aktien waren es seit 2001 rund 7 % pro Jahr bei höchstens 14 % Rückgang. Einfach halten brachte fast 11 %, aber mit 33 % Rückgang.',
+    '<b>Alles in den stärksten Wert?</b> Auch getestet. Das brachte kaum mehr Gewinn, je nach Variante aber Rückgänge von 26 bis 56 %. Gold verlor zum Beispiel am 30. Jänner 2026 an einem Tag rund 11 %.'].map(x => `<li>${x}</li>`).join('');
+}
+$('roBt').addEventListener('toggle', () => { if ($('roBt').open) roChart(); });
+{ let t = null; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if ($('roBt').open) roChart(); renderRot(); }, 200); }); }
+$('roBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-ro]'); if (!b) return;
+  if (b.dataset.ro === 'done') { const D = rotData(); if (!D.M.act) return; S.rot = MR.rotDone(S.rot, D.M, D.px, Date.now()); rotSave('Gespeichert. Ab jetzt rechnet die App mit. Gekauft oder verkauft wird nichts von selbst, das machst du bei deiner Börse.' + srvHint().replace('deine Trades kennt', 'deine Rotation kennt').replace('das Abend-Update', 'das Daily Update')); }
+  else if (confirm('Rotation neu beginnen? Die App vergisst die gemerkte Aufteilung. An deinem Geld ändert sich nichts.')) { const v = rotData().M.V.total; S.rot = { ...S.rot, h: null, inn: 0, amt: Math.round(v) }; rotSave('Neu begonnen.'); }
+});
+$('roAmt').addEventListener('change', e => {
+  const v = Math.max(0, toUsd(+e.target.value || 0)), r = S.rot;
+  if (!r.h) { S.rot.amt = v; rotSave(''); return; }
+  // Geld dazugelegt oder herausgenommen: zuerst über USDC, sonst über alle Werte anteilig
+  const V = rotData().M.V, d = v - V.total, px = rotData().px, h = { ...r.h }; if (!(v > 0) || Math.abs(d) < 0.5) { rotSave(null); return; }
+  const C = h.C + d; if (C >= 0) h.C = C; else { const f = v / (V.total - V.v.C); h.C = 0; for (const k of ['B', 'G', 'A']) if (h[k]) h[k] = { u: V.v[k] * f, p: px[k] }; }
+  S.rot = { ...r, h, inn: d > 0 ? r.inn + d : r.inn * v / V.total }; rotSave(d > 0 ? `${money0(d)} dazugelegt. Sie warten in USDC, bis die Aufteilung wieder passt.` : `${money0(-d)} herausgenommen.`);
+});
+$('roLv').addEventListener('change', e => { S.rot.lv = e.target.value; rotSave(''); });
+$('roUse').addEventListener('change', e => { const k = e.target.dataset.ro; if (!k) return; S.rot.use[k] = e.target.checked; if (!Object.values(S.rot.use).some(Boolean)) { S.rot.use[k] = true; rotSave('Mindestens ein Wert muss dabei sein.'); return; } rotSave(''); });
 
 // ---------- Ausblick bis morgen ----------
 function renderOut() {
@@ -1769,7 +1904,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderTrades(); renderOut(); renderCrash(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten
