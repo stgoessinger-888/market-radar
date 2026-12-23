@@ -506,8 +506,8 @@ function eveText(o) {
     const { R, neu, log: cl } = o.crash, { mon, px } = crashMoney(st, o.eur), P = MR.crashPlan(sp, R), X = P.rows.filter(r => r.L), seen = {};
     L.push('', '<b>⚡ Falls es crasht</b>');
     for (const h of (cl || []).filter(h => now - h.t < 5 * 864e5 && O[h.s])) {
-      if (seen[h.s + h.n]) continue; seen[h.s + h.n] = 1; const d = Math.floor((now - h.t) / 864e5), keep = h.z || zoneOn(cache);
-      L.push(`• Crash-Kauf vom ${esc(dayName(h.t, { weekday: 'long' }))}, ${esc(MR.tName(h.s))} Teil ${h.n} bei ${MR.pxT(h.lv)}: jetzt ${MR.sg((O[h.s].price / h.lv - 1) * 100, 1)} %. ${keep ? 'Kaufzone, also behalten.' : d >= MR.CRASH.days ? '<b>Drei Tage sind um, laut Plan verkaufen.</b>' : `Tag ${d + 1} von ${MR.CRASH.days}, laufen lassen.`}`);
+      if (seen[h.s + h.n]) continue; seen[h.s + h.n] = 1; const w = MR.crashFollow(h, O[h.s].price, zoneOn(cache), now);
+      L.push(`• Crash-Kauf vom ${esc(dayName(h.t, { weekday: 'long' }))}, ${esc(MR.tName(h.s))} Teil ${h.n} bei ${MR.pxT(h.lv)}: jetzt ${MR.sg(w.chg * 100, 1)} %. ${w.code === 'sell' ? `<b>${w.text}</b>` : w.text}`);
     }
     if (neu.length) L.push('Kaufkurse für deine Limit-Kauforders (Spot, ohne Hebel)' + (neu.length < X.length ? ` (neu bei ${neu.map(s => esc(MR.ltAsset(s).name)).join(', ')})` : '') + ':', ...crashList(P, px, mon));
     else L.push(`Kaufkurse unverändert, nichts zu tun: ${X.map(r => `${esc(r.name)} ab ${MR.pxT(r.L.lv[0])}`).join(', ')}.`);
@@ -569,8 +569,8 @@ const crashMoney = (st, eur) => {
 };
 const crashList = (P, px, mon) => P.rows.filter(r => r.L).map(r => `• <b>${esc(r.name)}</b>: ${r.L.lv.map(px).join(' · ')}${r.amt > 0 ? `, je ${mon(r.amt)}` : ''}`);
 function crashText(o) {
-  const { kind, fresh, q, R, st, cache, env, now, probe } = o, { mon, px } = crashMoney(st, q.EUR), P = MR.crashPlan(st.spot, R), row = s => P.rows.find(r => r.sym === s), nm = s => esc(MR.ltAsset(s).name), pc = s => de((1 - q[s] / R[s]) * 100, 0);
-  const L = probe ? ['🔔 <b>PROBE-ALARM, kein echter Crash</b>', 'So sieht die Nachricht im Ernstfall aus:', ''] : [], end = `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Garantie, keine Anlageberatung.`;
+  const { kind, fresh, q, R, st, cache, env, now, probe } = o, { mon, px } = crashMoney(st, q.EUR), P = MR.crashPlan(st.spot, R), nm = s => esc(MR.ltAsset(s).name), pc = s => de((1 - q[s] / R[s]) * 100, 0);
+  const L = probe ? ['🔔 <b>PROBE-ALARM, kein echter Crash</b>', 'So sieht die Nachricht im Ernstfall aus:', ''] : [], end = `<a href="${esc(env.APP_URL)}#crash">App öffnen</a> · Keine Garantie, keine Anlageberatung.`;
   if (kind === 'pre') {
     L.push(`⚠️ <b>Bitcoin fällt schnell: −${pc('BTC')} %</b>`, `Kurs ${px(q.BTC)}, am Abend waren es ${MR.pxT(R.BTC)}.`, '', '<b>Noch nicht kaufen, nur vorbereiten:</b>', '1. Liegt genug Guthaben auf deinem Spot-Konto?', '2. Sind diese Limit-Kauforders eingestellt?', ...crashList(P, px, mon), '3. Bei offenen Trades die Stops nicht lockern.', '',
       'In rund 3 von 10 Fällen ging es bis zum nächsten Abend auf den ersten Kaufkurs weiter. Dann melde ich mich sofort.', end);
@@ -584,12 +584,9 @@ function crashText(o) {
   // Kaufkurs erreicht
   const lead = fresh.find(f => f.s === 'BTC') || fresh[0];
   L.push('⚡ <b>FLASH CRASH: Kaufkurs erreicht</b>', `Bitcoin ${px(q.BTC)}, ${pc('BTC')} % unter dem Abendkurs (${MR.pxT(R.BTC)})`, '', '<b>👉 Jetzt kaufen</b>');
-  for (const f of fresh) {
-    const r = row(f.s), k = f.n - f.was, part = `Teil ${k > 1 ? `${f.was + 1} bis ${f.n}` : f.n} von 3`, lim = MR.tick(r && r.L ? r.L.lv[f.n - 1] * (1 + MR.CRASH.slip) : q[f.s]);
-    if (!r) { L.push(`• ${nm(f.s)}: steht nicht in deinem Plan`); continue; }
-    L.push(`• <b>${nm(f.s)}, ${part}</b>: ${r.amt > 0 ? `${mon(r.amt * k)} (≈ ${de(r.amt * k / q[f.s], r.amt * k / q[f.s] >= 1 ? 2 : 5)} ${f.s})` : P.cash > 0 ? 'kein Betrag, deine Crash-Kasse ist dafür zu klein' : `${k > 1 ? k + ' Drittel' : 'ein Drittel'} deiner Crash-Kasse`}, höchstens ${px(lim)} bezahlen`);
-  }
-  const next = fresh.map(f => ({ f, r: row(f.s) })).filter(x => x.r && x.r.L && x.f.n < 3).map(x => `${nm(x.f.s)} ${x.r.L.lv.slice(x.f.n).map(MR.pxT).join(' und ')}`);
+  const buys = MR.crashBuys(P, fresh, q);
+  for (const b of buys) L.push(b.none ? `• ${esc(b.name)}: steht nicht in deinem Plan` : `• <b>${esc(b.name)}, ${b.part}</b>: ${b.amt > 0 ? `${mon(b.amt)} (≈ ${de(b.qty, b.qty >= 1 ? 2 : 5)} ${b.s})` : P.cash > 0 ? 'kein Betrag, deine Crash-Kasse ist dafür zu klein' : `${b.k > 1 ? b.k + ' Drittel' : 'ein Drittel'} deiner Crash-Kasse`}, höchstens ${px(b.lim)} bezahlen`);
+  const next = buys.filter(b => b.next && b.next.length).map(b => `${esc(b.name)} ${b.next.map(MR.pxT).join(' und ')}`);
   const steps = ['Nur Spot, kein Hebel. Limit-Order statt „Market“.', 'Steht der Kurs schon über deinem Höchstpreis, nicht hinterherlaufen.'];
   if (next.length) steps.push(`Nächste Limit-Kauforders einstellen: ${next.join(', ')}.`);
   steps.push(zoneOn(cache) ? `Danach: behalten. Bitcoin ist in der Kaufzone (${cache.zone.buyN} von ${cache.zone.buyMax} Boden-Signalen).` : `Danach: nach ${MR.CRASH.days} Tagen wieder verkaufen. Außerhalb der Kaufzone lohnte sich im Test vor allem die schnelle Erholung.`);
@@ -604,7 +601,7 @@ function crashText(o) {
 function crashPlanText(st, C, q, env) {
   const { mon, px } = crashMoney(st, q && q.EUR), P = MR.crashPlan(st.spot, C && C.R), b = C && C.R && C.R.BTC;
   if (!b) return 'Die Kaufkurse werden gerade berechnet. Versuch es in ein paar Minuten noch einmal.';
-  return ['⚡ <b>Deine Kaufkurse für einen Flash Crash</b>', '', ...crashList(P, px, mon), '', 'Stell sie als Limit-Kauforders (Spot, ohne Hebel) bei deiner Börse ein. Dann wird auch gekauft, wenn du schläfst.', P.cash ? `Crash-Kasse: ${mon(P.cash)}, aufgeteilt in drei Teile.` : 'Trag in der App bei „Falls es crasht“ deine Crash-Kasse ein, dann stehen hier auch die Beträge.', 'Ändern sich die Kurse, steht es im Abend-Update.', '', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`].join('\n');
+  return ['⚡ <b>Deine Kaufkurse für einen Flash Crash</b>', '', ...crashList(P, px, mon), '', 'Stell sie als Limit-Kauforders (Spot, ohne Hebel) bei deiner Börse ein. Dann wird auch gekauft, wenn du schläfst.', P.cash ? `Crash-Kasse: ${mon(P.cash)}, aufgeteilt in drei Teile.` : 'Trag in der App bei „Falls es crasht“ deine Crash-Kasse ein, dann stehen hier auch die Beträge.', 'Ändern sich die Kurse, steht es im Abend-Update.', '', `<a href="${esc(env.APP_URL)}#crash">App öffnen</a> · Keine Anlageberatung.`].join('\n');
 }
 const SENT = {}; // Gedächtnis dieser Umgebung: Der Speicher braucht manchmal eine Minute, bis er überall gleich ist
 async function watch(env, now = Date.now()) {
@@ -620,7 +617,7 @@ async function watch(env, now = Date.now()) {
   const drop = 1 - q.BTC / C.R.BTC, fresh = [];
   for (const s of syms) {
     const ref = C.R[s]; if (!(P[s] > 0) || !(ref > 0)) continue;
-    let n = MR.crashStage(s, ref, P[s]); const h = H[s] && H[s].ref === ref ? H[s] : null, m = SENT[s] && SENT[s].ref === ref && Math.abs(now - SENT[s].t) < 6e5 ? SENT[s] : null, wide = s === 'BTC' || drop >= 0.05;
+    let n = MR.crashStage(s, ref, P[s]); const h = H[s] && H[s].ref === ref ? H[s] : null, m = SENT[s] && SENT[s].ref === ref && Math.abs(now - SENT[s].t) < 6e5 ? SENT[s] : null, wide = s === 'BTC' || drop >= MR.CRASH.wide;
     let was = Math.max(h && !(h.solo && wide) ? h.n : 0, m && !(m.solo && wide) ? m.n : 0);
     if (s !== 'BTC' && n < 1) continue; if (n <= was) continue;
     // Zweite Quelle muss den Absturz bestätigen (höchstens 1,5 % Unterschied)

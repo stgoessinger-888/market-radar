@@ -963,7 +963,7 @@ const MR = (() => {
   //   Außerhalb der Kaufzone nach 3 Tagen verkauft: Ø +8,8 %, 26 von 34 im Gewinn. In der Kaufzone gekauft und behalten: 5 von 5 im Plus
   //   Vorwarnung bei −10 %: 131-mal, in 31 % ging es bis zum nächsten Abend auf −15 %
   // Die Alts fallen im Crash stärker. Der Faktor macht ihre Kaufkurse etwa gleich selten wie bei Bitcoin (aus Tageskursen 2021 bis Mai 2026, nicht auf Minuten geprüft)
-  const CRASH = { lv: [0.15, 0.2, 0.25], pre: 0.1, drift: 0.05, f: { BTC: 1, ETH: 1.3, SOL: 1.6, XRP: 1.4 }, days: 3, slip: 0.03 };
+  const CRASH = { lv: [0.15, 0.2, 0.25], pre: 0.1, drift: 0.05, f: { BTC: 1, ETH: 1.3, SOL: 1.6, XRP: 1.4 }, days: 3, slip: 0.03, wide: 0.05 };
   const crashRef = (old, p) => !(p > 0) ? (old > 0 ? old : null) : !(old > 0) || Math.abs(p / old - 1) > CRASH.drift ? +p.toPrecision(6) : old;
   function crashLevels(sym, ref) {
     if (!(ref > 0)) return null; const f = CRASH.f[sym] || 1.5;
@@ -979,6 +979,24 @@ const MR = (() => {
     if (cash > 0) while (list.length > 1 && part * W(list[list.length - 1]) / sum() < 10) list.pop();
     const total = sum();
     return { cash, part, rows: act.map(a => { const L = crashLevels(a.sym, R && R[a.sym]), amt = cash > 0 && list.includes(a) ? part * W(a) / total : 0; return { sym: a.sym, name: a.name, amt, L, parts: L ? L.lv.map((p, i) => ({ p, pct: L.pct[i], amt, qty: amt > 0 ? amt / p : null })) : [] }; }) };
+  }
+  // Fertige Kaufliste für erreichte Kaufkurse. fresh = [{ s, n: erreichte Stufe, was: schon gemeldete Stufe }], q = Kurse jetzt
+  function crashBuys(P, fresh, q) {
+    return fresh.map(f => {
+      const r = P.rows.find(x => x.sym === f.s), k = f.n - f.was, name = ltAsset(f.s).name; if (!r || !r.L) return { s: f.s, name, none: true };
+      return { s: f.s, name, k, part: `Teil ${k > 1 ? `${f.was + 1} bis ${f.n}` : f.n} von 3`, amt: r.amt * k, qty: r.amt > 0 && q[f.s] > 0 ? r.amt * k / q[f.s] : null, lim: tick(r.L.lv[f.n - 1] * (1 + CRASH.slip)), next: r.L.lv.slice(f.n) };
+    });
+  }
+  // Was aus einem Crash-Kauf wird: in der Kaufzone behalten, sonst nach drei Tagen verkaufen. h = { lv: Kaufkurs, t: Zeit, z: Kaufzone beim Kauf }
+  function crashFollow(h, price, zone, now) {
+    const d = Math.floor((now - h.t) / 864e5), code = h.z || zone ? 'keep' : d >= CRASH.days ? 'sell' : 'hold';
+    return { d, code, chg: price > 0 && h.lv > 0 ? price / h.lv - 1 : null, text: code === 'keep' ? 'Kaufzone, also behalten.' : code === 'sell' ? 'Drei Tage sind um, laut Plan verkaufen.' : `Tag ${d + 1} von ${CRASH.days}, laufen lassen.` };
+  }
+  // Lage jetzt: ruhig, Vorwarnung, Kaufkurs erreicht oder nur ein einzelner Altcoin gefallen
+  function crashNow(R, q, syms) {
+    if (!(R && R.BTC > 0) || !(q && q.BTC > 0)) return null;
+    const drop = 1 - q.BTC / R.BTC, list = syms.filter(s => R[s] > 0 && q[s] > 0).map(s => ({ s, ref: R[s], p: q[s], chg: q[s] / R[s] - 1, n: crashStage(s, R[s], q[s]), wide: s === 'BTC' || drop >= CRASH.wide })), L = crashLevels('BTC', R.BTC);
+    return { drop, list, gap: 1 - L.lv[0] / q.BTC, code: list.some(x => x.wide && x.n >= 1) ? 'buy' : list[0].n > 0 ? 'pre' : list.some(x => x.n >= 1) ? 'solo' : 'calm' };
   }
   // ---------- Nachrichten für den Ausblick ----------
   // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
@@ -1477,6 +1495,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

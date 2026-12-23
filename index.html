@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.8">
+<meta name="mr-version" content="2026-12-23.9">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,6 +82,7 @@ body[data-view=easy] .pro{display:none!important}
 @media(max-width:600px){.today{grid-template-columns:1fr;justify-items:start}.tl{grid-auto-flow:column}.arow{grid-template-columns:14px minmax(0,1fr)}.arow .what{grid-column:2;text-align:left}}
 </style>
 <div class="wrap">
+<div class="crs" id="tdCrash" style="margin-bottom:16px" hidden></div>
 <div class="today" id="tdBox">
 <div class="tl" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
 <div>
@@ -154,6 +155,54 @@ body[data-view=easy] .pro{display:none!important}
 <p class="small mute" style="max-width:76ch;margin-bottom:0">An etwa jedem fünften Tag verlässt der Kurs den Bereich, bei überraschenden Meldungen auch deutlich. Keine Garantie, keine Anlageberatung.</p></details>
 </div>
 </section>
+
+<section id="crash">
+<style>
+.crs{border:1px solid var(--line);border-left:5px solid #9ca3af;border-radius:16px;padding:16px 18px}
+.crs.green{border-left-color:#22c55e}.crs.yellow{border-left-color:#facc15}.crs.red{border-left-color:#ef4444}
+.crs>b{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(20px,3vw,26px);line-height:1.15;display:block}.crs p{margin:6px 0 0;max-width:72ch}
+.crb{position:relative;height:14px;border-radius:7px;margin:20px 0 6px;border:1px solid var(--line);background:linear-gradient(to right,var(--card) 0 37%,#facc15 37% 55.5%,#22c55e 55.5%)}
+.crb u{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.crt{position:relative;height:36px;font-size:12px;line-height:1.35;color:var(--mute)}.crt span{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap}.crt span:first-child{left:0;transform:none;text-align:left}.crt b{display:block;color:var(--ink);font-weight:600}
+.crk{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;margin:22px 0 6px}.crk label span{display:block;font-weight:600;margin-bottom:6px}.crk input{width:150px}.crk p{flex:1 1 260px;margin:0;max-width:60ch}
+.crx{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.crx th,.crx td{text-align:right;padding:11px 0 11px 6px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}.crx thead th{font-size:13px;font-weight:600;color:var(--mute);padding-top:4px}
+.crx th:first-child{text-align:left;padding-left:0;width:25%}.crx b{font-weight:600}.crx small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.crx td.hit b{color:var(--long)}.crx td.hit small.on{color:var(--long);font-weight:600}
+.crl{padding-left:22px;margin:0;max-width:76ch;display:grid;gap:8px}
+.cra{list-style:none;margin:0;padding:0;font-size:14px;max-width:76ch}.cra li{padding:9px 0;border-bottom:1px solid var(--line)}
+#crDlg{border:0;border-radius:18px;padding:0;width:min(94vw,520px);max-height:92dvh;background:var(--bg);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+#crDlg::backdrop{background:rgba(0,0,0,.6)}
+.crd{padding:20px 20px 22px;border-top:8px solid #ef4444}.crd h2{font-size:27px}.crd>p{margin:8px 0 0}.crd h3{margin:18px 0 8px;font-size:18px}
+.crd .it{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:8px}.crd .it b{font-weight:600}.crd .it .num{display:block;font-size:22px;margin:3px 0 2px}
+.crd ol{margin:0;padding-left:20px;display:grid;gap:6px}.crd .btnrow{position:sticky;bottom:0;flex-wrap:nowrap;background:var(--bg);border-top:1px solid var(--line);margin:14px -20px -22px;padding:12px 20px calc(14px + env(safe-area-inset-bottom))}.crd .btnrow button{flex:1 1 0;line-height:1.2;padding:8px 10px}
+@media(min-width:900px){.crg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;align-items:start}.crg h3{margin-top:0}.crx th,.crx td{padding-left:14px}.crx b{font-size:17px}}
+</style>
+<div class="wrap">
+<div class="head"><h2>Falls es crasht</h2><p>Stürzt Bitcoin plötzlich ab, bekommst du sofort eine Nachricht auf Telegram: was du kaufen kannst, für wie viel und höchstens zu welchem Kurs. Am sichersten ist es, die Käufe schon vorher als Limit-Orders einzustellen. Dann kauft die Börse auch, wenn du schläfst.</p></div>
+<div class="crg"><div>
+<div class="crs" id="crBox"><b>Kaufkurse werden geladen …</b></div>
+<div class="crk"><label><span>Crash-Kasse in <span id="crCur" style="display:inline;margin:0">USD</span></span><input id="crCash" type="number" min="0" step="10" inputmode="decimal" placeholder="0"></label><p class="small mute" id="crHint">Extra-Geld nur für einen Crash, aufgeteilt in drei gleiche Teile. Nimm nur Geld, das du länger nicht brauchst.</p></div>
+<p class="small up" id="crSaved" style="margin:0"></p>
+</div><div>
+<h3>Deine Kaufkurse</h3>
+<div id="crTbl"></div>
+<p class="small mute" id="crNote" style="max-width:76ch"></p>
+</div></div>
+<div id="crLog" hidden></div>
+<div class="btnrow"><button type="button" class="btnp" id="crTest">Probe-Alarm senden</button><span class="small mute" id="crMsg"></span></div>
+<details class="trd" id="crHow"><summary>Schritt für Schritt: Limit-Orders einstellen</summary>
+<ol class="crl"><li>Trag oben deine Crash-Kasse ein. In der Tabelle stehen dann die Beträge.</li><li>Öffne deine Börse und geh auf <b>Spot</b>, nicht auf Futures.</li><li>Such Bitcoin und wähle <b>Kaufen</b> und <b>Limit</b>.</li><li>Trag den Kurs und den Betrag von Teil 1 ein und bestätige. Bei der Gültigkeit nimm „GTC“, also gültig bis du sie löschst. Das Geld ist dann reserviert, aber noch nicht ausgegeben.</li><li>Mach dasselbe mit Teil 2 und Teil 3, danach mit den anderen Werten.</li><li>Ändern sich die Kaufkurse, steht es im Abend-Update, im Schnitt etwa einmal pro Woche. Dann die alten Orders löschen und neu einstellen.</li><li>Wurde gekauft: In der Kaufzone behalten, sonst nach 3 Tagen wieder verkaufen. Das Abend-Update erinnert dich daran.</li></ol>
+<p class="small" style="max-width:76ch;margin-bottom:0"><b>Ohne Limit-Orders geht es auch:</b> Dann kaufst du, sobald der Alarm kommt. Damit du ihn auch nachts hörst, darf der Bot in Telegram nicht stumm sein, und Telegram muss auf dem Handy trotz „Nicht stören“ klingeln dürfen.</p></details>
+<details class="trd"><summary>Wie gut war das bisher?</summary>
+<p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Bitcoin-Minutenkursen von 2017 bis 22.12.2026. Teil 1 wurde 39-mal erreicht, Teil 2 9-mal und Teil 3 3-mal. Seit 2022 war es nur noch 5-mal, zuletzt am 5.12.2026. So stand Bitcoin nach dem Kauf von Teil 1:</p>
+<div class="znt small" style="max-width:560px"><span></span><b>Im Plus</b><b>In der Mitte</b><span>1 Tag später</span><span class="up">32 von 39</span><span class="up">+6,5 %</span><span>3 Tage später</span><span class="up">31 von 39</span><span class="up">+9,5 %</span><span>7 Tage später</span><span>25 von 39</span><span>+7,7 %</span><span>30 Tage später</span><span>26 von 38</span><span>+12,0 %</span></div>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:12px 0 0;display:grid;gap:6px"><li><b>Schnell sein zählt:</b> In der Hälfte der Fälle war der Kurs nach 26 Minuten schon 3 % über dem Kaufkurs. Wer erst 15 Minuten nach dem Alarm kaufte, lag am nächsten Tag in 30 von 39 Fällen im Plus, in der Mitte +4,7 %.</li><li><b>Behalten oder verkaufen?</b> In der Kaufzone gekauft und ein Jahr behalten: 4 von 4 im Plus, der Kauf vom 5.12.2026 läuft noch. Außerhalb der Kaufzone nach 3 Tagen verkauft: 26 von 34 im Plus, im Schnitt +8,8 %, schlechtester Fall −18 %.</li><li><b>Es kann weiter fallen:</b> In der Mitte ging es nach dem Kauf noch einmal 13 % tiefer, im schlimmsten Fall 58 % (Januar 2018). Deshalb drei Teile und kein Hebel.</li><li><b>Ethereum, Solana und XRP</b> schwanken stärker, deshalb liegen ihre Kaufkurse tiefer. Dafür gab es nur Tageskurse. Am Tag nach dem Absturz ging es meist nach oben, 30 Tage später war es höchstens ein Münzwurf.</li><li><b>Kleinere Rückgänge</b> von 5 bis 12 % brachten keinen klaren Vorteil. Dafür gibt es nur die Vorwarnung ab 10 %. Aus ihr wurde bis zum nächsten Abend in 31 von 100 Fällen ein Kaufkurs.</li></ul>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Das sind wenige Fälle, die Zukunft kann anders sein. Keine Garantie, keine Anlageberatung.</p></details>
+</div>
+</section>
+<dialog id="crDlg" aria-labelledby="crDt"></dialog>
+
 
 <section id="trend">
 <style>
@@ -578,6 +627,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <label class="chk"><input type="checkbox" data-n="report"> <span><b>Daily Update</b> jeden Tag um <select id="ntfHour" aria-label="Uhrzeit Daily Update" style="min-height:34px;padding:0 6px"></select> Uhr: was heute zu tun ist</span></label>
 <label class="chk"><input type="checkbox" data-n="eve"> <span><b>Abend-Update</b> jeden Tag um <select id="ntfEve" aria-label="Uhrzeit Abend-Update" style="min-height:34px;padding:0 6px"></select> Uhr: Ausblick auf morgen und Check deiner Trades</span></label>
 <label class="chk"><input type="checkbox" data-n="mine"> <span><b>Meine Trades:</b> gleich melden, wenn Stop oder Ziel erreicht ist</span></label>
+<label class="chk"><input type="checkbox" data-n="crash"> <span><b>Flash Crash:</b> Vorwarnung und Kaufkurse sofort melden, geprüft wird jede Minute</span></label>
 <label class="chk"><input type="checkbox" data-n="lt"> Monatscheck (Trendregel) im ersten Daily Update des Monats</label>
 </div>
 <style>.chk{display:flex!important;gap:10px;align-items:center;font-weight:400!important;min-height:36px}.chk input{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--long)}</style>
@@ -597,7 +647,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.8"></script>
+<script src="logic.js?v=2026-12-23.9"></script>
 
 <script>
 {
@@ -631,7 +681,7 @@ if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
 S.synced = store.get('synced', !!(S.srv.url && S.srv.key)); // schon einmal mit diesem Server abgeglichen?
-const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true };
+const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true, crash: true };
 S.notifyCfg = { ...NTF_DEF, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
 S.updated = store.get('updated', 0);
 S.remote = null;
@@ -654,14 +704,14 @@ const mark = key => { S.last[key] = Date.now(); };
 
 // ---------- Laden ----------
 async function loadTickers() {
-  const syms = [...S.wl.map(s => s + 'USDT'), 'EURUSDT'];
+  const syms = [...new Set([...S.wl, ...crashSyms()])].map(s => s + 'USDT').concat('EURUSDT');
   let n = 0;
   try {
     const arr = await getJSON(`${BIN}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`);
     const want = new Set(S.wl.map(x => x + 'USDT'));
     arr.forEach(t => { S.tick[t.symbol] = t; if (want.has(t.symbol)) n++; });
   } catch (e) {
-    await Promise.all(syms.map(async s => { try { S.tick[s] = await getJSON(`${BIN}/ticker/24hr?symbol=${s}`); if (s !== 'EURUSDT') n++; } catch (_) {} }));
+    await Promise.all(syms.map(async s => { try { S.tick[s] = await getJSON(`${BIN}/ticker/24hr?symbol=${s}`); if (S.wl.includes(s.replace(/USDT$/, ''))) n++; } catch (_) {} }));
   }
   if (S.tick.EURUSDT) S.eur = +S.tick.EURUSDT.lastPrice;
   if (n) mark('tick');
@@ -993,7 +1043,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { renderHero(); renderTrades(); renderOut(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { renderHero(); renderTrades(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1049,7 +1099,7 @@ async function pull(quiet) {
     setStatus('Server (Cloudflare)', false, e.message);
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
-  renderStatus(); renderLog(); renderCtx();
+  S.pulled = true; renderStatus(); renderLog(); renderCtx(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -1360,7 +1410,7 @@ function ampCompute(sym, k) {
   const live = MR.rateAt(P, n - 1, { fg: a.kind === 'Krypto' && S.fg ? S.fg.value : null, funding: a.kind === 'Krypto' ? S.fund[sym] : undefined });
   return { P, live, state: MR.rateState(P, n - 2), price: k[n - 1].c, chg24: k[n - 2] ? k[n - 1].c / k[n - 2].c - 1 : null, t: Date.now() };
 }
-function outCompute(sym, k) { const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
+function outCompute(sym, k) { if (MR.CRASH.f[sym]) { const d0 = Math.floor(Date.now() / 864e5) * 864e5; S.cref[sym] = k.filter(x => x.t < d0).slice(-90).reduce((r, x) => MR.crashRef(r, x.c), null); } const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
 async function loadAmp(force) {
   if (!force && Date.now() - S.ampT < 5 * 60e3) return;
   S.ampT = Date.now();
@@ -1492,6 +1542,89 @@ function renderOut() {
   const fc = S.remote && S.remote.fc;
   $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
 }
+// ---------- Falls es crasht ----------
+S.cref = {}; S.crSeen = store.get('crSeen', {}); S.pulled = false;
+const crashSyms = () => ['BTC', ...MR.LT.filter(a => a.sym !== 'BTC' && S.spot.w[a.sym] > 0).map(a => a.sym)];
+const crashOn = () => S.zone.BTC && (S.zone.BTC.zone === 'buy' || S.zone.BTC.zone === 'strong');
+// Kurs für die Order: in Dollar, bei Euro-Anzeige zusätzlich ungefähr in Euro
+const euroPx = p => eurOn() ? '≈ ' + MR.pxT(MR.tick(toCur(p))).replace(/\s*\$$/, '') + '\u00a0€' : '';
+const crPx = p => usdPx(p) + (eurOn() ? ` (${euroPx(p)})` : '');
+// Bezugskurse: mit Server die vom letzten Abend, sonst aus den fertigen Tageskursen
+function crashInfo() {
+  const now = Date.now(), rm = S.remote && S.remote.crash, srv = srvOn() && !!(rm && rm.R && rm.R.BTC > 0 && now - rm.t < 3 * 864e5), R = srv ? { ...S.cref, ...rm.R } : S.cref, q = {}, old = !S.last.tick || now - S.last.tick > 5 * 6e4;
+  for (const s of crashSyms()) { const tk = S.tick[s + 'USDT'], d = S.lt.data[s], p = tk && +tk.lastPrice > 0 ? +tk.lastPrice : d && d.price > 0 ? d.price : 0; if (p) q[s] = p; }
+  return { now, srv, rm, R, q, old, X: MR.crashNow(R, q, crashSyms()), P: MR.crashPlan(S.spot, R) };
+}
+const crName = s => MR.ltAsset(s).name, crPct = x => MR.de(Math.abs(x) * 100, 0) + ' %', crSg = x => (Math.round(x * 100) === 0 ? '±' : x > 0 ? '+' : '−') + crPct(x);
+function renderCrash() {
+  const I = crashInfo(), { X, P, R } = I, box = $('crBox'), top = $('tdCrash'), wait = srvOn() && !S.pulled;
+  if ($('crCash') !== document.activeElement) $('crCash').value = S.spot.crash > 0 ? Math.round(fromUsd(S.spot.crash)) : '';
+  $('crCur').textContent = eurOn() ? 'EUR' : 'USD';
+  if (!X || wait) { top.hidden = true; box.className = 'crs'; box.innerHTML = `<b>${S.ampDone && !wait ? 'Die Kurse sind gerade nicht erreichbar' : 'Kaufkurse werden geladen …'}</b>`; $('crTbl').innerHTML = ''; $('crNote').textContent = ''; return; }
+  const L = MR.crashLevels('BTC', R.BTC), b = X.list[0], buyN = X.list.filter(x => x.wide && x.n >= 1), solo = X.list.filter(x => !x.wide && x.n >= 1), up = x => x.chg >= 0;
+  const T = {
+    calm: ['green', X.drop >= 0.05 ? `Bitcoin fällt, aber kein Crash: −${crPct(X.drop)}` : 'Ruhig, nichts zu tun', `Bitcoin steht bei ${crPx(b.p)}. Der erste Kaufkurs ist ${crPx(L.lv[0])}, dafür müsste er noch ${crPct(X.gap)} fallen.`],
+    pre: ['yellow', `Bitcoin fällt schnell: −${crPct(X.drop)}`, `Noch nicht kaufen, nur vorbereiten: Liegt genug Guthaben auf dem Spot-Konto? Sind die Limit-Orders eingestellt? Bis zum ersten Kaufkurs ${crPx(L.lv[0])} fehlen noch ${crPct(X.gap)}.`],
+    buy: ['red', 'Flash Crash: Kaufkurs erreicht', `Bitcoin steht bei ${crPx(b.p)}, ${crPct(X.drop)} unter dem Abendkurs. Erreicht: ${buyN.map(x => `${crName(x.s)} Teil ${x.n > 1 ? '1 bis ' + x.n : 1}`).join(', ')}. ${crashOn() ? 'Gerade ist Kaufzone, gekaufte Teile also behalten.' : 'Es ist keine Kaufzone, gekaufte Teile also nach 3 Tagen wieder verkaufen.'}`],
+    solo: ['yellow', `Nur ${solo.map(x => crName(x.s)).join(' und ')} stürzt ab`, 'Bitcoin hält sich. Nicht automatisch kaufen: Dahinter steckt meist eine eigene schlechte Nachricht. Hast du dort eine Limit-Order, nimm sie vorerst heraus.']
+  }[X.code];
+  box.className = 'crs ' + T[0];
+  const at = x => (Math.max(0, Math.min(26.6, x)) / 27 * 100).toFixed(1);
+  box.innerHTML = `<b>${esc(T[1])}</b><p>${esc(T[2])}</p><div class="crb" role="img" aria-label="Bitcoin liegt ${crPct(X.drop)} ${up(b) ? 'über' : 'unter'} dem Abendkurs. Kaufkurse bei 15, 20 und 25 Prozent darunter."><u style="left:${Math.max(0.6, +at(X.drop * 100))}%"></u></div><div class="crt" aria-hidden="true"><span><b>${X.drop < 0.05 ? 'jetzt' : ''}</b>${X.drop < 0.05 ? crSg(b.chg) : ''}</span>${[[10, 'Warnung'], [15, 'Teil 1'], [20, 'Teil 2'], [25, 'Teil 3']].map(([x, t]) => `<span style="left:${at(x)}%"><b>${t}</b>−${x} %</span>`).join('')}</div>`;
+  top.hidden = X.code === 'calm'; top.className = 'crs ' + T[0]; if (!top.hidden) top.innerHTML = `<b>${esc(T[1])}</b><p>${X.code === 'buy' ? `Erreicht: ${esc(buyN.map(x => `${crName(x.s)} Teil ${x.n > 1 ? '1 bis ' + x.n : 1}`).join(', '))}. Das gilt nur für deine Crash-Kasse, die Ampel darunter gilt für normale Nachkäufe.` : X.code === 'pre' ? `Noch nicht kaufen, nur vorbereiten. Erster Kaufkurs: ${esc(crPx(L.lv[0]))}.` : 'Nicht automatisch kaufen, zuerst den Grund prüfen.'} <a href="#crash" style="white-space:nowrap">Was tun?</a></p>`;
+  $('crTbl').innerHTML = `<table class="crx"><thead><tr><th scope="col">Wert</th>${[1, 2, 3].map(i => `<th scope="col">Teil ${i}</th>`).join('')}</tr></thead><tbody>${P.rows.map(r => { const x = X.list.find(y => y.s === r.sym), n = x && x.wide ? x.n : 0; return `<tr><th scope="row"><b>${esc(r.name)}</b><small>${r.amt > 0 ? 'je ' + esc(money0(r.amt)) : P.cash > 0 ? 'kein Betrag' : ''}</small></th>${r.parts.length ? r.parts.map((p, i) => `<td${n >= i + 1 ? ' class="hit"' : ''}><b>${esc(usdPx(p.p))}</b>${eurOn() ? `<small>${esc(euroPx(p.p))}</small>` : ''}<small class="on">${n >= i + 1 ? 'erreicht' : `−${p.pct} %`}</small></td>`).join('') : '<td colspan="3" class="mute">lädt …</td>'}</tr>`; }).join('')}</tbody></table>`;
+  const none = P.cash > 0 ? P.rows.filter(r => !(r.amt > 0)).map(r => r.name) : [];
+  $('crNote').textContent = `Gerechnet ab dem Kurs ${I.srv ? 'vom Abend' : 'zum Tagesschluss'}: Bitcoin ${usdPx(R.BTC)}. Er wird erst neu gesetzt, wenn sich der Kurs um mehr als 5 % entfernt hat, damit du nicht ständig umstellen musst.${none.length ? ` Für ${none.join(', ')} wäre der Betrag unter 10 $. So kleine Orders nimmt kaum eine Börse an, der Anteil geht deshalb an ${P.rows.filter(r => r.amt > 0).sort((a, c) => c.amt - a.amt)[0].name}.` : ''}`;
+  const seen = {}, log = ((I.srv && I.rm.log) || []).filter(h => { const k = h.s + h.n + h.t; return I.now - h.t < 60 * 864e5 && !seen[k] && (seen[k] = 1); }).slice(0, 6), lg = $('crLog'); lg.hidden = !log.length;
+  if (log.length) lg.innerHTML = `<h3>Letzte Alarme</h3><ul class="cra">${log.map(h => { const w = MR.crashFollow(h, I.q[h.s], crashOn(), I.now); return `<li><b>${esc(crName(h.s))} Teil ${h.n}</b> bei ${esc(usdPx(h.lv))}, ${esc(new Date(h.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }))} ${esc(timeStr(h.t))} Uhr${w.chg != null ? `, seither <span class="${cls(w.chg)}">${MR.sg(w.chg * 100, 1)} %</span>` : ''}. ${w.code === 'sell' && w.d > 7 ? 'Laut Plan nach 3 Tagen verkauft.' : esc(w.text)}</li>`; }).join('')}</ul>`;
+}
+// Fenster mit der fertigen Kaufliste. fresh = [{ s, n, was }]
+function crashDlg(fresh, probe) {
+  const I = crashInfo(), D = $('crDlg'); if (!I.X || !D.showModal) return false;
+  const q = probe ? { ...I.q, BTC: MR.crashLevels('BTC', I.R.BTC).lv[0] * 0.998 } : I.q, B = MR.crashBuys(I.P, fresh, q), drop = 1 - q.BTC / I.R.BTC, late = b => !b.none && q[b.s] > b.lim;
+  const next = B.filter(b => b.next && b.next.length).map(b => `${b.name} ${b.next.map(usdPx).join(' und ')}`), all = B.filter(b => !b.none).length > 0 && B.filter(b => !b.none).every(late);
+  const steps = [...(all ? ['Nicht mehr nachkaufen, auch wenn es schwerfällt.', 'Hattest du dort eine Limit-Order? Dann wurde sie wahrscheinlich ausgeführt. Schau bei deiner Börse nach.'] : ['Nur Spot, kein Hebel. Limit-Order statt „Market“.', 'Steht der Kurs schon über deinem Höchstpreis, nicht hinterherlaufen.']), ...(next.length ? [`Nächste Limit-Orders einstellen: ${next.join(', ')}.`] : []), crashOn() ? 'Danach: behalten, Bitcoin ist in der Kaufzone.' : 'Danach: nach 3 Tagen wieder verkaufen, es ist keine Kaufzone.'];
+  D.innerHTML = `<div class="crd">${probe ? '<p class="small c-yellow" style="margin:0 0 8px;font-weight:600">Probe-Alarm, kein echter Crash. So sieht es im Ernstfall aus:</p>' : ''}<h2 id="crDt">Flash Crash: Kaufkurs ${all ? 'war erreicht' : 'erreicht'}</h2><p>Bitcoin ${esc(crPx(q.BTC))}, ${crPct(drop)} ${drop >= 0 ? 'unter' : 'über'} dem Abendkurs.</p><h3>${all ? 'Schon wieder zu teuer' : 'Jetzt kaufen'}</h3>${B.map(b => b.none ? `<div class="it"><b>${esc(b.name)}</b>: steht nicht in deinem Plan</div>` : `<div class="it"><b>${esc(b.name)}, ${esc(b.part)}</b>${late(b) ? `<div class="small">Der Kurs steht schon bei ${esc(usdPx(q[b.s]))}, höchstens ${esc(usdPx(b.lim))} wären in Ordnung.${all ? '' : ' Nicht hinterherlaufen.'}</div>` : `<span class="num">${b.amt > 0 ? esc(money0(b.amt)) : I.P.cash > 0 ? 'Betrag zu klein' : b.k > 1 ? b.k + ' Drittel deiner Crash-Kasse' : 'Ein Drittel deiner Crash-Kasse'}</span><div class="small">Höchstens ${esc(crPx(b.lim))} bezahlen${b.qty ? `, das sind rund ${esc(qf(+b.qty.toPrecision(3)))} ${esc(b.s)}` : ''}</div>`}</div>`).join('')}<h3>So gehst du vor</h3><ol class="small">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="small mute">Kann weiter fallen. Keine Garantie, keine Anlageberatung.</p><div class="btnrow"><button type="button" class="btnp" data-x="1">Verstanden</button><button type="button" data-x="2">Alle Kaufkurse ansehen</button></div></div>`;
+  if (!D.open) D.showModal(); D.scrollTop = 0;
+  if (!probe) { crashRing(); document.title = '⚡ Flash Crash! Market Radar'; }
+  if (!probe && S.notify && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('Market Radar: Flash Crash', { body: B.filter(b => !b.none).map(b => `${b.name}, ${b.part}: höchstens ${usdPx(b.lim)}`).join('\n') }); } catch (e) {} }
+  return true;
+}
+// Ton und Vibration, soweit das Gerät es erlaubt
+function crashRing() {
+  try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
+  try {
+    const A = new (window.AudioContext || window.webkitAudioContext)(), g = A.createGain(); g.connect(A.destination); g.gain.value = 0.0001;
+    for (let i = 0; i < 6; i++) { const o = A.createOscillator(), t = A.currentTime + i * 0.28; o.frequency.value = i % 2 ? 660 : 880; o.connect(g); o.start(t); o.stop(t + 0.2); }
+    g.gain.exponentialRampToValueAtTime(0.25, A.currentTime + 0.03); setTimeout(() => { try { A.close(); } catch (e) {} }, 2500);
+  } catch (e) {}
+}
+// Prüft nach jeder Kursabfrage, ob eine neue Stufe erreicht ist. Mit Server zählen auch dessen Alarme der letzten 12 Stunden
+function crashCheck() {
+  if (S.notifyCfg.crash === false || (srvOn() && !S.pulled)) return;
+  const I = crashInfo(); if (!I.X) return; const fresh = [], solo = []; let pre = false, ch = false;
+  for (const x of I.X.list) {
+    const h = I.srv && I.rm.hit && I.rm.hit[x.s], hn = h && h.ref === x.ref && !h.solo && I.now - h.t < 12 * 36e5 ? h.n : 0, n = Math.max(I.old ? 0 : x.n, hn), wide = x.wide || hn >= 1, o = S.crSeen[x.s], was = o && o.ref === x.ref && !(o.solo && wide) ? o.n : 0;
+    if ((x.s !== 'BTC' && n < 1) || n <= was) continue;
+    S.crSeen[x.s] = { ref: x.ref, n, t: I.now, ...(wide ? {} : { solo: true }) }; ch = true;
+    if (!wide) solo.push(x); else if (n < 1) pre = true; else fresh.push({ s: x.s, n, was: Math.floor(was) });
+  }
+  if (!ch) return; store.set('crSeen', S.crSeen);
+  if (fresh.length) { if (!crashDlg(fresh)) toast('Flash Crash: Kaufkurs erreicht', fresh.map(f => `${crName(f.s)} Teil ${f.n}`).join(', ') + '. Details bei „Falls es crasht“.'); }
+  else if (pre) toast(`Bitcoin fällt schnell: −${crPct(I.X.drop)}`, 'Noch nicht kaufen, nur vorbereiten. Details bei „Falls es crasht“.');
+  else if (solo.length) toast(`Nur ${solo.map(x => crName(x.s)).join(' und ')} stürzt ab`, 'Nicht automatisch kaufen. Details bei „Falls es crasht“.');
+}
+$('crDlg').addEventListener('close', () => { document.title = 'Market Radar'; });
+$('crDlg').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b && e.target !== $('crDlg')) return; $('crDlg').close(); if (b && b.dataset.x === '2') $('crash').scrollIntoView({ block: 'start' }); });
+$('crCash').addEventListener('input', e => { S.spot.crash = Math.max(0, toUsd(+e.target.value || 0)); S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); touched(); renderCrash(); $('crSaved').textContent = !(S.spot.crash > 0) ? '' : srvOn() ? 'Gespeichert. Telegram kennt die Beträge auch.' : 'Gespeichert. Damit auch Telegram die Beträge kennt, verbinde die App unten bei „Einstellungen“ mit deinem Server.'; });
+$('crTest').addEventListener('click', async () => {
+  const M = t => { $('crMsg').textContent = t; }, pop = () => crashDlg([{ s: crashInfo().P.rows.some(r => r.sym === 'BTC') ? 'BTC' : crashInfo().P.rows[0].sym, n: 1, was: 0 }], true);
+  if (!srvOn()) { M('Das Fenster hier geht. Für Telegram verbinde die App unten bei „Einstellungen“ mit deinem Server.'); pop(); return; }
+  $('crTest').disabled = true; M('Wird gesendet …');
+  try { await api('/api/crash/test', 'POST'); M('Gesendet. Schau jetzt in Telegram nach.'); pop(); } catch (e) { M('Nicht gesendet: ' + e.message); }
+  $('crTest').disabled = false;
+});
+
 function gaugeSvg(v) {
   const cx = 110, cy = 100, r = 84, ang = x => Math.PI * (1 - (x + 1) / 2), pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
   const seg = (a, b, col) => { const [x0, y0] = pt(a, r), [x1, y1] = pt(b, r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="16" fill="none"/>`; };
@@ -1630,7 +1763,7 @@ function todayCtx() {
   return { now, block, warn, done: !!ct && S.spot.done === ct };
 }
 function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if (msg != null && $(el)) $(el).textContent = msg; }
-function renderSpot() { renderToday(); renderTrades(); renderOut(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
+function renderSpot() { renderToday(); renderTrades(); renderOut(); renderCrash(); renderTrend(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Ampel: Spot kaufen heute? ----------
 // Text zur Kaufzone in einfachen Worten
@@ -1928,7 +2061,7 @@ async function refreshAll(full) {
     if (full || due('glob', 5)) jobs.push(loadGlobal());
     if (full || due('fut', 5)) jobs.push(loadFutures());
     await Promise.allSettled(jobs);
-    computeAll(); renderAll(); checkAlerts(); logSignals(); renderLog();
+    computeAll(); renderAll(); checkAlerts(); crashCheck(); logSignals(); renderLog();
     stamp(); loadLt(full);
   } finally { busy = false; }
   if (S.again) { S.again = false; return refreshAll(false); }
