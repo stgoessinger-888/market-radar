@@ -23,6 +23,7 @@ Kein Trading-Bot und keine Anlageberatung – die App hilft bei der Entscheidung
 - Richtung des nächsten Tages: Ampel 2023 bis 2026 zu 50 % richtig (`dir.js`).
 - Rund 5.000 Trades abends angepasst (`manage.js`): Alles schließen war am schlechtesten, Nachziehen und Einstand ungefähr neutral, halbe Position früh verkaufen kostete Gewinn. 1-Std.-Signale nach Kosten im Minus, 4-Std.-Signale leicht im Plus.
 - Trend-Trades: Stop zum Tagesschluss 1,35 R je Trade, feste Stop-Order 0,81 R (`trstop.js`).
+- Tagesverlauf: Werktags zwischen 15 und 18 Uhr (Wien) doppelt so viel Bewegung wie zwischen 5 und 14 Uhr, an US-Feiertagen fällt dieser Schub weg (`tagesverlauf.js`).
 - US-Termine: In den zwei Stunden um CPI 1,8-mal, Fed 2,1-mal, NFP 1,4-mal, PCE 1,2-mal so viel Bewegung wie sonst (`ev7.js`).
 
 Die Tests dazu liegen in `tests/research` (Tageskurse von Coin Metrics, github.com/coinmetrics/data, als CSV nach `tests/research/data` legen und in `tests/research` mit `node` starten; für die Tests zu Ausblick und Trades `btc_1h.csv` und `btc_1d.csv` mit Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen aus den Minutendaten von github.com/ff137/bitstamp-btcusd-minute-data). Vergangene Ergebnisse sind keine Garantie.

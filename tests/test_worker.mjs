@@ -14,7 +14,7 @@ function monthly(sym, lim) { const d = new Date(clock), rows = []; let p = 100;
     p = p * (1 + (sym === 'ETH' ? -0.03 : 0.025) + 0.02 * rnd()); rows.push([t, String(o), String(Math.max(o, p) * 1.03), String(Math.min(o, p) * 0.97), String(p), '1000', ct]); }
   return rows; }
 // Bärenmarkt für den Test der Kaufzone: 2000 Tage seitwärts, dann 200 Tage deutlich gefallen
-let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = [];
+let bear = false, cmDown = false, dayDown = false, tgBad = 0, tgQueue = []; const cmdSet = [];
 // Zusammenhängender Kursverlauf in Stunden (für Abend-Update und Prognose-Kontrolle): Tages- und Stundenkerzen passen zueinander
 let mkt = false; const H0 = Date.UTC(2024, 5, 1), PATH = {};
 function hours(sym) { if (PATH[sym]) return PATH[sym]; let q = [...sym].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647, p = { BTC: 60000, ETH: 3000, SOL: 100, XRP: 1, PAXG: 3000 }[sym] || 50; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5), v = sym === 'PAXG' ? 0.004 : 0.012, a = [];
@@ -45,6 +45,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (u.pathname.endsWith('/getUpdates') && tgQueue.length) return res({ ok: true, result: tgQueue.splice(0).map((text, i) => ({ update_id: 100 + calls + i, message: { chat: { id: 42, type: 'private' }, from: { first_name: 'Stefan' }, text } })) });
     if (u.pathname.endsWith('/getUpdates')) return res({ ok: true, result: calls < 5 ? [{ update_id: 7, message: { chat: { id: 42, type: 'private' }, from: { first_name: 'Stefan' }, text: '/start' } }] : [] });
     if (u.pathname.endsWith('/getMe')) return res({ ok: true, result: { username: 'stefan_radar_bot' } });
+    if (u.pathname.endsWith('/setMyCommands')) { cmdSet.push(JSON.parse(init.body).commands.map(c => c.command).join()); return res({ ok: true, result: true }); }
     if (u.pathname.endsWith('/sendMessage')) { const m = JSON.parse(init.body); if (tgBad && (tgBad === 2 || m.parse_mode)) return res({ ok: false, description: 'Bad Request' }, 400); sent.push(m); return res({ ok: true }); }
   }
   const t = new Date((mkt ? clock : NOW) - 3600e3).toUTCString();
@@ -63,7 +64,8 @@ ok(st.coins.length === 8 && st.coins.every(c => c.code), 'Alle 8 Werte bewertet 
 ok(st.budget <= 48, 'Anfrage-Limit von Cloudflare (50) eingehalten');
 ok(JSON.parse(store.get('tg')).owner.id === 42, 'Telegram: erstes /start verbindet den Besitzer');
 ok(sent.some(m => /verbunden/.test(m.text)), 'Telegram: Begrüßung gesendet');
-const daily1 = sent.find(m => /Daily Update/.test(m.text));
+ok(cmdSet.join('|') === 'ausblick,status,hilfe' && JSON.parse(store.get('tg')).cmds === 3, 'Telegram-Menü mit den Befehlen, nur einmal eingerichtet');
+const daily1 = sent.find(m => /Daily Update ·/.test(m.text));
 console.log('  ' + (daily1 ? daily1.text : 'kein Daily Update').split('\n').join('\n  '));
 ok(daily1 && /Heute zu tun/.test(daily1.text) && /Bitcoin/.test(daily1.text) && /US-Inflation|keine wichtigen US-Termine/.test(daily1.text) && /Markt/.test(daily1.text), 'Daily Update ab 7 Uhr Wiener Zeit: To-do, Bitcoin, Termine, Markt');
 const logA = JSON.parse(store.get('log') || '[]');

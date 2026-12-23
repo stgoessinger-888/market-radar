@@ -844,6 +844,16 @@ const MR = (() => {
     return L.filter(e => e.t >= from && e.t < to).sort((a, b) => a.t - b.t);
   }
 
+  // Üblicher Tagesverlauf bei Bitcoin, gemessen an 996 Werktagen und 40 US-Feiertagen (2023 bis Dez. 2026), Bewegung je Stunde gegen den Werktags-Schnitt:
+  // 5 bis 14 Uhr 0,77-mal, 15 bis 18 Uhr 1,55-mal, danach 1,1-mal. Sind die US-Börsen zu, 15 bis 18 Uhr nur 0,94-mal. Wochenende rund 40 % weniger als unter der Woche
+  function dayPlan(t) {
+    const P = (x, o) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna', ...o }).format(new Date(x)), d = P(t, { year: 'numeric', month: '2-digit', day: '2-digit' }), wd = P(t, { weekday: 'short' }).slice(0, 2), h = x => +P(x, { hour: '2-digit', hour12: false }).replace(/\D/g, '') % 24;
+    if (['Sa', 'Su'].includes(wd)) return { kind: 'we', text: 'Am Wochenende bewegt sich Bitcoin meist rund 40 % weniger als unter der Woche, am ehesten noch am Abend.' };
+    const a = h(et(d, 9, 0)), b = h(et(d, 12, 0));
+    if (US_CLOSED[d]) return { kind: 'zu', text: `Die US-Börsen sind zu. Der übliche Schub zwischen ${a} und ${b} Uhr fällt dann meist weg, der Tag verläuft ruhiger.` };
+    return { kind: 'wt', text: `Bis ${a - 1} Uhr ist es meist ruhig. Am lebhaftesten wird es zwischen ${a} und ${b} Uhr, wenn die US-Börsen öffnen: Da bewegt sich Bitcoin im Schnitt doppelt so stark wie am Vormittag.` };
+  }
+
   // ---------- Ausblick: Wie weit kann es bis morgen gehen? ----------
   // Stärke = Mischung der Tagesspannen (letzter Tag, 5, 22 und 90 Tage) mal Wochentag. Die Spanne kommt aus den eigenen letzten 700 Tagen:
   // Wie weit ging es am Tag danach nach unten und nach oben, gemessen an dieser Stärke?
@@ -1443,6 +1453,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, dayPlan, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

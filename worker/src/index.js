@@ -33,7 +33,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.3';
+const VERSION = '2026-12-23.4';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -167,11 +167,14 @@ async function tgSend(B, env, chat, text) {
     try { return !!(await post({ text: text.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') })).ok; } catch (e2) { return false; }
   }
 }
+// Befehle, die Telegram im Menü neben dem Textfeld anzeigt
+const CMDS = [['ausblick', 'Abend-Update sofort: Prognose und Check deiner Trades'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was die Nachrichten bedeuten']];
 async function tgPoll(B, env, tg, state) {
   if (!env.TELEGRAM_TOKEN) return { changed: false, error: 'Kein Telegram-Schlüssel hinterlegt' };
   let changed = false, ask = null;
   const j = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?offset=${(tg.offset || 0) + 1}&timeout=0&allowed_updates=%5B%22message%22%5D`);
   if (!tg.bot) { try { const me = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getMe`); tg.bot = me.result && me.result.username; changed = true; } catch (e) {} }
+  if (tg.cmds !== CMDS.length) { tg.cmds = CMDS.length; changed = true; try { await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/setMyCommands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commands: CMDS.map(([command, description]) => ({ command, description })) }) }); } catch (e) {} }
   for (const u of j.result || []) {
     tg.offset = Math.max(tg.offset || 0, u.update_id); changed = true;
     const m = u.message; if (!m || !m.chat || m.chat.type !== 'private' || typeof m.text !== 'string') continue;
@@ -179,7 +182,7 @@ async function tgPoll(B, env, tg, state) {
     const name = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ') || 'du';
     if (!tg.owner && cmd === '/start') {
       tg.owner = { id: m.chat.id, name, since: Date.now() };
-      await tgSend(B, env, m.chat.id, `👋 Hallo ${esc(name)}, Market Radar ist jetzt mit deinem Telegram verbunden.\n\nDu bekommst hier neue Signale, Hinweise vor wichtigen US-Terminen, Risikomeldungen und morgens einen kurzen Marktbericht.\n\nBefehle: /status für die aktuelle Lage, /hilfe für Erklärungen.`);
+      await tgSend(B, env, m.chat.id, `👋 Hallo ${esc(name)}, Market Radar ist jetzt mit deinem Telegram verbunden.\n\nDu bekommst hier neue Signale, Hinweise vor wichtigen US-Terminen, Risikomeldungen, jeden Morgen das Daily Update und jeden Abend den Ausblick auf morgen.\n\nBefehle: /status für die aktuelle Lage, /ausblick für das Abend-Update, /hilfe für Erklärungen.`);
       continue;
     }
     if (!tg.owner || m.chat.id !== tg.owner.id) { await tgSend(B, env, m.chat.id, 'Dieser Bot ist privat.'); continue; }
@@ -213,7 +216,7 @@ function helpText() {
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
-    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
+    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort (kommt innerhalb von 15 Minuten)', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
 }
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
@@ -468,9 +471,9 @@ function eveText(o) {
   if (b) {
     const up = a && MR.UP_NEXT[a.live.verdict.code];
     if (up) L.push(`Richtung: ${up[0] >= 47 && up[0] <= 53 ? 'offen' : up[0] > 53 ? 'leicht aufwärts' : 'leicht abwärts'}. Die Ampel für Bitcoin steht auf „${esc(a.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.`);
+    L.push(`Üblicher Verlauf: ${esc(MR.dayPlan(tom).text)}`);
     L.push(`Unter ${K(b.lo, b.price)} $ wäre der Tag ungewöhnlich schwach, über ${K(b.hi, b.price)} $ ungewöhnlich stark. Dann nicht hinterherlaufen und Stops stehen lassen.`);
     L.push(`In 7 Tagen (80 %): Bitcoin zwischen ${K(b.lo7, b.price)} und ${K(b.hi7, b.price)} $.`);
-    if (b.wdf < 0.8) L.push(`${esc(wdT)} ist meist ein ruhiger Tag, die Spannen sind deshalb kleiner.`);
   }
 
   // 3. Termine

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.3">
+<meta name="mr-version" content="2026-12-23.4">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -145,6 +145,7 @@ body[data-view=easy] .pro{display:none!important}
 <div class="head"><h2>Ausblick bis morgen</h2><p>So weit bewegt sich der Kurs in 24 Stunden üblicherweise. Mit rund 80 % Wahrscheinlichkeit bleibt er im blauen Bereich, der Strich ist der Kurs jetzt. Der ganze Balken gilt für 7 Tage.</p></div>
 <div id="fcList"></div>
 <p id="fcDir" style="max-width:76ch"></p>
+<p id="fcDay" style="max-width:76ch"></p>
 <div class="fc2"><div><h3>Was ansteht</h3><ul id="fcEv"></ul></div><div><h3>Wichtigste Nachrichten</h3><ul id="fcNews"></ul></div></div>
 <details class="trd"><summary>Wie gut sind diese Prognosen?</summary>
 <p class="small" style="max-width:76ch;margin-top:0"><b>Wie weit:</b> gut vorhersagbar. An 3.637&nbsp;Abenden (Bitcoin, 2017 bis Dezember 2026) blieb der Kurs in 81 von 100 Fällen volle 24 Stunden im Bereich, in jedem Jahr zwischen 77 und 84. Auch die Chance, dass ein Stop erreicht wird, passte: vorhergesagt 15&nbsp;%, eingetreten 15&nbsp;%; vorhergesagt 35&nbsp;%, eingetreten 37&nbsp;%.</p>
@@ -595,7 +596,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.3"></script>
+<script src="logic.js?v=2026-12-23.4"></script>
 
 <script>
 {
@@ -1466,10 +1467,12 @@ function renderOut() {
   $('fcList').innerHTML = rows.length ? rows.map(([a, O]) => { const K = x => MR.kurz(x, O.price), w = O.hi7 - O.lo7, pos = v => Math.max(0, Math.min(100, (v - O.lo7) / w * 100)).toFixed(1); return `<div class="fcr"><div><b>${esc(a.name)}</b> <span class="mute">${K(O.price)} $</span></div><div class="fcb" role="img" aria-label="Bereich bis morgen ${K(O.lo)} bis ${K(O.hi)} Dollar"><i style="left:${pos(O.lo)}%;right:${(100 - pos(O.hi)).toFixed(1)}%"></i><u style="left:${pos(O.price)}%"></u></div><div class="rg">${K(O.lo)} bis ${K(O.hi)} $<div class="small mute" style="font-weight:400">7 Tage: ${K(O.lo7)} bis ${K(O.hi7)} $</div></div></div>`; }).join('') : '<p class="mute">Tageskurse werden geladen …</p>';
   const A = S.amp.BTC, up = A && A.live && MR.UP_NEXT[A.live.verdict.code];
   $('fcDir').innerHTML = up ? `<b>Richtung: ${up[0] > 53 ? 'leicht aufwärts' : up[0] < 47 ? 'leicht abwärts' : 'offen'}.</b> Die Ampel für Bitcoin steht auf „${esc(A.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.` : '';
-  const now = Date.now(), ev = MR.agenda(now, now + 9 * 864e5), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now), D = e => new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }) + (e.day ? '' : ', ' + timeStr(e.t) + ' Uhr');
+  const hV = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hour: '2-digit', hour12: false }).format(new Date()), late = hV >= 18;
+  $('fcDay').innerHTML = `<b>Üblicher Verlauf ${late ? 'morgen' : 'heute'}:</b> ${esc(MR.dayPlan(Date.now() + (late ? 864e5 : 0)).text)}`;
+  const now = Date.now(), ago = t => { const m = Math.max(1, Math.round((now - t) / 6e4)); return m < 60 ? `vor ${m} Min.` : `vor ${Math.round(m / 60)} Std.`; }, ev = MR.agenda(now, now + 9 * 864e5), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now), D = e => new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }) + (e.day ? '' : ', ' + timeStr(e.t) + ' Uhr');
   $('fcEv').innerHTML = [...ev, ...(big ? [big] : [])].map(e => `<li><b>${esc(D(e))}</b> ${esc(e.name)}${e.impact === 'hoch' ? ' <span class="c-red small">wichtig</span>' : ''}<div class="small mute">${esc(e.text || MR.EV_INFO[e.type] || '')}</div></li>`).join('') || '<li class="mute">In den nächsten Tagen steht nichts Wichtiges an.</li>';
   const N = MR.newsTop((S.news && S.news.items) || [], now, S.trades.map(t => t.sym), 4);
-  $('fcNews').innerHTML = N.top.map(it => `<li><a href="${esc(/^https:\/\//.test(it.link || '') ? it.link : '#')}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a><div class="small mute">${esc(it.src || '')}, ${timeStr(it.t)} Uhr${it.s > 0 ? ' · <span class="up">positiv</span>' : it.s < 0 ? ' · <span class="down">negativ</span>' : ''}</div></li>`).join('') + (N.n ? `<li class="small mute">Letzte 24 Stunden: ${N.n} Meldungen, ${N.pos} positiv, ${N.neg} negativ</li>` : '<li class="mute">Keine passenden Meldungen in den letzten 24 Stunden.</li>');
+  $('fcNews').innerHTML = N.top.map(it => `<li><a href="${esc(/^https:\/\//.test(it.link || '') ? it.link : '#')}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a><div class="small mute">${esc(it.src || '')}, ${ago(it.t)}${it.s > 0 ? ' · <span class="up">positiv</span>' : it.s < 0 ? ' · <span class="down">negativ</span>' : ''}</div></li>`).join('') + (N.n ? `<li class="small mute">Letzte 24 Stunden: ${N.n} Meldungen, ${N.pos} positiv, ${N.neg} negativ</li>` : '<li class="mute">Keine passenden Meldungen in den letzten 24 Stunden.</li>');
   const fc = S.remote && S.remote.fc;
   $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
 }

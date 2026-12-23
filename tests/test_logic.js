@@ -376,6 +376,8 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const A = MR.agenda(Date.UTC(2026, 11, 23), Date.UTC(2027, 0, 9)), nm = A.map(e => e.type).join(' ');
   ok(nm === 'pce kurz opt zu zu nfp' && A[1].t === Date.UTC(2026, 11, 24, 18) && A[2].t === Date.UTC(2026, 11, 25, 8), 'Terminvorschau: PCE, früher Börsenschluss, Optionsverfall am letzten Freitag, Feiertage, Arbeitsmarkt');
   ok(MR.agenda(Date.UTC(2027, 1, 20), Date.UTC(2027, 1, 28)).some(e => e.type === 'opt' && e.t === Date.UTC(2027, 1, 26, 8)) && MR.agenda(Date.UTC(2027, 11, 28), Date.UTC(2028, 0, 1)).some(e => e.type === 'opt' && e.t === Date.UTC(2027, 11, 31, 8)), 'Optionsverfall: letzter Freitag, auch am Monatsletzten');
+  const dp = (y, m, d) => MR.dayPlan(Date.UTC(y, m - 1, d, 11));
+  ok(dp(2026, 12, 23).kind === 'wt' && /zwischen 15 und 18 Uhr/.test(dp(2026, 12, 23).text) && /zwischen 14 und 17 Uhr/.test(dp(2027, 3, 16).text) && dp(2026, 12, 25).kind === 'zu' && dp(2026, 12, 26).kind === 'we', 'Üblicher Tagesverlauf: Werktag, US-Feiertag, Wochenende, Zeitumstellung');
   // Offene Trades
   const T = MR.cleanTrades([{ sym: 'gold', dir: 1, e: 100, stop: 95, t: 5 }, { sym: 'BTCUSDT', dir: '-1', e: '200', stop: 'x', target: -3 }, { sym: 'ETH' }, null, { sym: 'SOL', e: 50, dir: 1, stop: 48, s0: 45, src: 'trend', id: 'a<b>' }]);
   ok(T.length === 3 && T[0].sym === 'PAXG' && T[0].s0 === 95 && T[1].dir === -1 && T[1].stop === null && T[1].target === null && T[2].s0 === 45 && T[2].id === 'ab', 'Offene Trades werden bereinigt (Gold = PAXG, falsche Werte raus)');
