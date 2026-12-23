@@ -271,7 +271,7 @@ const MR = (() => {
   const NFP = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'];
   const FOMC = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'];
   // PCE-Inflation (Lieblingsmaß der Fed), oft zusammen mit dem BIP; Quelle: Terminplan des BEA
-  const PCE = ['2026-12-23', '2027-01-28', '2027-02-25', '2027-05-27', '2027-08-25', '2027-09-30', '2027-10-28', '2027-12-22'];
+  const PCE = ['2026-12-23', '2027-01-28', '2027-02-25', '2027-03-31', '2027-04-29', '2027-05-27', '2027-07-29', '2027-08-25', '2027-09-30', '2027-10-28', '2027-12-22'];
   const EV_INFO = {
     pce: 'Inflationsmaß, auf das die Fed am meisten schaut, dazu oft Wirtschaftswachstum. Höher als erwartet ist kurzfristig oft schlecht für Krypto und Gold. Bewegt meist weniger als CPI oder Fed.',
     cpi: 'Verbraucherpreise. Höher als erwartet heißt meist länger hohe Zinsen und ist kurzfristig oft schlecht für Krypto und Gold.',
@@ -827,6 +827,128 @@ const MR = (() => {
     return { entry: fresh.slice(0, free), skip: fresh.slice(free), exit: A.filter(x => x.code === 'exit'), open, near: A.filter(x => x.code === 'out' && x.dist > -0.05 && x.up200 && (x.sym === 'PAXG' || x.btcUp)).sort((a, b) => b.dist - a.dist), all: A, btcUp, n: A.length };
   }
 
+  // ---------- Terminvorschau ----------
+  // Handelskalender der NYSE: Feiertage und verkürzte Tage (Schluss 13 Uhr New York)
+  const US_CLOSED = { '2026-12-25': 'Weihnachten', '2027-01-01': 'Neujahr', '2027-01-18': 'Martin-Luther-King-Tag', '2027-02-15': 'Presidents’ Day', '2027-03-26': 'Karfreitag', '2027-05-31': 'Memorial Day', '2027-06-18': 'Juneteenth', '2027-07-05': 'Unabhängigkeitstag', '2027-09-06': 'Labor Day', '2027-11-25': 'Thanksgiving', '2027-12-24': 'Weihnachten' };
+  const US_EARLY = ['2026-12-24', '2027-11-26'];
+  // Alles, was im Zeitraum ansteht: US-Daten, Börsenfeiertage und Optionsverfall (letzter Freitag im Monat, 8 Uhr UTC)
+  function agenda(from, to) {
+    const L = events().map(e => ({ ...e, text: EV_INFO[e.type] }));
+    for (const d in US_CLOSED) L.push({ id: 'zu' + d, type: 'zu', name: `US-Börsen geschlossen (${US_CLOSED[d]})`, t: et(d, 9, 30), day: true, impact: 'info', text: 'Wenig Handel. Auch Krypto und Gold bewegen sich dann meist weniger, einzelne große Orders wirken aber stärker.' });
+    for (const d of US_EARLY) L.push({ id: 'kurz' + d, type: 'kurz', name: 'US-Börsen schließen früher', t: et(d, 13, 0), impact: 'info', text: 'Danach dünner Handel.' });
+    const d0 = new Date(from);
+    for (let m = 0; m < 4; m++) {
+      const z = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + m + 1, 0)), t = Date.UTC(z.getUTCFullYear(), z.getUTCMonth(), z.getUTCDate() - (z.getUTCDay() + 2) % 7, 8), q = z.getUTCMonth() % 3 === 2;
+      L.push({ id: 'opt' + t, type: 'opt', name: q ? 'Großer Optionsverfall bei Bitcoin (Quartal)' : 'Optionsverfall bei Bitcoin (Monat)', t, impact: 'info', text: 'Bei der Börse Deribit laufen viele Optionen auf Bitcoin und Ethereum aus. Rund um die Uhrzeit kann es kurz unruhig werden.' });
+    }
+    return L.filter(e => e.t >= from && e.t < to).sort((a, b) => a.t - b.t);
+  }
+
+  // ---------- Ausblick: Wie weit kann es bis morgen gehen? ----------
+  // Stärke = Mischung der Tagesspannen (letzter Tag, 5, 22 und 90 Tage) mal Wochentag. Die Spanne kommt aus den eigenen letzten 700 Tagen:
+  // Wie weit ging es am Tag danach nach unten und nach oben, gemessen an dieser Stärke?
+  // Test mit Bitcoin (3.637 Abende, 2017 bis Dez. 2026): In 80 bis 81 % der Fälle blieb der Kurs volle 24 Stunden im 80-%-Bereich.
+  // Chance, dass ein Stop erreicht wird: vorhergesagt 14 / 26 / 33 / 56 %, eingetreten 14 / 27 / 35 / 58 %.
+  // Die Richtung des nächsten Tages ließ sich dagegen nicht vorhersagen: Ampel 2023 bis 2026 zu 50,0 % richtig.
+  const qSorted = (a, p) => { const k = p * (a.length - 1), f = Math.floor(k); return a[f] + (a[Math.min(a.length - 1, f + 1)] - a[f]) * (k - f); };
+  function outlook(k, o = {}) {
+    const n = k.length; if (n < 200) return { error: 'Zu wenig Tageskurse' };
+    const now = o.now || Date.now(), last = n - 1, price = o.price > 0 ? o.price : k[last].c, cum = new Float64Array(n + 1), TR = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const pc = i ? k[i - 1].c : k[i].o; TR[i] = Math.max(k[i].h - k[i].l, Math.abs(k[i].h - pc), Math.abs(k[i].l - pc)) / pc; cum[i + 1] = cum[i] + TR[i]; }
+    const m = (i, w) => (cum[i + 1] - cum[i + 1 - w]) / w, str = i => 0.15 * TR[i] + 0.35 * m(i, 5) + 0.3 * m(i, 22) + 0.2 * m(i, 90);
+    const full = k[last].t + 864e5 <= now ? last : last - 1, lo = [], hi = [], wk = [], W = Array.from({ length: 7 }, () => [0, 0]); let all = 0;
+    for (let i = Math.max(90, full - 701); i < full; i++) {
+      const s = str(i), c = k[i].c, r = TR[i + 1] / s, w = W[new Date(k[i + 1].t).getUTCDay()];
+      lo.push((k[i + 1].l / c - 1) / s); hi.push((k[i + 1].h / c - 1) / s); w[0] += r; w[1]++; all += r;
+      if (i + 7 <= full) wk.push((k[i + 7].c / c - 1) / s);
+    }
+    const cnt = lo.length, fac = d => W[d][1] >= 15 ? (W[d][0] / W[d][1]) / (all / cnt) : 1;
+    // Der laufende Tag zählt erst mit, wenn er zu mindestens 60 % vorbei ist
+    const j = full === last || (now - k[last].t) / 864e5 >= 0.6 ? last : last - 1, day = new Date(now).getUTCDay(), fr = (now % 864e5) / 864e5;
+    const wdf = 0.25 + 0.75 * (fac(day) * (1 - fr) + fac((day + 1) % 7) * fr), S0 = str(j), S = S0 * wdf;
+    // Selbsttest: Spanne nur aus den älteren Tagen bestimmen und an den letzten 180 Tagen prüfen
+    const T = Math.min(180, Math.floor(cnt / 3)), srt = a => a.slice().sort((x, y) => x - y), oL = srt(lo.slice(0, cnt - T)), oH = srt(hi.slice(0, cnt - T)), a10 = qSorted(oL, 0.1), a90 = qSorted(oH, 0.9);
+    let hit = 0; for (let i = cnt - T; i < cnt; i++) { const f = 0.25 + 0.75 * fac(new Date(k[full - cnt + i + 1].t).getUTCDay()); if (lo[i] >= a10 * f && hi[i] <= a90 * f) hit++; }
+    const L = srt(lo), H = srt(hi), K = srt(wk), qs = a => Array.from({ length: 41 }, (_, i) => +qSorted(a, i / 40).toFixed(4)), rng = (f, a, b, key) => { let x = k[b][key]; for (let i = a; i < b; i++) x = f(x, k[i][key]); return x; };
+    return { price, S, wdf, lo: price * (1 + qSorted(L, 0.1) * S), hi: price * (1 + qSorted(H, 0.9) * S), lo7: price * (1 + qSorted(K, 0.1) * S0), hi7: price * (1 + qSorted(K, 0.9) * S0),
+      qLo: qs(L), qHi: qs(H), atr: m(j, 14) * price, lo3: rng(Math.min, last - 2, last, 'l'), hi3: rng(Math.max, last - 2, last, 'h'), hit: hit / T, hitN: T, days: cnt, t: now };
+  }
+  // Chance, dass ein bestimmter Kurs in den nächsten 24 Stunden erreicht wird
+  function hitChance(O, level) {
+    if (!O || O.error || !(level > 0)) return null;
+    const z = (level / O.price - 1) / O.S, q = z < 0 ? O.qLo : O.qHi, n = q.length - 1;
+    let c; if (z <= q[0]) c = 0; else if (z >= q[n]) c = 1; else { let i = 0; while (i < n - 1 && q[i + 1] < z) i++; c = (i + (z - q[i]) / ((q[i + 1] - q[i]) || 1)) / n; }
+    return z < 0 ? c : 1 - c;
+  }
+  const chanceTxt = p => p == null ? '–' : p < 0.03 ? 'unter 3 %' : p > 0.9 ? 'über 90 %' : `etwa ${p < 0.1 ? Math.round(p * 100) : Math.round(p * 20) * 5} %`;
+  // Anteil der Tage, an denen Bitcoin 1 bzw. 7 Tage später höher stand, je Ampel-Stufe (2016 bis Dez. 2026)
+  const UP_NEXT = { ssell: [49, 49], sell: [49, 49], neutral: [52, 54], buy: [53, 54], sbuy: [54, 62] };
+
+  // ---------- Offene Trades ----------
+  const TSYM = sym => sym === 'GOLD' ? 'PAXG' : sym, tName = sym => sym === 'PAXG' ? 'Gold' : meta(sym).name;
+  function cleanTrades(list) {
+    const out = [], num = v => +v > 0 && +v < 1e12 ? +v : null;
+    for (const x of Array.isArray(list) ? list : []) {
+      if (!x || typeof x !== 'object' || out.length >= 20) continue;
+      const sym = TSYM(normSym(x.sym)), e = num(x.e), stop = num(x.stop); if (!sym || !e) continue;
+      out.push({ id: String(x.id || `${sym}-${Math.round(+x.t || 0)}`).replace(/[^\w-]/g, '').slice(0, 40), sym, dir: +x.dir === -1 ? -1 : 1, e, stop, s0: num(x.s0) || stop, target: num(x.target), qty: num(x.qty), t: Math.max(0, +x.t || 0), src: ['trend', 'signal'].includes(x.src) ? x.src : 'own' });
+    }
+    return out;
+  }
+  // Runde Kurse für Prognosen (rund 0,2 % genau, mehr wäre Scheingenauigkeit)
+  const kurz = x => { if (!(x > 0)) return '–'; const s = Math.pow(10, Math.floor(Math.log10(x) - 2.3)); return de(Math.round(x / s) * s, s < 1 ? Math.round(-Math.log10(s)) : 0); };
+  // Preis so runden, wie man ihn als Order eingibt
+  const tick = x => { const s = x >= 1e4 ? 10 : x >= 1e3 ? 1 : x >= 100 ? 0.1 : x >= 1 ? 0.01 : 0.0001; return +(Math.round(x / s) * s).toFixed(4); };
+  // Was tun mit einem offenen Trade? O = Ausblick des Werts, ctx: { amp: Ampel (total, verdict), t4: 4-Std.-Trend, rule: Trend-Regel, news, ev: nächste Termine, acc: Kontogröße, m: Betrag → Text }
+  // Aus dem Test mit rund 5.000 Bitcoin-Trades (2018 bis Dez. 2026): Jeden Abend alles zu schließen kostete am meisten. Nachziehen, Einstand oder
+  // Schließen bei Gegenwind änderten den Gewinn im Schnitt kaum. Deshalb: nur eingreifen, wenn es einen klaren Grund gibt, und den Stop nie lockern.
+  function tradeCheck(t, O, ctx = {}) {
+    const d = t.dir, side = d === 1 ? 'Long' : 'Short', B = { ...t, name: tName(t.sym), side, why: [] };
+    if (!O || O.error || !(O.price > 0)) return { ...B, c: 'grey', act: 'nodata', label: 'Keine Kurse', text: 'Für diesen Wert fehlen gerade die Kurse. Bitte selbst prüfen.' };
+    const p = O.price, A = O.atr, e = t.e, risk = t.s0 && d * (e - t.s0) > 0 ? Math.abs(e - t.s0) : null, r = e && risk ? d * (p - e) / risk : null, why = B.why, m$ = ctx.m || (x => de(x, 0) + ' $');
+    Object.assign(B, { price: p, r, pl: e ? d * (p / e - 1) : null, plAbs: t.qty && e ? t.qty * d * (p - e) : null, pStop: t.stop && d * (p - t.stop) > 0 ? hitChance(O, t.stop) : null, pTarget: t.target && d * (t.target - p) > 0 ? hitChance(O, t.target) : null });
+    const v = ctx.amp ? d * ctx.amp.total : null, warn = ctx.news && ctx.news.warn, trend = t.src === 'trend' && d === 1 && ctx.rule;
+    if (v != null) why.push({ c: v > 0.1 ? 'green' : v < -0.1 ? 'red' : 'yellow', text: `Ampel „${ctx.amp.verdict.label}“ ${v > 0.1 ? 'stützt deinen Trade' : v < -0.1 ? 'spricht gegen deinen Trade' : 'gibt keine Richtung vor'}` });
+    if (ctx.t4 != null) why.push({ c: ctx.t4 === d ? 'green' : ctx.t4 === -d ? 'red' : 'yellow', text: `4-Std.-Trend ${ctx.t4 === 1 ? 'aufwärts' : ctx.t4 === -1 ? 'abwärts' : 'seitwärts'}${ctx.t4 ? (ctx.t4 === d ? ': passt' : ': gegen dich') : ''}` });
+    if (ctx.news && !warn && ctx.news.rel >= 2 && Math.abs(ctx.news.sent) > 0.15) { const g = Math.sign(ctx.news.sent) === d; why.push({ c: g ? 'green' : 'red', text: `Nachrichten zu ${B.name} eher ${ctx.news.sent > 0 ? 'positiv' : 'negativ'}` }); }
+    for (const x of ctx.ev || []) if (x.impact === 'hoch') why.push({ c: 'yellow', text: `${x.when || ''} ${x.name}: Rund um den Termin springt der Kurs oft${{ cpi: ', bei Bitcoin im Schnitt 1,8-mal so stark wie sonst', fomc: ', bei Bitcoin im Schnitt 2,1-mal so stark wie sonst', nfp: ', bei Bitcoin im Schnitt 1,4-mal so stark wie sonst' }[x.type] || ''}`.trim() });
+    const loss = t.qty && t.stop && e ? t.qty * Math.max(0, d * (e - t.stop)) : null;
+    if (loss && ctx.acc > 0 && loss / ctx.acc > 0.03) why.push({ c: 'red', text: `Beim Stop verlierst du ${m$(loss)}, das sind ${de(loss / ctx.acc * 100, 0)} % deines Kontos. Üblich sind 1 bis 2 %` });
+    // Neuer Stop: beim Trend-Trade laut Regel, sonst hinter Hoch/Tief der letzten 3 Tage (mindestens eine übliche Tagesspanne Abstand).
+    // Ist der Trade eine Tagesspanne im Plus, mindestens auf den Einstieg
+    let cand = trend && ctx.rule.code === 'in' ? ctx.rule.stop : d === 1 ? Math.min(O.lo3, p - A) : Math.max(O.hi3, p + A);
+    if (!trend && e && d * (p - e) >= A && d * (cand - e) < 0) cand = e;
+    cand = tick(cand);
+    const out = (c, act, label, text, x = {}) => ({ ...B, c, act, label, text, ...x }), au = t.sym === 'PAXG' ? ' Goldkurs vom Token PAXG, vergleich ihn kurz mit deinem Broker.' : '';
+    if (t.target && d * (p - t.target) >= 0) return out('green', 'target', 'Ziel erreicht: Gewinn mitnehmen', `Der Kurs (${px(p)}) hat dein Ziel (${px(t.target)}) erreicht.${au}`);
+    if (t.stop && d * (p - t.stop) <= 0) return out('red', 'stopped', 'Stop erreicht: schließen', `Der Kurs (${px(p)}) liegt ${d === 1 ? 'unter' : 'über'} deinem Stop (${px(t.stop)}). Ist der Trade noch offen, jetzt schließen. Ist er schon zu, tippe in der App auf „Geschlossen“.${au}`);
+    if (trend && ['exit', 'out'].includes(ctx.rule.code)) return out('red', 'close', 'Schließen: Trend gebrochen', `Nach der Trend-Regel ist der Trade vorbei: Der Tagesschluss lag unter dem Stop oder unter dem 20-Tage-Tief.`);
+    if (warn) return out('red', 'risk', 'Risikomeldung: schließen prüfen', `„${warn.title}“ (${warn.src}). Prüfe, ob das deinen Trade betrifft. Im Zweifel verkleinern oder schließen.`);
+    if (!e && !t.stop) return v != null && v < -0.1 ? out('yellow', 'wind', 'Gegenwind: Stop prüfen', 'Die Indikatoren zeigen gegen dich. Trag Einstieg und Stop in der App bei „Meine Trades“ ein, dann rechnet das Update genauer.')
+      : out('green', 'keep', 'Laufen lassen', 'Einstieg und Stop fehlen noch. Trag sie in der App bei „Meine Trades“ ein, dann rechnet das Update genauer.');
+    if (!t.stop) return out('red', 'set', `Stop setzen bei ${px(cand)}`, 'Ohne Stop kann ein einziger Trade sehr viel Geld kosten. Der Vorschlag liegt hinter dem Hoch oder Tief der letzten 3 Tage.', { newStop: cand, pNew: hitChance(O, cand) });
+    if ((trend || (r != null ? r >= 1 : d * (p - e) >= A)) && d * (cand - t.stop) > 0.2 * A && d * (p - cand) > 0) {
+      const safe = e ? d * (cand - e) / e : 0;
+      return out('yellow', 'trail', `Stop nachziehen: ${px(t.stop)} → ${px(cand)}`, safe > 0.001 ? `Damit sind mindestens ${de(safe * 100, 1)} % Gewinn gesichert.` : Math.abs(safe) <= 0.001 ? 'Damit steigst du im schlimmsten Fall ungefähr ohne Verlust aus.' : 'Damit wird der mögliche Verlust kleiner.', { newStop: cand, pNew: hitChance(O, cand) });
+    }
+    if (v != null && (v < -0.5 || (v < -0.1 && ctx.t4 === -d))) return out('yellow', 'wind', 'Gegenwind: Stop nicht lockern', 'Die Indikatoren zeigen gegen dich. Nicht nachkaufen und den Stop nie weiter weg setzen. Lieber aussteigen ist auch in Ordnung: Im Test war das hier im Schnitt weder besser noch schlechter.');
+    return out('green', 'keep', 'Laufen lassen', 'Der Stop bleibt, wo er ist.');
+  }
+
+  // ---------- Nachrichten für den Ausblick ----------
+  // Wichtigste Meldungen der letzten 24 Stunden: Risiko zuerst, dann eigene Werte, US-Wirtschaft, Bitcoin, Krypto allgemein (deutsche Titel leicht bevorzugt)
+  function newsTop(items, now, syms = [], max = 3) {
+    const seen = new Set(), L = []; let pos = 0, neg = 0, n = 0;
+    for (const it of items || []) {
+      const age = now - it.t; if (age > 864e5 || age < -60e3) continue;
+      const f = feat(it), key = it.title.trim().toLowerCase().slice(0, 60); if (seen.has(key) || !(f.sev || f.m.length || f.x || f.c)) continue;
+      seen.add(key); n++; if (it.s > 0) pos++; else if (it.s < 0) neg++;
+      const w = (f.sev ? 4 : 0) + (f.m.some(s => syms.includes(s)) ? 2.5 : 0) + (f.x ? 2 : 0) + (f.m.includes('BTC') ? 1.5 : f.c ? 0.7 : 0) + (it.s ? 0.8 : 0) + 1 - age / 864e5 + (/[äöüß]|(^| )(der|die|das|und|für|auf)( |$)/i.test(it.title) ? 0.6 : 0);
+      L.push([w, it]);
+    }
+    return { top: L.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]), pos, neg, n };
+  }
+
   // ---------- Kaufzone: seltene, günstige Nachkäufe, und Überhitzung ----------
   // Boden-Signale (bekannte Schwellen): AHR999 < 0,45 · MVRV < 1 · Puell < 0,5 · Mayer < 0,8 · Kurs höchstens 10 % über der 200-Wochen-Linie · Wochen-RSI < 35.
   // Kaufzone, wenn mindestens die Hälfte der verfügbaren Signale an ist (6 → 3, 4 → 2, 3 → 2). Sehr günstig ab einem Signal mehr.
@@ -1310,6 +1432,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, agenda, US_CLOSED, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

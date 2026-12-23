@@ -1,6 +1,6 @@
 // Market Radar – Server bei Cloudflare.
 // Läuft alle 15 Minuten: Kurse prüfen, Signale protokollieren und auswerten,
-// Hinweise und Morgenbericht per Telegram senden, Wirtschaftsdaten sammeln.
+// Hinweise, Daily Update und Abend-Update per Telegram senden, Wirtschaftsdaten sammeln.
 // Die App holt sich über /api/... Einstellungen, Protokoll und Daten (nur mit Schlüssel).
 //
 // Geheimnisse (bei Cloudflare unter "Variablen und Geheimnisse" eintragen, nie ins Projekt):
@@ -29,10 +29,11 @@ const MR = globalThis.MR;
   const dz = []; p = 100; for (let i = 0; i < 1500; i++) { p = p * (1 + Math.sin(i / 23) * 0.012); dz.push({ t: Date.UTC(2022, 0, 1) + i * 864e5, o: p, h: p, l: p, c: p, v: 1 }); }
   MR.zoneCalc(dz, { btc: true, mvrv: 1.2, puell: 0.8 }); MR.cmMetrics(Array.from({ length: 366 }, (_, i) => ({ time: '2026-01-01', CapMVRVCur: '1.2', IssTotUSD: String(20 + i % 7) })));
   const rg = MR.btcRegime(dz.slice(-420)); for (let j = 0; j < 3; j++) MR.trendPlan({ BTC: MR.trendTrade(dz.slice(-420), { btc: rg, now: 1e13 }), PAXG: MR.trendTrade(dz.slice(-420), { gold: true, now: 1e13 }) });
+  { const O = MR.outlook(dz.slice(-720), { now: dz[dz.length - 1].t + 72e6 }), tr = MR.cleanTrades([{ sym: 'BTC', dir: 1, e: O.price * 0.8, stop: O.price * 0.75 }, { sym: 'ETH', dir: -1, e: O.price }]); for (const t of tr) MR.tradeCheck(t, O, { amp: { total: 0.2, verdict: { label: 'x' } }, t4: 1, news: MR.newsFor(items, MR.meta('BTC'), 1), ev: MR.agenda(0, 4e12) }); MR.newsTop(items, 1, ['BTC']); MR.kurz(O.lo); }
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.1';
+const VERSION = '2026-12-23.2';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = { BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', DOGE: 'XDGUSD', ADA: 'ADAUSD', LINK: 'LINKUSD', PAXG: 'PAXGUSD', AVAX: 'AVAXUSD', DOT: 'DOTUSD', LTC: 'LTCUSD', TRX: 'TRXUSD', SUI: 'SUIUSD', TON: 'TONUSD', BNB: 'BNBUSD', BCH: 'BCHUSD', XLM: 'XLMUSD', HBAR: 'HBARUSD', UNI: 'UNIUSD', AAVE: 'AAVEUSD', NEAR: 'NEARUSD', ETC: 'ETCUSD' };
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -43,7 +44,7 @@ const TFMS = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
 const HOLD = { '15m': 96, '1h': 72, '4h': 42, '1d': 30 };
 const DEFAULTS = {
   wl: ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'LINK', 'PAXG'], tf: '1h', thr: 70, minCrv: 1.5, pos: {},
-  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, results: true, lt: true }, updated: 0
+  acct: { acc: 1000, risk: 1, lev: 1 }, notify: { signals: true, events: true, news: true, report: true, reportHour: 8, dailyHour: 7, eve: true, eveHour: 21, results: true, lt: true }, updated: 0
 };
 const FEEDS = [
   { n: 'Cointelegraph', u: 'https://cointelegraph.com/rss' },
@@ -154,6 +155,11 @@ async function loadMacro(B, now, old) {
 async function tgSend(B, env, chat, text) {
   if (!env.TELEGRAM_TOKEN || !chat) return false;
   const post = body => B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, disable_web_page_preview: true, ...body }) });
+  if (text.length > 3900) {
+    let ok = true, part = '';
+    for (const block of text.split('\n\n')) { if (part && part.length + block.length > 3800) { ok = (await tgSend(B, env, chat, part)) && ok; part = ''; } part += (part ? '\n\n' : '') + block; }
+    return part.length > 3900 ? tgSend(B, env, chat, part.slice(0, part.lastIndexOf('\n', 3800))) && ok : (await tgSend(B, env, chat, part)) && ok;
+  }
   try { return !!(await post({ text, parse_mode: 'HTML' })).ok; }
   catch (e) {
     if (e.status !== 400) return false;
@@ -163,7 +169,7 @@ async function tgSend(B, env, chat, text) {
 }
 async function tgPoll(B, env, tg, state) {
   if (!env.TELEGRAM_TOKEN) return { changed: false, error: 'Kein Telegram-Schlüssel hinterlegt' };
-  let changed = false;
+  let changed = false, ask = null;
   const j = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?offset=${(tg.offset || 0) + 1}&timeout=0&allowed_updates=%5B%22message%22%5D`);
   if (!tg.bot) { try { const me = await B.json(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getMe`); tg.bot = me.result && me.result.username; changed = true; } catch (e) {} }
   for (const u of j.result || []) {
@@ -178,9 +184,10 @@ async function tgPoll(B, env, tg, state) {
     }
     if (!tg.owner || m.chat.id !== tg.owner.id) { await tgSend(B, env, m.chat.id, 'Dieser Bot ist privat.'); continue; }
     if (cmd === '/status' || cmd === '/start') await tgSend(B, env, m.chat.id, state ? statusText(state, env) : 'Noch keine Daten. Der erste Durchlauf kommt in den nächsten 15 Minuten.');
+    else if (['/ausblick', '/abend', '/morgen'].includes(cmd)) ask = 'eve';
     else await tgSend(B, env, m.chat.id, helpText());
   }
-  return { changed };
+  return { changed, ask };
 }
 const ICON = { long: '🟢', short: '🔴', exit: '🟠', hold: '🔵', wait: '🟡', pause: '⛔', nodata: '⚪' };
 function statusText(st, env) {
@@ -202,10 +209,11 @@ function helpText() {
     '🟢 Kauf prüfen: dasselbe im Spot-Modus, nur Käufe ohne Hebel.',
     '🟠 Ausstieg prüfen / Verkauf prüfen: Der Trend dreht gegen deine eingetragene Position.',
     '☀️ Daily Update: jeden Morgen, was heute zu tun ist. Bitcoin nachkaufen ja oder nein, Portfolio, Trading, Termine.',
+    '🌙 Abend-Update: Ausblick bis zum nächsten Abend und ein Check deiner offenen Trades (Stop nachziehen, laufen lassen, schließen).',
     '₿ Kaufzone: Mehrere Boden-Signale sind gleichzeitig an. Das ist selten, historisch waren das gute Nachkauf-Tage.',
     '⛔ Heute nicht traden: US-Termin, Risikomeldung oder extreme Schwankung.',
     '', 'Ergebnisse in R: 1 R ist das Risiko bis zum Stop. +2 R = doppelt so viel gewonnen wie riskiert.',
-    '', '/status – aktuelle Lage', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
+    '', '/status – aktuelle Lage', '/ausblick – das Abend-Update sofort', '/hilfe – diese Erklärung', '', 'Keine Anlageberatung.'].join('\n');
 }
 function signalText(e, r, env) {
   const p = viennaParts(e.t);
@@ -309,6 +317,18 @@ async function regimeTask(now, src) {
   const k = await klines(budget(2), { src, srcT: src === 'kraken' ? Date.now() : 0 }, 'BTC', '1d', 720);
   return MR.btcRegime(k.slice(-420));
 }
+// Ausblick für einen Wert: übliche Spanne bis morgen, 4-Stunden-Trend und was seit der letzten Prognose passiert ist
+async function outOne(sym, now, src, since) {
+  const B = budget(4), K = () => ({ src, srcT: src === 'kraken' ? Date.now() : 0 });
+  const [d, h] = await Promise.all([klines(B, K(), sym, '1d', 720), klines(B, K(), sym, '1h', 720).catch(() => [])]);
+  const O = MR.outlook(d, { now, price: h.length ? h[h.length - 1].c : null });
+  if (O.error) return null;
+  const win = (a, b) => { const x = h.filter(r => r.t >= a - 12e4 && r.t < b - 12e4); return x.length ? { h: Math.max(...x.map(r => r.h)), l: Math.min(...x.map(r => r.l)), o: x[0].o, n: x.length } : null; };
+  const day = win(now - 864e5, now + 36e5); if (day) O.chg24 = O.price / day.o - 1;
+  if (since) { const y = win(since, since + 864e5); if (y && y.n >= 20) O.y = [y.l, y.h]; }
+  const r = h.length ? MR.resample(h, 4, 36e5).bars : []; if (r.length >= 80) { const x = MR.analyze(r.slice(-220)); if (!x.error) O.t4 = x.dir; }
+  return O;
+}
 const zoneState = (z, t) => ({ t, zone: z.zone, label: z.label, buyN: z.buyN, buyMax: z.buyMax, need: z.need, hotN: z.hotN, hotMax: z.hotMax, mvrv: z.mvrv, puell: z.puell, onchain: z.onchain });
 async function ltOne(sym, now, src) {
   const B = budget(4), a = MR.ltAsset(sym), base = a.fut ? 'https://fapi.binance.com/fapi/v1/klines' : `${BIN}/klines`, out = {}, btc = sym === 'BTC';
@@ -365,6 +385,12 @@ function dailyText(o) {
   const V = MR.pfView(sp, info, now);
   for (const x of V.items.filter(x => x.advice.c === 'red' && !(zp && all[x.sym] && all[x.sym].zone && all[x.sym].zone.zone === 'hot' && MR.LT.some(a => a.sym === x.sym))).slice(0, 3)) todo.push(`🔴 Portfolio: <b>${esc(x.name)}</b>, ${esc(x.advice.label)}`);
 
+  // Offene Trades
+  if (o.checks && o.checks.length) {
+    const act = o.checks.filter(x => x.c === 'red' || x.c === 'yellow'), rest = o.checks.filter(x => x.c === 'green');
+    for (const x of act.slice(0, 6)) todo.push(`${tradeHead(x)}: <b>${esc(x.label)}</b>\n    ${esc(x.text)}`);
+    if (rest.length) todo.push(`🟢 Laufen lassen: ${rest.map(x => `${esc(x.name)} ${x.side}${x.r != null ? ` ${MR.sg(x.r, 1)} R` : ''}`).join(', ')}`);
+  }
   // 3. Trend-Trades mit Tageskerzen (Gold und die großen Coins)
   const TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, acct = o.acct || {};
   if (TP) {
@@ -373,14 +399,16 @@ function dailyText(o) {
     if (TP.open.length) todo.push(`📈 Offen laut Trend-Regel, Stop nachziehen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} ${MR.sg(x.r, 1)} R, Stop ${usd(x.stop)}`).join(' · ')}`);
     if (!TP.entry.length && !TP.exit.length) todo.push(`⚪ <b>Trading: heute nichts Neues.</b> Kein Trend-Signal bei Gold und den ${TP.n - 1} großen Coins.${TP.btcUp === false ? ' Bitcoin liegt unter seiner 200-Tage-Linie, deshalb sind neue Coin-Trades gesperrt.' : ''}`);
   }
-  for (const c of (coins || []).filter(c => c.code === 'exit').slice(0, 3)) todo.push(`🟠 Deine Position <b>${esc(c.name)}</b>: ${esc(c.label)}`);
+  for (const c of (coins || []).filter(c => c.code === 'exit' && !(o.checks || []).some(x => x.sym === MR.TSYM(c.sym))).slice(0, 3)) todo.push(`🟠 Deine Position <b>${esc(c.name)}</b>: ${esc(c.label)}`);
   const setups = (coins || []).filter(c => c.code === 'long' || c.code === 'short').sort((x, y) => (y.total || 0) - (x.total || 0));
   if (setups.length) todo.push(`👀 Kurzfristige Signale, nur zum Beobachten: ${setups.slice(0, 5).map(c => `${esc(c.name)} ${c.code === 'short' ? 'Short' : /Kauf/.test(c.label) ? 'Kauf' : 'Long'} (${c.total})`).join(', ')}`);
 
   // 4. Termine
   const evs = MR.events().filter(e => ['hoch', 'mittel'].includes(e.impact) && viennaParts(e.t).day === vp.day && e.t > now - 3600e3);
   for (const e of evs) todo.push(`⚠️ <b>${viennaParts(e.t).time} Uhr ${esc(e.name)}</b>: ${e.impact === 'hoch' ? 'ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' : 'kann die Kurse kurz bewegen. Rund um die Uhrzeit nicht neu einsteigen, Stops prüfen.'}`);
+  const other = MR.agenda(midnight(now), midnight(now) + 864e5).filter(e => e.impact === 'info');
   if (!evs.length) todo.push('📅 Heute keine wichtigen US-Termine.');
+  if (other.length) todo.push('📅 ' + other.map(e => `${e.day ? '' : viennaParts(e.t).time + ' Uhr '}${esc(e.name)}`).join(' · '));
   todo.forEach((t, i) => L.push(`${i + 1}. ${t}`));
   // Solange der Plan noch die Beispielwerte hat, dazusagen
   if (zp && sp.amt === 200 && !sp.res && !sp.doneT && T.now > 0.5) L.push('', `<i>Die Beträge sind ein Beispiel mit ${mon(200)} im Monat. Trag deine eigenen in der App unter „Mein Plan“ und „Mein Portfolio“ (Kasse) ein.</i>`);
@@ -400,6 +428,81 @@ function dailyText(o) {
   L.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
   return L.join('\n');
 }
+// Offene Trades: aus „Meine Trades“, dazu Positionen aus der Watchlist, bei denen nur Long oder Short eingetragen ist
+function openTrades(st) {
+  return [...st.trades, ...Object.entries(st.pos).filter(([s, v]) => v !== 'none' && !st.trades.some(t => t.sym === MR.TSYM(s))).map(([s, v]) => ({ id: 'pos-' + s, sym: MR.TSYM(s), dir: v === 'short' ? -1 : 1, e: null, stop: null, s0: null, target: null, qty: null, t: 0, src: 'own' }))].slice(0, 20);
+}
+const midnight = t => { const p = viennaParts(t); const [h, m] = p.time.split(':').map(Number); return Math.floor(t / 6e4) * 6e4 - (h * 60 + m) * 6e4; };
+const dayName = (t, o) => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', ...o }).format(new Date(t));
+function tradeChecks(o) {
+  const { trades, O, A, cache, items, now, st, eur } = o, end = now + 26 * 3600e3, today = viennaParts(now).day;
+  const ev = MR.agenda(now, end).filter(e => e.impact === 'hoch').map(e => ({ ...e, when: `${viennaParts(e.t).day === today ? 'Heute' : 'Morgen'} ${viennaParts(e.t).time} Uhr` }));
+  const res = cache.trend && now - cache.trend.t < 30 * 3600e3 ? cache.trend.res : {};
+  return trades.map(t => MR.tradeCheck(t, O[t.sym], { amp: A[t.sym] && { total: A[t.sym].live.total, verdict: A[t.sym].live.verdict }, t4: O[t.sym] ? O[t.sym].t4 : null, rule: res[t.sym], news: MR.newsFor(items, MR.meta(t.sym), now), ev, acc: st.acct.acc, m: x => eur ? de(x / eur, 0) + ' €' : de(x, 0) + ' $' }));
+}
+const DOT = { green: '🟢', yellow: '🟡', red: '🔴', grey: '⚪' };
+const tradeHead = x => `${DOT[x.c]} <b>${esc(x.name)} ${x.side}</b>${x.pl != null ? ` ${MR.sg(x.pl * 100, 1)} %` : ''}${x.r != null ? ` (${MR.sg(x.r, 1)} R)` : ''}`;
+function eveText(o) {
+  const { state, st, O, A, cache, fc, y, items, now, env, trades, log } = o, sp = st.spot, L = [`🌙 <b>Abend-Update · ${esc(dayName(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</b>`];
+  const mid = midnight(now), tom = mid + 864e5 + 12 * 3600e3, at = viennaParts(now).time.replace(/^(\d+):0\d$/, '$1'), hm = t => viennaParts(t).time, wdT = dayName(tom, { weekday: 'long' });
+
+  // 1. Offene Trades
+  L.push('', '<b>👉 Deine offenen Trades</b>');
+  const C = tradeChecks(o);
+  if (!C.length) L.push('Keine eingetragen. Hast du Trades offen, trag sie in der App bei „Meine Trades“ ein. Dann steht hier jeden Abend, ob du laufen lassen, den Stop nachziehen oder schließen solltest.');
+  C.sort((a, b) => ['red', 'yellow', 'grey', 'green'].indexOf(a.c) - ['red', 'yellow', 'grey', 'green'].indexOf(b.c)).slice(0, 8).forEach((x, i) => {
+    const ch = [x.pStop != null ? `Stop ${MR.chanceTxt(x.pStop)}` : null, x.pTarget != null ? `Ziel ${MR.chanceTxt(x.pTarget)}` : null, x.pNew != null ? `neuer Stop ${MR.chanceTxt(x.pNew)}` : null].filter(Boolean);
+    L.push(`${i + 1}. ${tradeHead(x)}: <b>${esc(x.label)}</b>`, `    ${esc(x.text)}`);
+    if (ch.length) L.push(`    Chance bis morgen Abend: ${esc(ch.join(' · '))}`);
+    const w = x.why.filter(q => q.c !== 'green').concat(x.why.filter(q => q.c === 'green')).slice(0, 3); if (w.length) L.push('    ' + w.map(q => `${q.c === 'green' ? '▲' : q.c === 'red' ? '▼' : '●'} ${esc(q.text)}`).join('\n    '));
+  });
+
+  // 2. Prognose bis morgen Abend
+  const core = ['BTC', 'ETH', 'SOL', 'XRP', 'PAXG'], K = MR.kurz;
+  L.push('', `<b>🔮 Prognose bis morgen ${at} Uhr</b>`, 'In diesem Bereich bleibt der Kurs mit rund 80 % Wahrscheinlichkeit:');
+  for (const s of [...core, ...trades.map(t => t.sym)].filter((x, i, a) => a.indexOf(x) === i)) { const q = O[s]; if (q) L.push(`• <b>${esc(MR.tName(s))}</b> ${K(q.price)} $${q.chg24 != null ? ` (heute ${MR.sg(q.chg24 * 100, 1)} %)` : ''}: ${K(q.lo)} bis ${K(q.hi)} $`); }
+  const b = O.BTC, a = A.BTC;
+  if (b) {
+    const up = a && MR.UP_NEXT[a.live.verdict.code];
+    if (up) L.push(`Richtung: ${up[0] >= 47 && up[0] <= 53 ? 'offen' : up[0] > 53 ? 'leicht aufwärts' : 'leicht abwärts'}. Die Ampel für Bitcoin steht auf „${esc(a.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.`);
+    L.push(`Unter ${K(b.lo)} $ wäre der Tag ungewöhnlich schwach, über ${K(b.hi)} $ ungewöhnlich stark. Dann nicht hinterherlaufen und Stops stehen lassen.`);
+    L.push(`In 7 Tagen (80 %): Bitcoin zwischen ${K(b.lo7)} und ${K(b.hi7)} $.`);
+    if (b.wdf < 0.8) L.push(`${esc(wdT)} ist meist ein ruhiger Tag, die Spannen sind deshalb kleiner.`);
+  }
+
+  // 3. Termine
+  const evL = (e, d) => `${d ? esc(dayName(e.t, { weekday: 'short', day: 'numeric', month: 'numeric' })) + ' ' : ''}${e.day ? '' : hm(e.t) + ' Uhr '}${e.impact === 'hoch' ? '<b>' + esc(e.name) + '</b>' : esc(e.name)}`;
+  const T1 = MR.agenda(now, mid + 2 * 864e5), T2 = MR.agenda(mid + 2 * 864e5, mid + 9 * 864e5), big = T1.concat(T2).some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t >= mid + 9 * 864e5);
+  L.push('', `<b>📅 Was ansteht</b>`);
+  if (T1.length) for (const e of T1) L.push(`• ${viennaParts(e.t).day === viennaParts(now).day ? 'Heute noch' : 'Morgen'}: ${evL(e)}${e.impact === 'hoch' ? '. Ab 2 Stunden davor keine neuen Trades' : ''}`); else L.push(`• Morgen (${esc(wdT)}): keine wichtigen Termine`);
+  if (T2.length) L.push('• Danach: ' + T2.slice(0, 4).map(e => evL(e, true)).join(' · '));
+  if (big) L.push(`• Nächster großer Termin: ${evL(big, true)}`);
+
+  // 4. Was die Regeln morgen prüfen
+  L.push('', '<b>📋 Deine Regeln morgen</b>');
+  const z = cache.zone, TP = cache.trend && now - cache.trend.t < 30 * 3600e3 ? MR.trendPlan(cache.trend.res) : null, next = sp.doneT ? sp.doneT + 7 * 864e5 : 0;
+  if (z) L.push(z.zone === 'buy' || z.zone === 'strong' ? `• Spot: Bitcoin ist in der Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen). ${next > now + 12 * 3600e3 ? `Nächster Nachkauf frühestens ${esc(dayName(next, { weekday: 'long', day: 'numeric', month: 'long' }))}.` : 'Nachkauf ist möglich, Betrag und Bestätigung kommen um ' + (st.notify.dailyHour == null ? 7 : st.notify.dailyHour) + ' Uhr.'}` : z.zone === 'hot' ? `• Spot: Bitcoin ist überhitzt (${z.hotN} von ${z.hotMax} Hoch-Signalen). Nicht nachkaufen, Teilgewinn prüfen.` : `• Spot: keine Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen, nötig sind ${z.need}).`);
+  if (TP) {
+    const g = TP.all.find(x => x.sym === 'PAXG'), gd = g && O.PAXG && g.code === 'out' ? g.hi55 / O.PAXG.price - 1 : null, near = TP.near.filter(x => x.sym !== 'PAXG').slice(0, 3);
+    if (TP.btcUp === false) L.push('• Trend-Trades: neue Coin-Trades bleiben gesperrt, solange Bitcoin unter seiner 200-Tage-Linie liegt.');
+    else if (near.length) L.push(`• Trend-Trades: nah am Ausbruch sind ${near.map(x => `${esc(x.name)} (ab ${K(x.hi55)} $)`).join(', ')}.`);
+    if (gd != null) L.push(gd > 0 ? `• Gold: Ausbruch ab ${K(g.hi55)} $, es fehlen ${de(gd * 100, 1)} %.${g.up200 ? '' : ' Außerdem muss Gold über seiner 200-Tage-Linie liegen.'}` : '• Gold liegt gerade über seinem 55-Tage-Hoch. Entscheidend ist der Tagesschluss um 1 Uhr.');
+    if (TP.open.length && !trades.length) L.push(`• Laut Trend-Regel offen: ${TP.open.slice(0, 5).map(x => `${esc(x.name)} (Stop ${usd(x.stop)})`).join(', ')}.`);
+  }
+
+  // 5. Markt und Nachrichten
+  const m = state.market || {}, fg = cache.fg, sx = (cache.macro && cache.macro.items || []).filter(x => ['SP500', 'NASDAQCOM'].includes(x.id)), nw = MR.newsTop(items, now, trades.map(t => t.sym), 3);
+  L.push('', '<b>📊 Markt und Nachrichten</b>', `Marktlage ${m.score == null ? '–' : m.score}/100, ${esc(m.verdict || '')}${fg ? ` · Fear &amp; Greed ${fg.value} (${esc(MR.FG_DE[fg.cls] || fg.cls)}${fg.y != null ? `, gestern ${fg.y}` : ''})` : ''}`);
+  if (sx.length) L.push('US-Börsen zuletzt: ' + sx.map(x => `${esc(x.name)} ${MR.sg(x.chg, 1)} %`).join(', '));
+  if (nw.n) L.push(`${nw.n} Meldungen in 24 Stunden: ${nw.pos} positiv, ${nw.neg} negativ`); else L.push('Keine passenden Meldungen in den letzten 24 Stunden.');
+  for (const it of nw.top) L.push(`• <a href="${esc(it.link)}">${esc(it.title)}</a> (${esc(it.src)})`);
+
+  // 6. Kontrolle: Hat die letzte Prognose gestimmt?
+  if (y) { const r = Object.entries(y.r || {}); if (r.length) L.push('', `🎯 Prognose von gestern: ${r.filter(x => x[1]).length} von ${r.length} im Bereich (${r.map(([s, v]) => `${esc(MR.tName(s))} ${v ? '✓' : '✗'}`).join(', ')})${fc.n >= 15 ? `. Seit dem Start ${Math.round(fc.k / fc.n * 100)} % von ${fc.n}` : ''}`); }
+  const td = log.filter(e => e.tOut > mid && e.r != null && e.status !== 'offen'); if (td.length) L.push(`👀 Signale zum Beobachten, heute beendet: ${td.length}, zusammen ${MR.sg(td.reduce((x, e) => x + e.r, 0), 1)} R`);
+  L.push('', `<a href="${esc(env.APP_URL)}">App öffnen</a> · Prognosen sind Wahrscheinlichkeiten, keine Garantie. Keine Anlageberatung.`);
+  return L.join('\n');
+}
 export class Task extends WorkerEntrypoint {
   coin(a) { return coinTask(this.env, a); }
   news(f, now) { return newsTask(f, now); }
@@ -409,6 +512,7 @@ export class Task extends WorkerEntrypoint {
   zone(sym, now, src) { return zoneOne(sym, now, src); }
   regime(now, src) { return regimeTask(now, src); }
   trend(syms, now, src, regime) { return trendTask(syms, now, src, regime); }
+  out(sym, now, src, since) { return outOne(sym, now, src, since); }
 }
 
 // ---------- Einstellungen ----------
@@ -424,6 +528,8 @@ function cleanSettings(s) {
   o.notify = { ...DEFAULTS.notify, ...(o.notify || {}) };
   o.notify.reportHour = Math.min(23, Math.max(0, Math.round(+o.notify.reportHour)));
   o.notify.dailyHour = Math.min(23, Math.max(0, Math.round(o.notify.dailyHour == null ? 7 : +o.notify.dailyHour)));
+  o.notify.eveHour = Math.min(23, Math.max(0, Math.round(o.notify.eveHour == null ? 21 : +o.notify.eveHour)));
+  o.trades = MR.cleanTrades(o.trades);
   o.cur = o.cur === 'EUR' ? 'EUR' : 'USD';
   o.strat = MR.cleanStrat(o.strat);
   o.spot = MR.cleanSpot(MR.migrateSpot(o.spot));
@@ -441,7 +547,7 @@ async function run(env, now = Date.now(), ctx = null) {
     if (B.n >= B.max || taskN >= TASK_MAX) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++; taskN++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', [])]);
   const st = cleanSettings(settings), errors = [];
@@ -450,15 +556,16 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Telegram-Befehle
   let tgChanged = false;
-  try { tgChanged = (await tgPoll(B, env, tg, prev)).changed; } catch (e) { errors.push('Telegram: ' + e.message); }
+  try { const q = await tgPoll(B, env, tg, prev); tgChanged = q.changed; if (q.ask) cache.askEve = now; } catch (e) { errors.push('Telegram: ' + e.message); }
   const chat = tg.owner && tg.owner.id;
   const vp = viennaParts(now), dHour = N.dailyHour != null ? N.dailyHour : 7, daily = chat && N.report !== false && vp.hour >= dHour && cache.reportDay !== vp.day;
+  const eveDue = chat && N.eve !== false && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.eveDay !== vp.day, eve = !daily && (eveDue || !!(chat && cache.askEve)), busy = daily || eve;
 
   // Stimmung (stündlich), Nachrichten (halbstündlich), Wirtschaftsdaten (alle 6 Std.)
   const side = [];
-  if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=1').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
-  if (!cache.macro || (!daily && now - cache.macro.t > 6 * 3600e3)) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
-  if (!cache.news || (!daily && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
+  if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=8').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification, y: j.data[1] ? +j.data[1].value : null, w: j.data[7] ? +j.data[7].value : null }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
+  if (!cache.macro || (!busy && now - cache.macro.t > 6 * 3600e3)) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  if (!cache.news || (!busy && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
     const ok = groups.filter(Boolean);
     if (ok.length) cache.news = { t: now, ok: ok.length, items: ok.flat().sort((a, b) => b.t - a.t).slice(0, 80) };
     else errors.push('Nachrichten: keine Quelle erreichbar');
@@ -508,7 +615,7 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Offene Signale auswerten
   const done = []; let logChanged = fresh.length > 0;
-  const todo = log.filter(x => x.status === 'offen' || (x.m24 == null && now - x.t > 24 * 3600e3 && now - x.t < 30 * 864e5)).slice(0, Math.max(0, Math.min(daily ? 2 : 6, B.left() - (daily ? 16 : 12))));
+  const todo = log.filter(x => x.status === 'offen' || (x.m24 == null && now - x.t > 24 * 3600e3 && now - x.t < 30 * 864e5)).slice(0, Math.max(0, Math.min(busy ? 2 : 6, B.left() - (busy ? 16 : 12))));
   await Promise.all(todo.map(async e => {
     try {
       const was = e.status, upd = await task('check', e, now, cache.src);
@@ -555,7 +662,7 @@ async function run(env, now = Date.now(), ctx = null) {
 
   // Trend-Trades einmal am Tag rechnen, sobald der Tag bei den Börsen zu Ende ist (0 Uhr UTC)
   const uday = new Date(now).toISOString().slice(0, 10), tt = cache.trendTry && cache.trendTry.day === uday ? cache.trendTry.n : 0;
-  if (!daily && (!cache.trend || cache.trend.day !== uday) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
+  if (!busy && (!cache.trend || cache.trend.day !== uday) && now % 864e5 > 4 * 60e3 && tt < 6 && B.left() > 9 && taskN + 7 <= TASK_MAX) {
     cache.trendTry = { day: uday, n: tt + 1 };
     try {
       const reg = await task('regime', now, cache.src), G = []; for (let i = 0; i < MR.TRADE.length; i += 5) G.push(MR.TRADE.slice(i, i + 5));
@@ -567,7 +674,7 @@ async function run(env, now = Date.now(), ctx = null) {
   state.trend = cache.trend || null;
 
   // Bitcoin-Kaufzone alle 4 Stunden prüfen. Rutscht der Kurs tagsüber hinein, kommt sofort ein Hinweis (höchstens alle 3 Tage)
-  if (!daily && B.left() > 3 && taskN < TASK_MAX && (!cache.zone || now - cache.zone.t > 4 * 3600e3)) {
+  if (!busy && B.left() > 3 && taskN < TASK_MAX && (!cache.zone || now - cache.zone.t > 4 * 3600e3)) {
     try {
       const z = await task('zone', 'BTC', now, cache.src), was = cache.zone;
       if (z) {
@@ -583,6 +690,37 @@ async function run(env, now = Date.now(), ctx = null) {
     } catch (e) { errors.push('Kaufzone: ' + e.message); state.errors = errors.slice(0, 12); }
   }
 
+  // Ausblick und Ampel je Wert laden (für Abend-Update und Trade-Check), so weit das Anfrage-Limit reicht
+  const loadOut = async (out, lt, since) => {
+    const O = {}, A = {}, free = () => Math.max(0, Math.min(B.left() - 4, TASK_MAX - taskN));
+    await Promise.all(out.slice(0, free()).map(s => task('out', s, now, cache.src, since).then(v => { if (v) O[s] = v; }).catch(e => errors.push(`Ausblick ${s}: ${e.message}`))));
+    await Promise.all(lt.slice(0, free()).map(s => task('lt', [s === 'PAXG' ? 'GOLD' : s], now, cache.src).then(v => { const x = Object.values(v)[0]; if (x && x.amp) A[s] = x.amp; }).catch(e => errors.push(`Ampel ${s}: ${e.message}`))));
+    return { O, A };
+  };
+  const trades = openTrades(st), tsym = [...new Set(trades.map(t => t.sym))].slice(0, 6);
+  const eurRate = async () => { if (st.cur !== 'EUR' || B.left() < 3) return null; try { return +(await B.json(`${BIN}/ticker/price?symbol=EURUSDT`)).price || null; } catch (e) { try { const j = await B.json('https://api.kraken.com/0/public/Ticker?pair=EURUSD'); return +Object.values(j.result)[0].c[0] || null; } catch (e2) { return null; } } };
+
+  // Abend-Update: Ausblick bis zum nächsten Abend und Check der offenen Trades (Standard 21 Uhr Wien, oder auf /ausblick)
+  if (eve && B.left() > 6) {
+    const fc = await kvGet(env, 'fc', { n: 0, k: 0, days: [] }), y = fc.days[0] && now - fc.days[0].t < 50 * 3600e3 && now - fc.days[0].t > 22 * 3600e3 ? fc.days[0] : null, core = ['BTC', 'ETH', 'SOL', 'XRP', 'PAXG'];
+    const all = [...new Set([...tsym, ...core])], { O, A } = await loadOut(all, [...new Set([...tsym, 'BTC', ...core])], y && !y.r ? y.t : null);
+    const tries = cache.eveTry && cache.eveTry.day === vp.day ? cache.eveTry.n : 0;
+    if (!O.BTC && tries < 2) { cache.eveTry = { day: vp.day, n: tries + 1 }; errors.push('Abend-Update: Bitcoin-Kurse fehlen, neuer Versuch in 15 Minuten'); }
+    else {
+      if (y && !y.r) { y.r = {}; for (const [s, [, lo, hi]] of Object.entries(y.x)) if (O[s] && O[s].y) { const ok = O[s].y[0] >= lo && O[s].y[1] <= hi; y.r[s] = ok ? 1 : 0; fc.n++; if (ok) fc.k++; } }
+      let text; try { text = eveText({ state, st, O, A, cache, fc, y, items, now, env, trades, log, eur: await eurRate() }); } catch (e) { errors.push('Abend-Update Text: ' + e.message); text = statusText(state, env); }
+      const sentOk = await tgSend(B, env, chat, text);
+      if (eveDue) {
+        cache.eveDay = vp.day; cache.eveSent = sentOk;
+        if (!sentOk) { errors.push('Abend-Update: Telegram hat die Nachricht nicht angenommen'); const f = cache.eveFail && cache.eveFail.day === vp.day ? cache.eveFail.n + 1 : 1; cache.eveFail = { day: vp.day, n: f }; if (f < 3) cache.eveDay = null; }
+        if (cache.eveDay && Object.keys(O).length) { fc.days.unshift({ t: now, d: vp.day, x: Object.fromEntries(core.filter(s => O[s]).map(s => [s, [O[s].price, O[s].lo, O[s].hi].map(v => +v.toPrecision(6))])) }); fc.days = fc.days.slice(0, 60); }
+      }
+      delete cache.askEve;
+      await kvPut(env, 'fc', fc);
+    }
+    state.errors = errors.slice(0, 12); state.budget = B.n;
+  }
+
   // Daily Update: einmal am Tag ab der eingestellten Uhrzeit (Standard 7 Uhr Wien)
   if (daily && B.left() > 4) {
     const all = {};
@@ -590,7 +728,7 @@ async function run(env, now = Date.now(), ctx = null) {
       const w = st.spot.w, plan = MR.LT.filter(a => w[a.sym] > 0).map(a => a.sym);
       const syms = [...new Set(['BTC', ...plan, ...st.spot.pf.map(e => e.sym)])].slice(0, 9);
       // Erst die Kaufzonen, dann die Ampeln; was über dem Anfrage-Limit liegt, fällt weg
-      const jobs2 = [...syms.filter(k => k === 'BTC' || MR.LT.some(a => a.sym === k)).map(k => ['zone', k]), ...syms.map(k => ['lt', k])].slice(0, Math.max(1, Math.min(B.left() - 4, TASK_MAX - taskN)));
+      const jobs2 = [...syms.filter(k => k === 'BTC' || MR.LT.some(a => a.sym === k)).map(k => ['zone', k]), ...syms.map(k => ['lt', k])].slice(0, Math.max(1, Math.min(B.left() - 4, TASK_MAX - taskN) - tsym.length));
       const parts = await Promise.all(jobs2.map(([w, k]) => (w === 'zone' ? task('zone', k, now, cache.src).then(z => z && { [k]: { zone: z } }) : task('lt', [k], now, cache.src)).catch(e => { errors.push(`${k}: ${e.message}`); return null; })));
       for (const part of parts) for (const [k, v] of Object.entries(part || {})) all[k] = { ...all[k], ...v };
     } catch (e) { errors.push('Daily Update: ' + e.message); }
@@ -602,10 +740,10 @@ async function run(env, now = Date.now(), ctx = null) {
     cache.ampState = prevS; cache.ampDay = vp.day; cache.reportDay = vp.day;
     cache.amp = { t: now, list: Object.entries(all).filter(([, v]) => v && v.amp).map(([k, v]) => ({ sym: k, label: v.amp.live.verdict.label, state: v.amp.state.state })) };
     const bz = all.BTC && all.BTC.zone; if (bz) cache.zone = zoneState(bz, now);
-    let text, eur = null;
-    if (st.cur === 'EUR' && B.left() > 2) { try { eur = +(await B.json(`${BIN}/ticker/price?symbol=EURUSDT`)).price || null; } catch (e) {} }
+    let text, checks = []; const eur = await eurRate();
+    if (trades.length) { try { const { O, A } = await loadOut(tsym, []); for (const s of tsym) { const v = all[s === 'PAXG' ? 'GOLD' : s]; if (v && v.amp) A[s] = v.amp; } checks = tradeChecks({ trades, O, A, cache, items, now, st, eur }).filter(x => x.act !== 'nodata'); } catch (e) { errors.push('Trade-Check: ' + e.message); } }
     const month = N.lt !== false && cache.ltMonth !== vp.day.slice(0, 7); cache.ltMonth = vp.day.slice(0, 7);
-    try { text = dailyText({ state, all, sp: st.spot, log, cache, flips, env, now, coins, eur, month, acct: st.acct }); }
+    try { text = dailyText({ state, all, sp: st.spot, log, cache, flips, env, now, coins, eur, month, acct: st.acct, checks }); }
     catch (e) { errors.push('Daily Update Text: ' + e.message); text = reportText(state, env, log.filter(x => x.status === 'offen')); }
     cache.dailySent = await tgSend(B, env, chat, text);
     // Zustellung fehlgeschlagen: beim nächsten Durchlauf noch einmal (höchstens dreimal)
@@ -639,7 +777,7 @@ async function handle(req, env, ctx) {
   if (path === '/') {
     const st = await kvGet(env, 'state', null), c = await kvGet(env, 'cache', {}), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
     const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
-      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`];
+      `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Trades: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`];
     return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
   }
   if (!path.startsWith('/api/')) return json(env, { error: 'Nicht gefunden' }, 404);
@@ -647,13 +785,15 @@ async function handle(req, env, ctx) {
   if (!authorized(req, env)) return json(env, { error: 'Falscher Schlüssel.' }, 401);
   const tg = await kvGet(env, 'tg', { owner: null, offset: 0 });
   if (path === '/api/state' && req.method === 'GET') {
-    const [settings, state, log] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'state', null), kvGet(env, 'log', [])]);
-    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, telegram: { token: !!env.TELEGRAM_TOKEN, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
+    const [settings, state, log, fc] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'fc', null)]);
+    return json(env, { settings: settings ? cleanSettings(settings) : null, state, log, fc: fc ? { n: fc.n, k: fc.k, days: fc.days.slice(0, 14) } : null, telegram: { token: !!env.TELEGRAM_TOKEN, bot: tg.bot || null, owner: tg.owner ? tg.owner.name : null } });
   }
   if (path === '/api/settings' && req.method === 'PUT') {
     let body; try { body = await req.json(); } catch (e) { return json(env, { error: 'Ungültige Daten' }, 400); }
     const old = await kvGet(env, 'settings', null);
-    const s = cleanSettings(body && body.settings);
+    const inS = (body && body.settings) || {};
+    if (inS.trades === undefined && old && old.trades) inS.trades = old.trades; // ältere App-Version auf einem anderen Gerät: Trades nicht löschen
+    const s = cleanSettings(inS);
     if (old && +old.updated > s.updated) return json(env, { settings: cleanSettings(old), kept: 'server' });
     s.updated = s.updated || Date.now();
     await kvPut(env, 'settings', s);
@@ -682,4 +822,4 @@ export default {
   fetch: (req, env, ctx) => handle(req, env, ctx).catch(e => json(env, { error: 'Serverfehler: ' + e.message }, 500)),
   scheduled: (ev, env, ctx) => { ctx.waitUntil(run(env, ev.scheduledTime || Date.now(), ctx).catch(e => console.log('Durchlauf fehlgeschlagen', e && e.stack))); }
 };
-export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText };
+export { run, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText };

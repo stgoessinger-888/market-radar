@@ -363,5 +363,41 @@ ok(mk.score === Math.round((2 * dUp.total + dDn.total) / 3), 'Markt-Score: BTC d
   const res = Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LINK'].map((x, i) => [x, { code: i < 4 ? 'in' : 'entry', since: i, strength: i, btcUp: true, up200: true, dist: 0 }])), P = MR.trendPlan(res);
   ok(P.open.length === 4 && P.entry.length === 1 && P.entry[0].sym === 'LINK' && P.skip.length === 1, 'Höchstens 5 Trend-Trades gleichzeitig, der stärkste zuerst');
 }
+// ---------- Ausblick, Termine, offene Trades, Nachrichten ----------
+{
+  const day = 864e5, T0 = Date.UTC(2025, 0, 1); let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647 - 0.5);
+  const K = []; let p = 50000; for (let i = 0; i < 720; i++) { const o = p, v = [0, 6].includes(new Date(T0 + i * day).getUTCDay()) ? 0.015 : 0.04; p *= 1 + v * rnd(); K.push({ t: T0 + i * day, o, h: Math.max(o, p) * (1 + v * 0.3 * Math.abs(rnd())), l: Math.min(o, p) * (1 - v * 0.3 * Math.abs(rnd())), c: p, v: 1 }); }
+  const now = T0 + 719 * day + 20 * 36e5, O = MR.outlook(K, { now });
+  ok(!O.error && O.lo < O.price && O.hi > O.price && O.lo7 < O.lo && O.hi7 > O.hi && O.qLo.length === 41 && O.hit > 0.6 && O.hit <= 1, 'Ausblick: Bereich für morgen, breiter für 7 Tage, mit Selbsttest');
+  ok(Math.abs(MR.hitChance(O, O.lo) - 0.1) < 0.02 && Math.abs(MR.hitChance(O, O.hi) - 0.1) < 0.02 && MR.hitChance(O, O.price * 0.7) === 0 && MR.hitChance(O, O.price * 0.9995) > 0.8, 'Chance je Kursziel: Rand des Bereichs 10 %, weit weg 0 %, ganz nah hoch');
+  const sat = Date.UTC(2026, 11, 18, 20), wed = Date.UTC(2026, 11, 15, 20), kTo = t => K.filter(b => b.t <= t), w = o => (o.hi - o.lo) / o.price; ok(w(MR.outlook(kTo(sat), { now: sat })) < w(MR.outlook(kTo(wed), { now: wed })) * 0.85, 'Ausblick: vor dem Wochenende kleinere Spanne');
+  ok(MR.outlook(K.slice(0, 100), { now }).error, 'Ausblick: zu wenig Tage wird gemeldet');
+  // Termine
+  const A = MR.agenda(Date.UTC(2026, 11, 23), Date.UTC(2027, 0, 9)), nm = A.map(e => e.type).join(' ');
+  ok(nm === 'pce kurz opt zu zu nfp' && A[1].t === Date.UTC(2026, 11, 24, 18) && A[2].t === Date.UTC(2026, 11, 25, 8), 'Terminvorschau: PCE, früher Börsenschluss, Optionsverfall am letzten Freitag, Feiertage, Arbeitsmarkt');
+  ok(MR.agenda(Date.UTC(2027, 1, 20), Date.UTC(2027, 1, 28)).some(e => e.type === 'opt' && e.t === Date.UTC(2027, 1, 26, 8)) && MR.agenda(Date.UTC(2027, 11, 28), Date.UTC(2028, 0, 1)).some(e => e.type === 'opt' && e.t === Date.UTC(2027, 11, 31, 8)), 'Optionsverfall: letzter Freitag, auch am Monatsletzten');
+  // Offene Trades
+  const T = MR.cleanTrades([{ sym: 'gold', dir: 1, e: 100, stop: 95, t: 5 }, { sym: 'BTCUSDT', dir: '-1', e: '200', stop: 'x', target: -3 }, { sym: 'ETH' }, null, { sym: 'SOL', e: 50, dir: 1, stop: 48, s0: 45, src: 'trend', id: 'a<b>' }]);
+  ok(T.length === 3 && T[0].sym === 'PAXG' && T[0].s0 === 95 && T[1].dir === -1 && T[1].stop === null && T[1].target === null && T[2].s0 === 45 && T[2].id === 'ab', 'Offene Trades werden bereinigt (Gold = PAXG, falsche Werte raus)');
+  const o = { price: 110, S: 0.03, atr: 3, lo3: 106, hi3: 112, qLo: O.qLo, qHi: O.qHi }, tr = (x, c) => MR.tradeCheck({ id: 'x', sym: 'BTC', dir: 1, e: 100, stop: 95, s0: 95, target: null, qty: null, t: 0, src: 'own', ...x }, o, c), up = { total: 0.4, verdict: { label: 'Kaufen' } }, dn = { total: -0.4, verdict: { label: 'Verkaufen' } };
+  let c = tr({}, { amp: up }); ok(c.act === 'trail' && c.newStop === 106 && Math.abs(c.r - 2) < 1e-9 && /6,0 % Gewinn/.test(c.text), 'Trade im Plus: Stop unter das Tief der letzten 3 Tage nachziehen');
+  c = tr({ stop: 106 }, { amp: up }); ok(c.act === 'keep' && c.c === 'green' && c.pStop > 0 && c.pStop < 1, 'Stop schon eng genug: laufen lassen');
+  c = tr({ e: 109, stop: 104, s0: 104 }, { amp: up }); ok(c.act === 'keep', 'Unter +1 R bleibt der Stop, wo er ist');
+  c = tr({ stop: 111 }, {}); ok(c.act === 'stopped' && c.c === 'red', 'Stop erreicht: schließen');
+  c = tr({ target: 109 }, {}); ok(c.act === 'target' && c.c === 'green', 'Ziel erreicht: Gewinn mitnehmen');
+  c = tr({ e: 109, stop: null, s0: null }, {}); ok(c.act === 'set' && c.newStop === 106, 'Ohne Stop: Vorschlag hinter dem 3-Tage-Tief');
+  c = tr({ e: 109, stop: 104, s0: 104 }, { amp: dn, t4: -1 }); ok(c.act === 'wind' && c.c === 'yellow' && c.why.filter(w => w.c === 'red').length === 2, 'Indikatoren dagegen: Gegenwind, Stop nicht lockern');
+  c = tr({ e: 109, stop: 104, s0: 104 }, { news: { warn: { title: 'Börse gehackt', src: 'X' } } }); ok(c.act === 'risk' && c.c === 'red', 'Risikomeldung zum Wert: schließen prüfen');
+  c = tr({ src: 'trend' }, { rule: { code: 'exit' } }); ok(c.act === 'close', 'Trend-Trade: Trend gebrochen, schließen');
+  c = tr({ src: 'trend' }, { rule: { code: 'in', stop: 103 } }); ok(c.act === 'trail' && c.newStop === 103, 'Trend-Trade: Stop laut Trend-Regel');
+  c = MR.tradeCheck({ sym: 'BTC', dir: -1, e: 120, stop: 126, s0: 126, src: 'own' }, o, {}); ok(c.act === 'trail' && c.newStop === 113 && Math.abs(c.pl - 1 / 12) < 1e-9, 'Short: Stop nach unten nachziehen, Gewinn richtig gerechnet');
+  c = tr({ e: 109, stop: 100, s0: 100, qty: 20 }, { acc: 1000 }); ok(c.why.some(w => /18 % deines Kontos/.test(w.text)), 'Zu großes Risiko wird gemeldet');
+  ok(MR.tradeCheck({ sym: 'QQQ', dir: 1, e: 1 }, null).act === 'nodata' && MR.tradeCheck({ sym: 'BTC', dir: 1, e: null, stop: null, src: 'own' }, o, { amp: dn }).act === 'wind', 'Fehlende Kurse und unvollständige Positionen brechen nichts');
+  c = tr({ e: 109, stop: 104, s0: 104 }, { ev: [{ type: 'cpi', name: 'US-Inflation (CPI)', impact: 'hoch', when: 'Morgen 14:30 Uhr' }] }); ok(c.why.some(w => /Morgen 14:30 Uhr US-Inflation .*1,8-mal/.test(w.text)), 'Wichtiger Termin steht beim Trade');
+  // Nachrichten
+  const N = [{ title: 'Bitcoin crash deepens as outflows grow', t: now - 36e5, src: 'A', link: 'https://a', s: -1 }, { title: 'Crypto exchange hacked, funds stolen', t: now - 2 * 36e5, src: 'B', link: 'https://b', s: -1 }, { title: 'Neue Bäckerei eröffnet', t: now - 36e5, src: 'C', link: 'https://c', s: 0 }, { title: 'Goldpreis steigt weiter', t: now - 3 * 36e5, src: 'D', link: 'https://d', s: 1 }, { title: 'Bitcoin alt', t: now - 40 * 36e5, src: 'E', link: 'https://e', s: 1 }], nt = MR.newsTop(N, now, ['PAXG'], 2);
+  ok(nt.n === 3 && nt.pos === 1 && nt.neg === 2 && /hacked/.test(nt.top[0].title) && /Goldpreis/.test(nt.top[1].title), 'Nachrichten: Risiko zuerst, dann eigene Werte, Unwichtiges raus');
+  ok(MR.kurz(44989) === (45000).toLocaleString('de-AT') && MR.kurz(0.74163) === '0,742' && MR.chanceTxt(0.01) === 'unter 3 %' && MR.chanceTxt(0.137) === 'etwa 15 %' && MR.chanceTxt(0.95) === 'über 90 %', 'Runde Kurse und Chancen');
+}
 console.log(fails ? `\n${fails} Tests fehlgeschlagen` : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);
