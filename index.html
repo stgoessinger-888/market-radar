@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.6">
+<meta name="mr-version" content="2026-12-23.7">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -597,7 +597,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.6"></script>
+<script src="logic.js?v=2026-12-23.7"></script>
 
 <script>
 {
@@ -630,6 +630,7 @@ if (!S.wl.length) S.wl = DEFAULT_WL.slice();
 if (S.news && S.news.items) S.news.items.forEach(it => { it.s = MR.sentiment(it.title); });
 S.log = store.get('siglog', []);
 S.srv = store.get('srv', { url: '', key: '' });
+S.synced = store.get('synced', !!(S.srv.url && S.srv.key)); // schon einmal mit diesem Server abgeglichen?
 const NTF_DEF = { lt: true, dailyHour: 7, eve: true, eveHour: 21, mine: true };
 S.notifyCfg = { ...NTF_DEF, ...store.get('notifyCfg', { signals: true, events: true, news: true, report: true, results: true }) };
 S.updated = store.get('updated', 0);
@@ -1022,12 +1023,24 @@ function applyRemote(r) {
   if (tfChanged && CH) CH.key = '';
   return true;
 }
+// Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
+function firstSync(r) {
+  const same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
+  S.updated = -1; applyRemote(r);
+  let ch = false;
+  if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
+  if (pf.length && !S.spot.pf.length) { S.spot.pf = pf; if (!(S.spot.res > 0)) S.spot.res = res; S.spot = MR.cleanSpot(S.spot); store.set('spot', S.spot); ch = true; }
+  if (ch) touched();
+}
 async function pull(quiet) {
   if (!srvOn()) return;
   try {
     const j = await api('/api/state');
     S.remote = j;
-    if (j.settings && applyRemote(j.settings)) { computeAll(); renderAll(); refreshAll(false); }
+    if (!S.synced) {
+      if (j.settings) { firstSync(j.settings); renderSpot(); computeAll(); renderAll(); refreshAll(false); } else await api('/api/settings', 'PUT', { settings: localSettings() });
+      S.synced = true; store.set('synced', true);
+    } else if (j.settings && applyRemote(j.settings)) { computeAll(); renderAll(); refreshAll(false); }
     else if (!j.settings || j.settings.updated < S.updated) api('/api/settings', 'PUT', { settings: localSettings() }).catch(() => {});
     setStatus('Server (Cloudflare)', true, j.state ? 'letzter Durchlauf ' + timeStr(j.state.t) + (j.state.errors && j.state.errors.length ? ` · ${j.state.errors.length} Hinweise` : '') : 'wartet auf ersten Durchlauf');
     setStatus('Telegram', !!j.telegram.owner, j.telegram.owner ? 'verbunden mit ' + j.telegram.owner : j.telegram.token ? 'Schlüssel da, schreib deinem Bot /start' : 'kein TELEGRAM_TOKEN auf dem Server');
@@ -1049,7 +1062,8 @@ $('srvUrl').value = S.srv.url; $('srvKey').value = S.srv.key; renderNotify();
 $('srvConnect').addEventListener('click', () => {
   let u = $('srvUrl').value.trim();
   if (u && !/^https:\/\//i.test(u)) u = 'https://' + u.replace(/^http:\/\//i, '');
-  S.srv = { url: u.replace(/\/+$/, ''), key: $('srvKey').value.trim() }; store.set('srv', S.srv); $('srvUrl').value = S.srv.url;
+  const was = S.srv; S.srv = { url: u.replace(/\/+$/, ''), key: $('srvKey').value.trim() }; store.set('srv', S.srv);
+  if (was.url !== S.srv.url) { S.synced = false; store.set('synced', false); } $('srvUrl').value = S.srv.url;
   if (!srvOn()) { $('srvMsg').textContent = 'Bitte Adresse und Schlüssel eintragen.'; return; }
   $('srvMsg').textContent = 'Verbinde …'; pull(false);
 });
