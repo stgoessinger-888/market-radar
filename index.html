@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.13">
+<meta name="mr-version" content="2026-12-23.14">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -705,7 +705,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.13"></script>
+<script src="logic.js?v=2026-12-23.14"></script>
 
 <script>
 {
@@ -1470,6 +1470,14 @@ function ampCompute(sym, k) {
   return { P, live, state: MR.rateState(P, n - 2), price: k[n - 1].c, chg24: k[n - 2] ? k[n - 1].c / k[n - 2].c - 1 : null, t: Date.now() };
 }
 function outCompute(sym, k) { if (MR.CRASH.f[sym]) { const d0 = Math.floor(Date.now() / 864e5) * 864e5; S.cref[sym] = k.filter(x => x.t < d0).slice(-90).reduce((r, x) => MR.crashRef(r, x.c), null); } if (sym === 'BTC' || sym === 'GOLD') S.rotK[sym === 'BTC' ? 'B' : 'G'] = MR.rotStat(k.slice(-420), { asOf: MR.rotWeek(Date.now()), wd: sym === 'GOLD' }); const O = MR.outlook(k.slice(-720), { now: Date.now() }); if (!O.error) S.out[sym] = O; }
+// S&P 500 ohne eigenen Server: als ETF-Token SPYx direkt von Kraken (kostet rund ein Zehntel des Index)
+async function loadSpy() {
+  if (S.spyT && Date.now() - S.spyT < 30 * 60e3) return; S.spyT = Date.now();
+  try {
+    const j = await getJSON('https://api.kraken.com/0/public/OHLC?pair=SPYxUSD&interval=1440&asset_class=tokenized_asset', 8000), rows = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!rows) return;
+    const k = rows[1].map(r => ({ t: r[0] * 1000, c: +r[4] * 10 })), x = MR.rotStat(k, { asOf: MR.rotWeek(Date.now()), wd: true }); if (x) { S.rotK.A = x; S.spy = k[k.length - 1].c; }
+  } catch (e) {}
+}
 async function loadAmp(force) {
   if (!force && Date.now() - S.ampT < 5 * 60e3) return;
   S.ampT = Date.now();
@@ -1479,6 +1487,7 @@ async function loadAmp(force) {
     catch (e) { S.ampErr[sym] = e.message; }
   }));
   if (!Object.keys(S.amp).length) S.ampT = Date.now() - 4.5 * 60e3; // nichts bekommen: bald noch einmal
+  if (!srvOn() || !(S.remote && S.remote.state && S.remote.state.rot)) await loadSpy();
   S.ampTest = null; S.ampDone = true; renderSpot(); jump();
   loadTrend(force);
 }
@@ -1601,7 +1610,7 @@ const dayName = t => new Date(t).toLocaleDateString('de-AT', { weekday: 'long', 
 // Stand vom letzten Wochenschluss: vom Server, sonst Bitcoin und Gold aus den Tageskursen hier
 function rotData() {
   const now = Date.now(), w = MR.rotWeek(now), Z = srvOn() && S.remote && S.remote.state, R = Z && Z.rot, sp = Z && (Z.macro || []).find(x => x.id === 'SP500'), ok = R && R.w === w;
-  const st = ok ? R.st : { B: S.rotK.B || null, G: S.rotK.G || null, A: (sp && sp.rs && sp.rs.w === w && sp.rs) || (R && R.st && R.st.A) || null }, live = { B: S.tick.BTCUSDT && +S.tick.BTCUSDT.lastPrice, G: S.tick.PAXGUSDT && +S.tick.PAXGUSDT.lastPrice, A: sp && sp.v };
+  const st = ok ? R.st : { B: S.rotK.B || null, G: S.rotK.G || null, A: (sp && sp.rs && sp.rs.w === w && sp.rs) || S.rotK.A || (R && R.st && R.st.A) || null }, live = { B: S.tick.BTCUSDT && +S.tick.BTCUSDT.lastPrice, G: S.tick.PAXGUSDT && +S.tick.PAXGUSDT.lastPrice, A: (sp && sp.v) || S.spy };
   const px = {}; for (const k of ['B', 'G', 'A']) px[k] = live[k] > 0 ? live[k] : st[k] ? st[k].p : null;
   const plan = MR.rotPlan(st, ok ? R.zone : crashOn(), S.rot); return { now, w, plan, px, M: MR.rotMoves(plan, S.rot, px), wait: (srvOn() && !S.pulled) || !(st.B || S.ampDone), next: w + 7 * 864e5 + 6 * 36e5 };
 }
