@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.29';
+const VERSION = '2026-12-24.30';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -1014,7 +1014,7 @@ function cleanSettings(s) {
   o.rot = MR.cleanRot(o.rot);
   o.bot = MR.cleanBot(o.bot);
   o.plan = MR.cleanPlan(o.plan);
-  o.jr = MR.cleanJr(o.jr); o.jf = o.jf != null && +o.jf >= 0 && +o.jf <= 5 ? +o.jf : 0.4;
+  o.jr = MR.cleanJr(o.jr); o.jf = MR.jfOf(o.jf, o.jr);
   o.al = MR.cleanAl(o.al); o.auto = MR.cleanAuto(o.auto); o.led = MR.cleanLed(o.led);
   o.hh = MR.cleanHh(o.hh); o.hf = MR.cleanHf(o.hf); o.hv = MR.cleanHv(o.hv); o.hm = MR.cleanHm(o.hm); o.todo = MR.cleanTodo(o.todo);
   o.updated = +o.updated || 0;

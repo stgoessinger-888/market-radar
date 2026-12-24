@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.30">
+<meta name="mr-version" content="2026-12-24.31">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -244,7 +244,7 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <div class="two"><label><span>Ausstieg in USD</span><input id="jfX" type="number" step="any" min="0" inputmode="decimal"></label><label><span>Menge</span><input id="jfQ" type="number" step="any" min="0" inputmode="decimal" placeholder="für Beträge in $"></label>
 </div>
 <label><span>Warum beendet?</span><select id="jfW"><option value="ziel">Ziel erreicht</option><option value="stop">Stop erreicht</option><option value="plan">Von Hand, nach Plan</option><option value="bauch">Von Hand, aus dem Bauch</option></select></label>
-<label><span>Gebühr je Kauf und Verkauf in %</span><input id="jfF" type="number" step="any" min="0" max="5" inputmode="decimal"></label>
+<label><span>Gebühr je Kauf und Verkauf in % (OKX Spot: 0,2, mit Limit 0,1)</span><input id="jfF" type="number" step="any" min="0" max="5" inputmode="decimal"></label>
 <label><span>Notiz, optional</span><input id="jfN" maxlength="140" placeholder="z. B. zu früh eingestiegen"></label>
 <p id="jrRes" style="font-weight:600" role="status"></p>
 <div class="btnrow"><button type="submit" class="btnp" value="ok">Ins Tagebuch</button><button type="button" id="jrSkip" class="lnk">Ohne Eintrag entfernen</button><button type="button" id="jrNo">Abbrechen</button></div>
@@ -506,7 +506,7 @@ code.k{background:var(--card);border-radius:6px;padding:2px 6px;font-size:.95em;
 <h3>Worauf er wartet</h3>
 <ul class="bow" id="boWait"></ul>
 </div></div>
-<div class="rof"><label><span>Startbetrag (<span class="cu" style="display:inline">USD</span>)</span><input id="boAmt" type="number" min="20" step="10" inputmode="decimal"></label><label><span>Risiko</span><select id="boLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label><label><span>Gebühr je Kauf und Verkauf</span><select id="boFee"><option value="0.1">0,10 %</option><option value="0.25">0,25 %</option><option value="0.4">0,40 % (Kraken Pro, Limit)</option><option value="0.8">0,80 % (Kraken Pro, Markt)</option></select></label></div>
+<div class="rof"><label><span>Startbetrag (<span class="cu" style="display:inline">USD</span>)</span><input id="boAmt" type="number" min="20" step="10" inputmode="decimal"></label><label><span>Risiko</span><select id="boLv"><option value="low">Vorsichtig</option><option value="mid">Ausgewogen</option><option value="high">Mutig</option></select></label><label><span>Gebühr je Kauf und Verkauf</span><select id="boFee"><option value="0.1">0,10 % (OKX Spot, Limit)</option><option value="0.2">0,20 % (OKX Spot, Markt)</option><option value="0.4">0,40 % (Kraken Pro, Limit)</option><option value="0.8">0,80 % (Kraken Pro, Markt)</option></select></label></div>
 <div class="btnrow"><button type="button" id="boNew">Neu starten</button><button type="button" id="boOn">Pause</button><span class="small mute" id="boMsg"></span></div>
 <p class="small mute" id="boLvTxt" style="margin:8px 0 0;max-width:76ch"></p>
 <h3 style="margin:30px 0 0">Mehr zum Bot</h3>
@@ -531,7 +531,7 @@ code.k{background:var(--card);border-radius:6px;padding:2px 6px;font-size:.95em;
 <details class="trd"><summary>Warum er so selten handelt: die Gebühren</summary>
 <p class="small" style="max-width:76ch;margin-top:0">Dieselbe Regel auf verschiedenen Kerzen, sechs große Coins von 2020 bis Jänner 2026, 0,4&nbsp;% Gebühr. Das blieb von 1 000&nbsp;$:</p>
 <table class="rot"><thead><tr><th scope="col">Kerze</th><th scope="col">Trades im Jahr</th><th scope="col">Gewinn je Trade vor Gebühr</th><th scope="col">übrig</th></tr></thead><tbody><tr><th scope="row">15 Minuten</th><td>599</td><td>+0,02 %</td><td class="down">0 $</td></tr><tr><th scope="row">1 Stunde</th><td>151</td><td>+0,20 %</td><td class="down">3 $</td></tr><tr><th scope="row">4 Stunden</th><td>36</td><td>+1,2 %</td><td class="up">2 057 $</td></tr><tr><th scope="row">1 Tag</th><td>6</td><td>+7,5 %</td><td class="up">6 373 $</td></tr></tbody></table>
-<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px"><li><b>Kleine Beträge sind kein Problem, solange die Gebühr in Prozent ist:</b> Aus 100&nbsp;$ wurde im Test genauso das Fünffache wie aus 5 000&nbsp;$. Kostet jede Order fix 1&nbsp;€ wie bei manchen Brokern, waren von 100&nbsp;$ nur noch rund 20&nbsp;$ übrig, ab etwa 1 000&nbsp;$ ging es wieder gut.</li><li><b>Limit statt Markt:</b> Kraken Pro verlangt seit Juli 2026 für kleine Konten 0,40&nbsp;% bei einer Limit-Order und 0,80&nbsp;% bei einer Markt-Order. Im Test macht das aus 5 089&nbsp;$ nur 4 417&nbsp;$.</li><li><b>Grid-Bots</b> kaufen und verkaufen in vielen kleinen Stufen. Bei Bitcoin, Ethereum und Gold war in keiner geprüften Einstellung mehr übrig als beim einfachen Halten, bei fast gleich großen Rückgängen.</li><li><b>Auf fallende Kurse wetten (Short)</b> brachte mit derselben Regel bei großen Coins nur 1&nbsp;% im Jahr, bei Gold nichts.</li></ul></details>
+<ul class="small" style="max-width:76ch;padding-left:18px;margin:14px 0 0;display:grid;gap:6px"><li><b>Kleine Beträge sind kein Problem, solange die Gebühr in Prozent ist:</b> Aus 100&nbsp;$ wurde im Test genauso das Fünffache wie aus 5 000&nbsp;$. Kostet jede Order fix 1&nbsp;€ wie bei manchen Brokern, waren von 100&nbsp;$ nur noch rund 20&nbsp;$ übrig, ab etwa 1 000&nbsp;$ ging es wieder gut.</li><li><b>Limit statt Markt:</b> Bei OKX kostet Spot für kleine Konten 0,10&nbsp;% mit einer Limit-Order und 0,20&nbsp;% mit einer Markt-Order, bei Kraken Pro 0,40 und 0,80&nbsp;% (Stand Dezember 2026). Mit 0,80 statt 0,40&nbsp;% blieben im Test 4 417 statt 5 089&nbsp;$.</li><li><b>Grid-Bots</b> kaufen und verkaufen in vielen kleinen Stufen. Bei Bitcoin, Ethereum und Gold war in keiner geprüften Einstellung mehr übrig als beim einfachen Halten, bei fast gleich großen Rückgängen.</li><li><b>Auf fallende Kurse wetten (Short)</b> brachte mit derselben Regel bei großen Coins nur 1&nbsp;% im Jahr, bei Gold nichts.</li></ul></details>
 <details class="trd"><summary>So handelt der Bot</summary>
 <ol class="crl"><li><b>Coins:</b> Schließt ein Tag so hoch wie seit 55 Tagen nicht und über der 200-Tage-Linie, kauft er. Aber nur, wenn auch Bitcoin über seiner 200-Tage-Linie liegt.</li><li><b>Kleiner Einsatz:</b> Er kauft so viel, dass beim Stop nur <span id="boR">1</span>&nbsp;% vom Konto weg ist, höchstens <span id="boCap">25</span>&nbsp;% in einen Coin und höchstens 5 Coins gleichzeitig.</li><li><b>Raus:</b> Der Stop wandert mit nach oben. Schließt ein Tag darunter oder so tief wie seit 20 Tagen nicht, verkauft er.</li><li><b>Gold und Aktien:</b> Schließt die Woche über der 200-Tage-Linie, kauft er jeweils für <span id="boB">25</span>&nbsp;% vom Konto. Schließt sie darunter, verkauft er.</li><li><b>Einmal am Tag:</b> Er prüft kurz nach 1&nbsp;Uhr früh, wenn der Tag bei den Börsen zu Ende ist. Um 7&nbsp;Uhr steht im Daily Update, was er gemacht hat. Mit <b>/bot</b> fragst du ihn jederzeit in Telegram.</li></ol>
 <p class="small" style="max-width:76ch;margin-bottom:0"><b>Bot und Rotation</b> folgen beide dem Trend und steigen oft gleichzeitig ein und aus. Beides mit vollem Betrag nachzumachen verdoppelt das Risiko.</p></details>
@@ -637,6 +637,9 @@ table.tbl.ltc,.ltc tbody{display:block;width:100%;min-width:0}.ltc thead{display
 <div class="alist" id="tdList"></div>
 <div class="zn" id="zoneBox" hidden></div>
 <p class="small mute" id="tdFoot" style="max-width:80ch"></p>
+<details class="trd" id="spOkx"><summary>Schritt für Schritt: Günstig kaufen bei OKX</summary>
+<ol class="crl"><li>Öffne die OKX-App und geh auf <b>Handeln</b> und <b>Spot</b>. Nimm nicht „Kaufen“ oder „Konvertieren“: Dort kann bis zu 1&nbsp;% Aufschlag im Kurs stecken.</li><li>Such das Paar, zum Beispiel <b>BTC/EUR</b> oder <b>BTC/USDC</b>.</li><li>Wähle <b>Kaufen</b> und <b>Limit</b>. Nimm den angezeigten Kurs oder einen knapp darunter.</li><li>Trag den Betrag ein, den die App oben nennt, und bestätige.</li><li>Ist die Order ausgeführt, tippe hier auf „Erledigt“. Dann rechnet die App richtig weiter.</li><li>Soll es auf den Ledger, sammle ein paar Käufe. Jede Auszahlung kostet eine feste Netzwerkgebühr.</li></ol>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Gebühr bei OKX für kleine Konten: 0,10&nbsp;% mit Limit, 0,20&nbsp;% mit Markt-Order (Stand 24.12.2026). Bei 200&nbsp;€ sind das 20 bis 40&nbsp;Cent statt bis zu 2&nbsp;€.</p></details>
 <h3 style="font-size:26px;margin-top:40px">Mein Spot-Plan</h3>
 <div class="head"><p>Wie viel du jeden Monat zur Seite legen kannst und wie es aufgeteilt wird. Daraus rechnet die App aus, was heute zu tun ist. <b>Kaufzone</b>: Geld sammeln und nur an den seltenen günstigen Tagen nachkaufen, bei Überhitzung Teilgewinne mitnehmen. <b>Ampel</b>: investiert, solange die Indikatoren auf Kaufen stehen, bei Verkaufen Bargeld (Neutral ändert nichts). <b>Trendregel</b>: investiert, solange der Monat über dem 10-Monats-Durchschnitt schließt. <b>Mischung</b>: halb Sparplan, halb Trendregel. <b>Sparplan</b>: jeden Monat kaufen, egal wie es steht.</p></div>
 <form class="spf" id="spf" onsubmit="return false">
@@ -1004,7 +1007,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.30"></script>
+<script src="logic.js?v=2026-12-24.31"></script>
 
 <script>
 {
@@ -1045,7 +1048,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.auto = MR.cleanAuto(store.get('auto', null)); S.led = MR.cleanLed(store.get('led', null)); S.ledAdr = store.get('ledAdr', {}); S.hh = MR.cleanHh(store.get('hh', null)); S.hf = MR.cleanHf(store.get('hf', [])); S.hv = MR.cleanHv(store.get('hv', [])); S.hm = MR.cleanHm(store.get('hm', [])); S.todo = MR.cleanTodo(store.get('todo', [])); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = MR.jfOf(store.get('jf', null), S.jr); S.al = MR.cleanAl(store.get('al', [])); S.auto = MR.cleanAuto(store.get('auto', null)); S.led = MR.cleanLed(store.get('led', null)); S.ledAdr = store.get('ledAdr', {}); S.hh = MR.cleanHh(store.get('hh', null)); S.hf = MR.cleanHf(store.get('hf', [])); S.hv = MR.cleanHv(store.get('hv', [])); S.hm = MR.cleanHm(store.get('hm', [])); S.todo = MR.cleanTodo(store.get('todo', [])); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -1451,7 +1454,7 @@ function syncIn(r) {
 }
 function applySettings(r) {
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); if (r.auto) S.auto = MR.cleanAuto(r.auto); if (r.led) S.led = MR.cleanLed(r.led); if (r.hh) S.hh = MR.cleanHh(r.hh); if (r.hf) S.hf = MR.cleanHf(r.hf); if (r.hv) S.hv = MR.cleanHv(r.hv); if (r.hm) S.hm = MR.cleanHm(r.hm); if (r.todo) S.todo = MR.cleanTodo(r.todo); S.updated = r.updated;
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = MR.jfOf(r.jf, r.jr); if (r.al) S.al = MR.cleanAl(r.al); if (r.auto) S.auto = MR.cleanAuto(r.auto); if (r.led) S.led = MR.cleanLed(r.led); if (r.hh) S.hh = MR.cleanHh(r.hh); if (r.hf) S.hf = MR.cleanHf(r.hf); if (r.hv) S.hv = MR.cleanHv(r.hv); if (r.hm) S.hm = MR.cleanHm(r.hm); if (r.todo) S.todo = MR.cleanTodo(r.todo); S.updated = r.updated;
   for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['auto', S.auto], ['led', S.led], ['hh', S.hh], ['hf', S.hf], ['hv', S.hv], ['hm', S.hm], ['todo', S.todo], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
