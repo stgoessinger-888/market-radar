@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.27">
+<meta name="mr-version" content="2026-12-24.28">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -397,6 +397,53 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <p class="small" id="alMsg" role="status" style="max-width:76ch"></p>
 <ul class="jrl" id="alL"></ul>
 <p class="small mute" style="max-width:76ch;margin-top:14px">Geht auch direkt in Telegram: Schreib deinem Bot „Alarm Gold über 4000“.</p>
+</div>
+</section>
+
+<section id="haus" data-p="haus">
+<style>
+.hbar{height:14px;border-radius:7px;background:var(--card);border:1px solid var(--line);overflow:hidden;position:relative;margin:12px 0 2px;max-width:560px}.hbar i{display:block;height:100%;background:#22c55e}.hbar.yellow i{background:#facc15}.hbar.red i{background:#ef4444}.hbar.blue i{background:var(--hold)}.hbar u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.hkat{list-style:none;margin:0;padding:0;max-width:760px}.hkat li{display:grid;grid-template-columns:104px minmax(0,1fr) 84px;gap:12px;align-items:center;padding:7px 0}.hkat .hbar{margin:0;height:10px;max-width:none}.hkat b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.hf{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px;max-width:860px}.hf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.hf input,.hf select{color:var(--ink)}.hf .z{width:118px}.hf .w{flex:1 1 180px}.hf .w input{width:100%}
+.hsum{list-style:none;margin:0;padding:0;max-width:560px}.hsum li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.hsum li:last-child{border-bottom:0;border-top:2px solid var(--ink);font-weight:600;font-size:18px}.hsum span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+<div class="wrap">
+<div class="head"><h2>Haushalt</h2><p>Was reinkommt, was rausgeht und was übrig bleibt. So weißt du, wie viel du wirklich investieren kannst.</p></div>
+<div class="crs" id="haBox"><b>Wird geladen …</b></div>
+<form class="hf" id="haF" autocomplete="off" style="margin-top:16px"><label><span>Betrag in €</span><input class="z" id="haA" inputmode="decimal" placeholder="12,50"></label><label class="w"><span>Wofür?</span><input id="haN" maxlength="60" placeholder="z. B. Billa"></label><label><span>Tag</span><input id="haD" type="date"></label><label><span>Art</span><select id="haK"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label><button type="submit" class="btnp">Eintragen</button></form>
+<p class="small" id="haMsg" role="status" style="max-width:76ch"></p>
+<div id="haMon"></div>
+<h3>So sieht dein Monat aus</h3>
+<ul class="hsum" id="haSum"></ul>
+<div id="haInv"></div>
+<h3>Einnahmen und feste Kosten</h3>
+<p class="mute" style="max-width:72ch;margin:0">Alles, was regelmäßig kommt oder geht: Gehalt, Miete, Strom, Handy, Versicherung, Abos.</p>
+<ul class="jrl" id="haFix"></ul>
+<form class="hf" id="haFf" autocomplete="off"><label class="w"><span>Name</span><input id="hfN" maxlength="40" placeholder="z. B. Miete"></label><label><span>Betrag in €</span><input class="z" id="hfA" inputmode="decimal" placeholder="650"></label><label><span>Art</span><select id="hfK"><option value="-1">Kosten</option><option value="1">Einnahme</option></select></label><label><span>Wie oft?</span><select id="hfE"><option value="1">jeden Monat</option><option value="2">alle 2 Monate</option><option value="3">alle 3 Monate</option><option value="6">jedes halbe Jahr</option><option value="12">einmal im Jahr</option></select></label><button type="submit">Hinzufügen</button></form>
+<p class="small" id="hfMsg" role="status" style="max-width:76ch"></p>
+<h3>Haushaltsgeld und Sparen</h3>
+<div class="hf"><label><span>Haushaltsgeld im Monat, €</span><input class="z" id="haLim" inputmode="decimal" placeholder="500"></label><label><span>Sparen im Monat, €</span><input class="z" id="haSav" inputmode="decimal" placeholder="200"></label></div>
+<p class="small mute" style="max-width:72ch">Haushaltsgeld ist für alles, was sich ändert: Essen, Tanken, Freizeit, Kleidung. Die App teilt es auf die Tage auf.</p>
+<h3>Sparziel</h3>
+<div id="haGoal"></div>
+<div class="hf"><label class="w"><span>Wofür?</span><input id="hgN" maxlength="40" placeholder="z. B. Notgroschen"></label><label><span>Ziel in €</span><input class="z" id="hgA" inputmode="decimal" placeholder="3000"></label><label><span>Schon da, €</span><input class="z" id="hgH" inputmode="decimal" placeholder="0"></label><label><span>Bis wann? Optional</span><input id="hgD" type="date"></label></div>
+<div id="haOldB" hidden><h3>Frühere Monate</h3><ul class="jrl" id="haOld"></ul></div>
+<p class="small mute" style="max-width:76ch;margin-top:18px">Schulden mit hohen Zinsen, zum Beispiel ein überzogenes Konto oder eine Kreditkarte, zahlst du am besten vor allem anderen zurück. Das bringt mehr als fast jede Anlage und ist sicher. Keine Anlageberatung.</p>
+</div>
+</section>
+
+<section id="todo" data-p="todo">
+<style>
+.tdo{list-style:none;margin:0;padding:0;max-width:760px}.tdo li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.tdo b{font-weight:600;display:block;line-height:1.35}.tdo .ck{width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--mute);background:none;color:transparent;font-size:15px;line-height:1}.tdo .ck:hover{border-color:#22c55e;color:#22c55e}.tdo .late .ck,.tdo li.late .small{border-color:var(--short);color:var(--short)}.tdo li.late .ck{color:transparent}.tdo .fin .ck{background:#22c55e;border-color:#22c55e;color:#fff}.tdo .fin b{font-weight:400;color:var(--mute)}
+</style>
+<div class="wrap">
+<div class="head"><h2>Aufgaben</h2><p>Jede Aufgabe steht am richtigen Tag bei „Heute“ und im Daily Update. Abhaken kannst du hier und in Telegram.</p></div>
+<div class="crs" id="tdoBox"><b>Wird geladen …</b></div>
+<form class="hf" id="tdoF" autocomplete="off" style="margin-top:16px"><label class="w" style="flex-basis:260px"><span>Was ist zu tun?</span><input id="tdoN" maxlength="140" placeholder="z. B. Müll rausbringen jeden Montag"></label><label><span>Wann? Optional</span><input id="tdoD" type="date"></label><label><span>Wiederholen</span><select id="tdoR"><option value="">einmal</option><option value="t">täglich</option><option value="w">jede Woche</option><option value="m">jeden Monat</option><option value="j">jedes Jahr</option></select></label><button type="submit" class="btnp">Merken</button></form>
+<p class="small" id="tdoMsg" role="status" style="max-width:76ch"></p>
+<div id="tdoL"></div>
+<details class="trd" id="tdoFin" hidden><summary>Zuletzt erledigt</summary><ul class="tdo" id="tdoFl"></ul></details>
+<p class="small mute" style="max-width:76ch;margin-top:14px">In Telegram: Schreib deinem Bot „Aufgabe Steuer bis 15.1.“ oder „Aufgabe Training jeden Montag“.</p>
 </div>
 </section>
 
@@ -953,7 +1000,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.27"></script>
+<script src="logic.js?v=2026-12-24.28"></script>
 
 <script>
 {
@@ -994,7 +1041,7 @@ S.remote = null;
 S.strat = MR.cleanStrat(store.get('strat', null));
 S.spot = MR.cleanSpot(MR.migrateSpot(store.get('spot', null)));
 S.lt = { data: {}, t: 0, err: {} };
-S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.auto = MR.cleanAuto(store.get('auto', null)); S.led = MR.cleanLed(store.get('led', null)); S.ledAdr = store.get('ledAdr', {}); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
+S.plan = MR.cleanPlan(store.get('plan', null)); S.jr = MR.cleanJr(store.get('jr', [])); S.jf = store.get('jf', 0.4); S.al = MR.cleanAl(store.get('al', [])); S.auto = MR.cleanAuto(store.get('auto', null)); S.led = MR.cleanLed(store.get('led', null)); S.ledAdr = store.get('ledAdr', {}); S.hh = MR.cleanHh(store.get('hh', null)); S.hf = MR.cleanHf(store.get('hf', [])); S.hv = MR.cleanHv(store.get('hv', [])); S.hm = MR.cleanHm(store.get('hm', [])); S.todo = MR.cleanTodo(store.get('todo', [])); S.rot = MR.cleanRot(store.get('rot', null)); S.bot = MR.cleanBot(store.get('bot', null)); S.trades = MR.cleanTrades(store.get('trades', [])); S.out = {}; S.tEdit = null;
 const stratNow = () => S.spot.on ? { ...S.strat, side: 'long' } : S.strat;
 S.hist = {};
 if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
@@ -1356,7 +1403,7 @@ function renderStatus() {
   $('thrv').textContent = S.thr; $('thr').value = S.thr;
   $('crvv').textContent = MR.de(S.minCrv, 1); $('crv').value = S.minCrv;
 }
-function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderAuto(); renderSich(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
+function renderAll() { start(); renderPlan(); renderZins(); renderJr(); renderAl(); renderAuto(); renderSich(); renderHaus(); renderTodo(); renderHero(); renderTrades(); renderRot(); renderBot(); renderOut(); renderCrash(); renderCards(); renderDetail(); renderCtx(); renderCal(); renderNews(); renderStatus(); renderBtSel(); }
 
 // ---------- Server (Cloudflare) ----------
 const srvOn = () => !!(S.srv.url && S.srv.key);
@@ -1369,7 +1416,7 @@ async function api(path, method = 'GET', body) {
     return j;
   } finally { clearTimeout(t); }
 }
-const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, al: S.al, auto: S.auto, led: S.led, cur: S.cur, updated: S.updated });
+const localSettings = () => ({ wl: S.wl, tf: S.tf, thr: S.thr, minCrv: S.minCrv, pos: S.pos, acct: S.acct, notify: S.notifyCfg, strat: S.strat, spot: S.spot, trades: S.trades, rot: S.rot, bot: S.bot, plan: S.plan, jr: S.jr, jf: S.jf, al: S.al, auto: S.auto, led: S.led, hh: S.hh, hf: S.hf, hv: S.hv, hm: S.hm, todo: S.todo, cur: S.cur, updated: S.updated });
 // Abgleich: S.base ist der letzte gemeinsame Stand mit dem Server. Haben sich beide Seiten geändert (zweites Gerät, Telegram), wird je Teil zusammengeführt statt überschrieben
 S.base = store.get('base', null); let pushT = null, pushing = false, pushMore = false;
 const setBase = (x, updated) => { S.base = { ...x, updated }; store.set('base', S.base); };
@@ -1400,8 +1447,8 @@ function syncIn(r) {
 }
 function applySettings(r) {
   const tfChanged = r.tf !== S.tf;
-  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); if (r.auto) S.auto = MR.cleanAuto(r.auto); if (r.led) S.led = MR.cleanLed(r.led); S.updated = r.updated;
-  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['auto', S.auto], ['led', S.led], ['updated', S.updated]]) store.set(k, v);
+  S.wl = r.wl; S.tf = r.tf; S.thr = r.thr; S.minCrv = r.minCrv; S.pos = r.pos || {}; S.acct = r.acct || S.acct; S.notifyCfg = r.notify ? { ...NTF_DEF, ...r.notify } : S.notifyCfg; S.strat = MR.cleanStrat(r.strat); S.spot = r.spot ? MR.cleanSpot(MR.migrateSpot(r.spot)) : S.spot; S.trades = MR.cleanTrades(r.trades); if (r.rot) S.rot = MR.cleanRot(r.rot); if (r.bot) S.bot = MR.cleanBot(r.bot); if (r.plan) S.plan = MR.cleanPlan(r.plan); if (r.jr) S.jr = MR.cleanJr(r.jr); if (r.jf != null) S.jf = +r.jf; if (r.al) S.al = MR.cleanAl(r.al); if (r.auto) S.auto = MR.cleanAuto(r.auto); if (r.led) S.led = MR.cleanLed(r.led); if (r.hh) S.hh = MR.cleanHh(r.hh); if (r.hf) S.hf = MR.cleanHf(r.hf); if (r.hv) S.hv = MR.cleanHv(r.hv); if (r.hm) S.hm = MR.cleanHm(r.hm); if (r.todo) S.todo = MR.cleanTodo(r.todo); S.updated = r.updated;
+  for (const [k, v] of [['wl', S.wl], ['tf', S.tf], ['thr', S.thr], ['minCrv', S.minCrv], ['pos', S.pos], ['acct', S.acct], ['notifyCfg', S.notifyCfg], ['strat', S.strat], ['spot', S.spot], ['trades', S.trades], ['rot', S.rot], ['bot', S.bot], ['plan', S.plan], ['jr', S.jr], ['jf', S.jf], ['al', S.al], ['auto', S.auto], ['led', S.led], ['hh', S.hh], ['hf', S.hf], ['hv', S.hv], ['hm', S.hm], ['todo', S.todo], ['updated', S.updated]]) store.set(k, v);
   if (!S.wl.includes(S.sel)) S.sel = S.wl[0];
   $('tf').value = S.tf; renderNotify(); renderSpot();
   if (tfChanged && CH) CH.key = '';
@@ -1409,9 +1456,10 @@ function applySettings(r) {
 // Gerät zum ersten Mal mit dem Server verbunden: Stand vom Server übernehmen, hier eingetragene Trades und Bestände aber behalten
 function firstSync(r) {
   const R0 = S.rot, P0 = S.plan, same = (a, b) => a.id === b.id || (a.sym === b.sym && a.dir === b.dir && a.e === b.e), T = S.trades.filter(t => !(r.trades || []).some(x => same(x, t))), pf = S.spot.pf, res = S.spot.res;
-  const J0 = S.jr, A0 = S.al, L0 = S.led; applySettings(r); setBase(localSettings(), r.updated);
+  const J0 = S.jr, A0 = S.al, L0 = S.led, H0 = { hh: S.hh, hf: S.hf, hv: S.hv, hm: S.hm, todo: S.todo }; applySettings(r); setBase(localSettings(), r.updated);
   let ch = false; if (L0.t > S.led.t) { S.led = L0; store.set('led', S.led); ch = true; } if (J0.length) { S.jr = MR.cleanJr([...S.jr, ...J0]); store.set('jr', S.jr); ch = true; }
   if (A0.length) { S.al = MR.cleanAl([...S.al, ...A0]); store.set('al', S.al); ch = true; }
+  for (const [k, f] of [['hf', MR.cleanHf], ['hv', MR.cleanHv], ['hm', MR.cleanHm], ['todo', MR.cleanTodo]]) if (H0[k].length) { S[k] = f([...S[k], ...H0[k]]); store.set(k, S[k]); ch = true; } if (H0.hh.t0 && !S.hh.t0) { S.hh = H0.hh; store.set('hh', S.hh); ch = true; }
   if (T.length) { S.trades = MR.cleanTrades([...S.trades, ...T]); store.set('trades', S.trades); ch = true; }
   if ((R0.h || R0.amt > 0) && !S.rot.h && !(S.rot.amt > 0)) { S.rot = R0; store.set('rot', S.rot); ch = true; }
   if (P0.on && !S.plan.on) { S.plan = P0; store.set('plan', S.plan); ch = true; }
@@ -2016,6 +2064,55 @@ $('auOk').addEventListener('click', async () => { $('auMsg').textContent = 'OKX 
 // Ledger im Hintergrund auffrischen, höchstens alle 12 Stunden
 setTimeout(() => { if (Object.keys(S.ledAdr).length && Date.now() - S.led.t > 12 * 36e5 && navigator.onLine !== false) ledRead(false); }, 15000);
 
+// ---------- Haushalt ----------
+const HW = { 1: 'jeden Monat', 2: 'alle 2 Monate', 3: 'alle 3 Monate', 6: 'jedes halbe Jahr', 12: 'einmal im Jahr' }, eu = v => MR.euro(v), geldIn = el => MR.numDe($(el).value) || 0, neuId = p => p + Date.now().toString(36), tagT = d => `${+d.slice(8)}.${+d.slice(5, 7)}.`; let haAll = false;
+function haSave(msg, el = 'haMsg') { S.hh = MR.cleanHh({ ...S.hh, t0: S.hh.t0 || Date.now() }); S.hf = MR.cleanHf(S.hf); S.hv = MR.cleanHv(S.hv); S.hm = MR.cleanHm(S.hm); for (const k of ['hh', 'hf', 'hv', 'hm']) store.set(k, S[k]); touched(); if (msg != null) $(el).textContent = msg; renderHaus(); }
+if (!srvOn()) { const r = MR.hhRoll(S, Date.now()); if (r) { S.hv = r.hv; S.hm = r.hm; store.set('hv', S.hv); store.set('hm', S.hm); } } // mit Server macht das der Server
+function renderHaus() {
+  const v = MR.hhView(S, Date.now()), act = document.activeElement, box = $('haBox'), bar = (p, c, u) => `<div class="hbar ${c}"><i style="width:${Math.min(100, Math.max(0, p * 100)).toFixed(1)}%"></i>${u != null ? `<u style="left:${(u * 100).toFixed(1)}%"></u>` : ''}</div>`, mon = MR.monName(v.D).split(' ')[0];
+  box.className = 'crs ' + (v.lim ? v.c : ''); box.innerHTML = !v.da ? '<b>In drei Schritten eingerichtet</b><ol><li>Trag weiter unten deine Einnahmen und festen Kosten ein.</li><li>Leg fest, wie viel Haushaltsgeld du im Monat hast.</li><li>Trag ab dann ein, was du ausgibst. Am schnellsten geht das in Telegram: „12,50 Essen“.</li></ol>'
+    : v.lim ? `<b>${esc(v.rest < 0 ? `Haushaltsgeld um ${eu(-v.rest)} überzogen` : v.noch >= 0 ? `Heute noch ${eu(v.noch)} möglich` : `Heute ${eu(-v.noch)} mehr als geplant`)}</b>${bar(v.vo / v.limM, v.c, Math.min(0.995, v.soll / v.limM))}<p>${esc(`${eu(v.vo)} von ${eu(v.limM)} ausgegeben, ${v.left === 1 ? 'heute ist der letzte Tag' : `noch ${v.left} Tage`}.${v.rest > 0 && v.left > 1 && v.noch < 0 ? ` Ab morgen bleiben ${eu(v.rest / (v.left - 1))} pro Tag.` : ''}${v.c === 'yellow' ? ' Du gibst gerade schneller aus als geplant.' : ''}${v.ant ? ` Du hast am ${v.ant}. begonnen, deshalb zählt für diesen Monat nur der Anteil.` : ''}`)} <span class="mute">Der Strich im Balken ist der heutige Tag.</span></p>` : `<b>${esc(`${mon}: ${eu(v.vo)} ausgegeben`)}</b><p>Leg unten dein Haushaltsgeld fest. Dann siehst du hier, was jeden Tag noch drin ist.</p>`;
+  if ($('haD') !== act && !$('haD').value) $('haD').value = v.D; const mx = v.kat.length ? v.kat[0][1] : 1, E = v.E;
+  $('haMon').innerHTML = E.length ? `<h3>${esc(mon)}</h3>${v.kat.length ? `<ul class="hkat">${v.kat.map(([k, a]) => `<li><span>${esc(k)}</span>${bar(a / mx, 'blue')}<b>${esc(eu(a))}</b></li>`).join('')}</ul>` : ''}<ul class="jrl" style="margin-top:12px">${E.slice(0, haAll ? 200 : 5).map(x => `<li><div class="hd"><b>${esc(x.n || x.c)}</b><span class="${x.k === 1 ? 'up' : ''}">${x.k === 1 ? '+' : ''}${esc(eu(x.a))}</span></div><p class="mute">${tagT(x.d)} · ${x.k === 1 ? 'Einnahme' : `<select data-hk="${esc(x.id)}" aria-label="Bereich für ${esc(x.n || x.c)}" style="min-height:28px;font-size:13px;padding:0 4px">${Object.keys(MR.HKAT).map(k => `<option${k === x.c ? ' selected' : ''}>${k}</option>`).join('')}</select>`} <button type="button" class="lnk" data-hx="${esc(x.id)}" style="min-height:0;font-size:13px">Löschen</button></p></li>`).join('')}</ul>${E.length > 5 && !haAll ? `<div class="btnrow"><button type="button" class="lnk" data-ha="all">Alle ${E.length} anzeigen</button></div>` : ''}` : '';
+  $('haSum').innerHTML = [['Einnahmen', v.fi], ['Feste Kosten', -v.fo], ['Haushaltsgeld', -v.lim], ['Sparen', -v.sav], ['Bleibt zum Investieren', v.frei]].map(([n, a], i) => `<li><span>${n}</span><span class="${i === 4 ? a > 0 ? 'up' : a < 0 ? 'down' : '' : ''}">${esc(eu(a))}</span></li>`).join('');
+  const fertig = v.inv === v.M, not = v.not > 0 && !(v.g && v.g.p >= 1) && !(v.g && v.g.a >= v.not * 0.5); $('haInv').innerHTML = !(v.fi || v.fo || v.lim) ? '<p class="mute" style="max-width:72ch">Trag darunter Einnahmen, feste Kosten und Haushaltsgeld ein, dann rechnet sich das von selbst.</p>' : v.frei < 0 ? `<p style="max-width:72ch"><b>Da geht mehr raus, als reinkommt.</b> Schau zuerst die festen Kosten durch: Abos, Handy, Versicherungen. Investieren hat Zeit, bis hier ein Plus steht.</p>`
+    : `${v.vi ? `<p style="max-width:72ch;margin:6px 0 0">Dazu kamen in diesem Monat ${esc(eu(v.vi))} extra.</p>` : ''}${not ? `<p style="max-width:72ch"><b>Zuerst der Notgroschen:</b> drei Monatsausgaben, bei dir rund ${esc(eu(v.not))}. Dann musst du nie Bitcoin verkaufen, nur weil das Auto kaputt ist. <button type="button" class="lnk" data-ha="not">Als Sparziel übernehmen</button></p>` : ''}${v.frei >= 1 ? fertig ? `<p class="mute">Das Geld für ${esc(mon)} ist schon aufgeteilt. <button type="button" class="lnk" data-ha="neu">Noch einmal</button></p>` : `<div class="btnrow"><button type="button" class="btnp" data-ha="inv">${esc(eu(v.frei))} auf deine Töpfe aufteilen</button><button type="button" class="lnk" data-ha="skip">Diesen Monat nicht</button></div>` : ''}`;
+  $('haFix').innerHTML = [...S.hf].sort((a, b) => b.k - a.k || b.a / b.e - a.a / a.e).map(x => `<li><div class="hd"><b>${esc(x.n)}</b><span class="${x.k === 1 ? 'up' : ''}">${x.k === 1 ? '+' : ''}${esc(eu(x.a))}</span></div><p class="mute">${HW[x.e]}${x.e > 1 ? `, das sind ${esc(eu(x.a / x.e))} im Monat` : ''} <button type="button" class="lnk" data-hfx="${esc(x.id)}" style="min-height:0;font-size:13px">Löschen</button></p></li>`).join('') || '<li class="mute">Noch nichts eingetragen.</li>';
+  const fv = (id, x) => { if ($(id) !== act) $(id).value = x ? String(x).replace('.', ',') : ''; }; fv('haLim', v.lim); fv('haSav', v.sav); const g = S.hh.g; if ($('hgN') !== act) $('hgN').value = g.n; fv('hgA', g.a); fv('hgH', g.h); if ($('hgD') !== act) $('hgD').value = g.d;
+  $('haGoal').innerHTML = !v.g ? '<p class="mute" style="margin:0;max-width:72ch">Noch kein Ziel. Trag ein, worauf du sparst.</p>' : `<p style="margin:0"><b style="font-weight:600">${esc(v.g.n || 'Sparziel')}: ${esc(eu(v.g.h))} von ${esc(eu(v.g.a))}</b> (${Math.round(v.g.p * 100)} %)</p>${bar(v.g.p, v.g.p >= 1 ? '' : 'blue')}<p style="max-width:72ch">${v.g.p >= 1 ? 'Geschafft! 🎉 Jetzt kann das Spargeld ins Investieren gehen.' : `${v.g.fertig ? `Mit ${esc(eu(v.sav))} im Monat bist du im ${esc(MR.monName(v.g.fertig))} dort.` : 'Trag oben ein, wie viel du im Monat sparst, dann siehst du, wann du es schaffst.'}${v.g.noetig ? ` Bis ${esc(MR.monName(v.g.d))} brauchst du ${esc(eu(v.g.noetig))} im Monat${v.sav >= v.g.noetig ? ', das geht sich aus' : ''}.` : ''} Das Geld liegt am besten auf einem <a href="#zins">Konto mit Zinsen</a>.`}</p>`;
+  $('haOldB').hidden = !v.monate.length; $('haOld').innerHTML = v.monate.slice(0, 12).map(m => `<li><div class="hd"><b>${esc(MR.monName(m.id + '-01'))}</b>${m.voll ? `<span class="${m.r >= 0 ? 'up' : 'down'}">${m.r >= 0 ? '+' : ''}${esc(eu(m.r))}</span>` : ''}</div><p class="mute">${m.voll || m.i ? `${esc(eu(m.i))} rein, ` : ''}${esc(eu(m.o))} raus${m.k.length ? `. Am meisten: ${esc(m.k.slice(0, 3).map(([k, a]) => `${k} ${eu(a)}`).join(', '))}` : ''}</p></li>`).join('');
+}
+$('haF').addEventListener('submit', e => {
+  e.preventDefault(); const raw = $('haN').value.trim(), g = MR.liesGeld(`${$('haA').value} ${raw}`, Date.now()), a = geldIn('haA') || (g && g.a) || 0, k = +$('haK').value; if (!(a > 0)) { $('haA').focus(); $('haMsg').textContent = 'Bitte den Betrag eintragen, zum Beispiel 12,50.'; return; } const d = $('haD').value || MR.WIEN(Date.now()), n = (geldIn('haA') ? raw : g ? g.n : raw), c = MR.katOf(n) || 'Sonstiges';
+  S.hv = [{ id: neuId('h'), d, a, k, c, n }, ...S.hv]; $('haA').value = ''; $('haN').value = ''; $('haD').value = ''; $('haK').value = '-1'; haSave(k === 1 ? `Einnahme eingetragen: ${eu(a)}.` : `${eu(a)} bei „${c}“ eingetragen.${c === 'Sonstiges' && n ? ' Den Bereich kannst du in der Liste ändern.' : ''}`); $('haA').focus();
+});
+$('haMon').addEventListener('change', e => { const id = e.target.dataset.hk; if (!id) return; S.hv = S.hv.map(x => x.id === id ? { ...x, c: e.target.value } : x); haSave('Bereich geändert.'); });
+$('haus').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, v = MR.hhView(S, Date.now()); if (d.hx) { const x = S.hv.find(y => y.id === d.hx); S.hv = S.hv.filter(y => y !== x); haSave(x ? `Gelöscht: ${eu(x.a)}${x.n ? ` (${x.n})` : ''}.` : ''); } else if (d.hfx) { const x = S.hf.find(y => y.id === d.hfx); S.hf = S.hf.filter(y => y !== x); haSave(x ? `Gelöscht: ${x.n}.` : '', 'hfMsg'); }
+  else if (d.ha === 'all') { haAll = true; renderHaus(); } else if (d.ha === 'not') { S.hh.g = { n: 'Notgroschen', a: v.not, h: S.hh.g.h, d: '' }; haSave('Sparziel gesetzt. Trag unten ein, wie viel davon schon da ist.'); $('hgH').focus(); } else if (d.ha === 'skip' || d.ha === 'neu') { S.hh.inv = d.ha === 'skip' ? v.M : ''; haSave(''); }
+  else if (d.ha === 'inv') { if (!S.eur) { $('haMsg').textContent = 'Der Eurokurs wird noch geladen. Versuch es gleich noch einmal.'; return; } S.plan.neu = (S.plan.neu || 0) + v.frei * S.eur; S.hh.inv = v.M; haSave(''); planSave(`${eu(v.frei)} aus dem Haushalt übernommen. Schau, wohin sie gehören, und tippe auf „Übernehmen“.`); go('plan'); }
+});
+$('haFf').addEventListener('submit', e => { e.preventDefault(); const n = $('hfN').value.trim(), a = geldIn('hfA'); if (!n || !(a > 0)) { $('hfMsg').textContent = 'Bitte Name und Betrag eintragen.'; $(n ? 'hfA' : 'hfN').focus(); return; } S.hf = [...S.hf, { id: neuId('f'), n, a, k: +$('hfK').value, e: +$('hfE').value }]; $('hfN').value = ''; $('hfA').value = ''; haSave(`Hinzugefügt: ${n}, ${eu(a)} ${HW[+$('hfE').value]}.`, 'hfMsg'); $('hfN').focus(); });
+for (const [id, k] of [['haLim', 'lim'], ['haSav', 'sav']]) $(id).addEventListener('change', () => { S.hh[k] = geldIn(id); haSave('Gespeichert.'); });
+for (const [id, k] of [['hgN', 'n'], ['hgA', 'a'], ['hgH', 'h'], ['hgD', 'd']]) $(id).addEventListener('change', () => { S.hh.g = { ...S.hh.g, [k]: k === 'n' || k === 'd' ? $(id).value.trim() : geldIn(id) }; haSave(null); });
+
+// ---------- Aufgaben ----------
+let tdoAlt = null; // Stand vor dem letzten Abhaken oder Löschen, für „Rückgängig“
+function todoSave(msg, alt) { S.todo = MR.cleanTodo(S.todo); store.set('todo', S.todo); touched(); tdoAlt = alt || null; $('tdoMsg').innerHTML = esc(msg) + (alt ? ' <button type="button" class="lnk" data-tb="1" style="min-height:0;font-size:13px">Rückgängig</button>' : ''); renderTodo(); }
+function todoTick(id) { const alt = S.todo, q = MR.todoDone(S.todo, id, Date.now()); if (!q) return; S.todo = q.L; todoSave(`Erledigt: ${q.T.n}.${q.d ? ` Kommt wieder: ${MR.todoWann(q.d, Date.now())}.` : ''}`, alt); }
+function renderTodo() {
+  const now = Date.now(), v = MR.todoView(S.todo, now), box = $('tdoBox'), n = v.spaet.length + v.heute.length, lob = v.woche ? `${v.woche} diese Woche erledigt${v.serie > 1 ? `, ${v.serie} Tage in Folge` : ''}. 👏` : ''; box.className = 'crs ' + (v.spaet.length ? 'red' : v.heute.length ? 'yellow' : v.n || v.woche ? 'green' : '');
+  box.innerHTML = n ? `<b>${v.spaet.length ? `${v.spaet.length} überfällig${v.heute.length ? `, ${v.heute.length} heute` : ''}` : `${v.heute.length} ${v.heute.length === 1 ? 'Aufgabe' : 'Aufgaben'} für heute`}</b><p>${esc(lob || 'Tippe auf den Kreis, wenn etwas erledigt ist.')}</p>` : v.n || v.woche ? `<b>Für heute alles erledigt</b><p>${esc(lob || `${v.n} ${v.n === 1 ? 'Aufgabe steht' : 'Aufgaben stehen'} noch an.`)}</p>` : '<b>Noch keine Aufgaben</b><p>Schreib unten auf, was ansteht. „Müll rausbringen jeden Montag“ versteht die App direkt.</p>';
+  const row = (x, c) => `<li class="${c}"><button type="button" class="ck" data-td="${esc(x.id)}" aria-label="Erledigt: ${esc(x.n)}">✓</button><div><b>${esc(x.n)}</b><span class="small mute">${[x.d ? MR.todoWann(x.d, now) : 'ohne Datum', x.r ? MR.T_WH[x.r] : ''].filter(Boolean).map(esc).join(' · ')}</span></div><button type="button" class="lnk" data-tdx="${esc(x.id)}" aria-label="Löschen: ${esc(x.n)}" style="font-size:13px">Löschen</button></li>`;
+  $('tdoL').innerHTML = [['Überfällig', v.spaet, 'late'], ['Heute', v.heute, ''], ['Nächste 7 Tage', v.bald, ''], ['Später', v.spaeter, ''], ['Ohne Datum', v.ohne, '']].filter(x => x[1].length).map(([t, A, c]) => `<h3>${t}</h3><ul class="tdo">${A.map(x => row(x, c)).join('')}</ul>`).join('');
+  $('tdoFin').hidden = !v.fertig.length; $('tdoFl').innerHTML = v.fertig.slice(0, 15).map(x => `<li class="fin"><span class="ck" style="display:grid;place-items:center">✓</span><div><b>${esc(x.n)}</b><span class="small mute">${new Date(x.x).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'numeric' })}</span></div><span></span></li>`).join('');
+}
+$('tdoF').addEventListener('submit', e => {
+  e.preventDefault(); const now = Date.now(), q = MR.liesAufgabe($('tdoN').value, now), d = $('tdoD').value, r = $('tdoR').value; if (!q) { $('tdoMsg').textContent = 'Bitte eintragen, was zu tun ist.'; $('tdoN').focus(); return; } const x = { id: neuId('a'), n: q.n, d: d || q.d, r: r || q.r, t: now }; if (x.r && !x.d) x.d = MR.WIEN(now);
+  S.todo = [...S.todo, x]; for (const i of ['tdoN', 'tdoD', 'tdoR']) $(i).value = ''; todoSave(`Gemerkt: ${x.n}${x.d ? `, ${MR.todoWann(x.d, now)}` : ''}${x.r ? ` (${MR.T_WH[x.r]})` : ''}.`); $('tdoN').focus();
+});
+$('todo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.td) todoTick(b.dataset.td); else if (b.dataset.tdx) { const alt = S.todo, x = S.todo.find(y => y.id === b.dataset.tdx); S.todo = S.todo.filter(y => y !== x); todoSave(x ? `Gelöscht: ${x.n}.` : '', alt); } else if (b.dataset.tb && tdoAlt) { S.todo = tdoAlt; todoSave('Rückgängig gemacht.'); } });
+
 // ---------- Sicherung und Zustand ----------
 S.bk = null; let siAll = false; const vorZeit = min => min < 2 ? 'gerade eben' : min < 100 ? `vor ${min} Minuten` : min < 48 * 60 ? `vor ${Math.round(min / 60)} Stunden` : `vor ${Math.round(min / 1440)} Tagen`, bkTime = t => new Date(t).toLocaleString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 // Läuft der Server? null = kein Server oder noch nichts geladen
@@ -2425,7 +2522,7 @@ function spotSave(msg, el = 'tdMsg') { store.set('spot', S.spot); touched(); if 
 function renderSpot() { start(); renderPlan(); renderJr(); renderToday(); renderTrades(); renderRot(); renderOut(); renderCrash(); renderTrend(); renderBot(); renderSignals(); renderPf(); renderPlanForm(); renderKompass(); renderLtTest(); }
 
 // ---------- Seiten: unten die Bereiche, darüber die Seiten darin. Es ist immer nur eine Seite sichtbar ----------
-const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['auto', 'mehr', 'OKX und Ledger'], ['sich', 'mehr', 'Sicherung'], ['set', 'mehr', 'Einstellungen']];
+const PAGES = [['heute', 'heute', 'Heute'], ['plan', 'geld', 'Aufteilung'], ['pf', 'geld', 'Portfolio'], ['spot', 'geld', 'Nachkaufen'], ['rotation', 'geld', 'Rotation'], ['crash', 'geld', 'Crash'], ['zins', 'geld', 'Zinsen'], ['trades', 'trades', 'Offen'], ['journal', 'trades', 'Tagebuch'], ['bot', 'trades', 'Bot'], ['alarm', 'trades', 'Alarme'], ['morgen', 'markt', 'Ausblick'], ['sig', 'markt', 'Signale'], ['score', 'markt', 'Trading-Score', 1], ['log', 'markt', 'Protokoll', 1], ['bt', 'markt', 'Backtest', 1], ['lab', 'markt', 'Labor', 1], ['umfeld', 'markt', 'Umfeld', 1], ['haus', 'mehr', 'Haushalt'], ['todo', 'mehr', 'Aufgaben'], ['auto', 'mehr', 'OKX und Ledger'], ['sich', 'mehr', 'Sicherung'], ['set', 'mehr', 'Einstellungen']];
 S.page = 'heute'; S.tabPage = store.get('tabPage', {}); if (/[?&]alles\b/.test(location.search)) document.body.classList.add('all'); // ?alles zeigt alle Seiten untereinander
 const pageOk = p => { const P = PAGES.find(x => x[0] === p); return P && (!P[3] || S.view === 'pro') ? P : null; };
 function pills() {
@@ -2439,7 +2536,7 @@ function go(id, push = true) {
   if (P[1] !== 'heute') { S.tabPage[P[1]] = P[0]; store.set('tabPage', S.tabPage); }
   document.querySelectorAll('section[data-p]').forEach(x => x.classList.toggle('cur', x.dataset.p === P[0])); pills();
   if (push && location.hash !== '#' + (id || 'heute')) history.pushState(null, '', '#' + (id || 'heute'));
-  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'auto') renderAuto(); if (P[0] === 'sich') { renderSich(); bkLoad(); } if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
+  if (neu && S.ready) { if (P[0] === 'bot') { renderBot(); if ($('boBt').open) boChart(); } if (P[0] === 'rotation' && $('roBt').open) roChart(); if (P[0] === 'journal') renderJr(); if (P[0] === 'plan') renderPlan(); if (P[0] === 'zins') renderZins(); if (P[0] === 'alarm') renderAl(); if (P[0] === 'haus') renderHaus(); if (P[0] === 'todo') renderTodo(); if (P[0] === 'auto') renderAuto(); if (P[0] === 'sich') { renderSich(); bkLoad(); } if (P[0] === 'score') { resetCharts(); renderDetail(); } if (P[0] === 'spot' && S.view === 'pro') drawLt(); }
   if (document.body.classList.contains('all') || (el && el.tagName !== 'SECTION')) { if (el) el.scrollIntoView({ block: 'start' }); } else if (neu) scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return; e.preventDefault(); go(a.getAttribute('href').slice(1)); });
@@ -2458,12 +2555,13 @@ const potBar = (rows, of) => rows.filter(x => of(x) > 0.004).map(x => `<span sty
 function renderStart() {
   const T = S.today; if (!T) return; const now = Date.now(), info = ltInfo(), V = MR.pfView(S.spot, info, now), D = rotData(), I = crashInfo(), P = planNow(V, D), checks = S.trades.map(tradeNow), z = S.zone.BTC, B = srvOn() && S.remote && S.remote.state && S.remote.state.bot, bv = B && B.id === S.bot.id ? MR.botView(B, botPx()) : null;
   const evs = MR.agenda(now - 36e5, now + 4 * 864e5), today = new Date(now).toDateString(), hot = evs.filter(e => e.impact === 'hoch' && new Date(e.t).toDateString() === today && e.t > now - 36e5);
-  const L = S.L = MR.todayList({ spot: S.ampDone ? T : null, zone: z, checks, rot: D.wait ? null : D.M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, crash: srvOn() && !S.pulled ? null : I.X, ev: hot.map(e => ({ t: `${timeStr(e.t)} Uhr: ${e.name}`, s: 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' })), m: money0 }), H = S.ampDone ? MR.todayHead(L) : { c: 'grey', t: 'Wird berechnet …' };
+  const TH = MR.todoHeute(S.todo, now), HV = MR.hhView(S, now), TV = MR.todoView(S.todo, now);
+  const L = S.L = MR.todayList({ spot: S.ampDone ? T : null, zone: z, checks, rot: D.wait ? null : D.M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, crash: srvOn() && !S.pulled ? null : I.X, ev: hot.map(e => ({ t: `${timeStr(e.t)} Uhr: ${e.name}`, s: 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' })), m: money0, tasks: TH.L }), H = S.ampDone ? MR.todayHead(L) : { c: 'grey', t: 'Wird berechnet …' };
   document.querySelectorAll('#stBox .tl i').forEach(i => i.classList.toggle('on', i.classList.contains({ green: 'g', yellow: 'y', red: 'r' }[H.c])));
   $('stDate').textContent = 'Das machst du heute · ' + new Date(now).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }); $('stTitle').textContent = H.t; $('stTitle').className = 'c-' + H.c;
   $('stText').textContent = !S.ampDone ? 'Kurse werden geladen.' : H.n ? `${H.n > 1 ? `${H.n} Sachen für heute, das Wichtigste zuerst. ` : ''}Mehr ist heute nicht nötig.` : 'Alle Regeln sind erfüllt. Die App meldet sich auf Telegram, wenn sich das ändert.';
   const link = (to, t) => `<a class="bt" href="#${to}">${t}</a>`, btn = (d, t, p = 1) => `<button type="button"${p ? ' class="btnp"' : ''} ${d}>${t}</button>`;
-  const act = x => x.k === 'spot' ? btn('data-do="spot"', 'Erledigt: gekauft') + link('spot', 'Warum?') : x.k === 'cash' ? link('pf', 'Betrag eintragen') : x.k === 'rot' ? btn('data-do="rot"', D.M.start ? 'Erledigt: aufgeteilt' : 'Erledigt: umgeschichtet') + link('rotation', 'Ansehen') : x.k === 'plan' ? btn('data-do="plan"', 'Übernehmen') + link('plan', 'Ansehen') : x.k === 'bal' ? btn('data-do="bal"', 'Erledigt: ausgeglichen') + link('plan', 'Ansehen') : x.k === 'crash' ? link('crash', 'Was tun?') : x.k === 'sell' ? btn(`data-do="sell" data-id="${esc(x.id)}" data-f="${x.f}"`, 'Erledigt: verkauft') + link('pf', 'Ansehen')
+  const act = x => x.k === 'task' ? btn(`data-do="task" data-id="${esc(x.id)}"`, 'Erledigt') + link('todo', TH.mehr ? `Noch ${TH.mehr} weitere` : 'Alle Aufgaben') : x.k === 'spot' ? btn('data-do="spot"', 'Erledigt: gekauft') + link('spot', 'Warum?') : x.k === 'cash' ? link('pf', 'Betrag eintragen') : x.k === 'rot' ? btn('data-do="rot"', D.M.start ? 'Erledigt: aufgeteilt' : 'Erledigt: umgeschichtet') + link('rotation', 'Ansehen') : x.k === 'plan' ? btn('data-do="plan"', 'Übernehmen') + link('plan', 'Ansehen') : x.k === 'bal' ? btn('data-do="bal"', 'Erledigt: ausgeglichen') + link('plan', 'Ansehen') : x.k === 'crash' ? link('crash', 'Was tun?') : x.k === 'sell' ? btn(`data-do="sell" data-id="${esc(x.id)}" data-f="${x.f}"`, 'Erledigt: verkauft') + link('pf', 'Ansehen')
     : x.k === 'trade' ? (x.v ? btn(`data-do="stop" data-id="${esc(x.id)}" data-v="${x.v}"`, `Stop ${esc(usdPx(x.v))} übernehmen`) : '') + (['stopped', 'close', 'touched', 'target', 'risk'].includes(x.act) ? btn(`data-do="close" data-id="${esc(x.id)}"`, 'Geschlossen') : '') + (['touched', 'target', 'wait'].includes(x.act) ? btn(`data-do="open" data-id="${esc(x.id)}"`, 'Ist noch offen', 0) : '') + link('trades', 'Ansehen') : '';
   let n = 0; $('stDo').innerHTML = S.ampDone ? L.map(x => `<li class="${x.c}">${x.info ? `<b>${esc(x.t)}</b>` : `<b>${++n}. ${esc(x.t)}</b>`}${x.s ? `<p class="mute">${esc(x.s)}</p>` : ''}${x.li ? `<ul>${x.li.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}${act(x) ? `<div class="btnrow">${act(x)}</div>` : ''}</li>`).join('') : '';
   // Alles im Blick
@@ -2474,6 +2572,7 @@ function renderStart() {
     ['bot', 'Bot', ...(bv ? [bv.pos.length ? 'green' : 'yellow', `${pc(bv.r)} mit Spielgeld, ${bv.pos.length ? `${bv.pos.length} ${bv.pos.length === 1 ? 'Trade' : 'Trades'} offen` : S.bot.on ? 'wartet' : 'Pause'}`] : ['grey', srvOn() ? 'lädt …' : 'Server verbinden'])],
     ['crash', 'Crash', ...(!I.X ? ['grey', 'lädt …'] : I.X.code === 'calm' ? ['green', `Ruhig, erster Kaufkurs ${usdPx(MR.crashLevels('BTC', I.R.BTC).lv[0])}`] : [I.X.code === 'buy' ? 'red' : 'yellow', I.X.code === 'buy' ? 'Kaufkurs erreicht' : I.X.code === 'pre' ? `Bitcoin fällt schnell: −${crPct(I.X.drop)}` : 'Ein Altcoin stürzt ab'])],
     ['sig', 'Bitcoin', ...kurs('BTC', 'BTC')], ['sig', 'Gold', ...kurs('PAXG', 'GOLD')]];
+  if (HV.lim) E.push(['haus', 'Haushalt', HV.c, HV.rest < 0 ? `${MR.euro(-HV.rest)} über dem Haushaltsgeld` : HV.noch >= 0 ? `Heute noch ${MR.euro(HV.noch)}, ${MR.euro(HV.vo)} von ${MR.euro(HV.limM)} weg` : `Heute ${MR.euro(-HV.noch)} mehr als geplant`]); if (TV.n || TV.woche) E.push(['todo', 'Aufgaben', TV.spaet.length ? 'red' : TV.heute.length ? 'yellow' : 'green', [TV.spaet.length ? `${TV.spaet.length} überfällig` : '', TV.heute.length ? `${TV.heute.length} heute` : '', !TV.spaet.length && !TV.heute.length ? 'Für heute alles erledigt' : ''].filter(Boolean).join(', ')]);
   const Z = srvLage(now); if (Z && Z.c === 'red') E.unshift(['sich', 'Server', 'red', Z.kurz]);
   $('stEye').innerHTML = E.map(([to, n, c, t]) => `<li><a href="#${to}"><span class="dot ${c}"></span><b>${n}</b><span>${esc(t)}</span><span aria-hidden="true">›</span></a></li>`).join('');
   $('stPlan').innerHTML = P.on && P.total > 0 ? `<div class="rob" role="img" aria-label="${esc(P.rows.map(x => `${x.name} ${Math.round(x.share * 100)} %`).join(', '))}">${potBar(P.rows, x => x.share)}</div><p class="small" style="margin:6px 0 0"><b>${esc(money0(P.sum))}</b> in ${P.rows.filter(x => x.ist > 0).length} Töpfen. Im schlimmsten Fall wären davon rund ${esc(money0(P.worst))} weg (${Math.round(P.worstPct * 100)} %). <a href="#plan" style="white-space:nowrap">Aufteilung ansehen</a></p>`
@@ -2484,7 +2583,7 @@ function renderStart() {
 $('stDo').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id, say = el => { $('stMsg').textContent = $(el).textContent; };
   if (k === 'spot') { $('tdDone').click(); say('tdMsg'); } else if (k === 'rot') { rotDone(); say('roMsg'); } else if (k === 'plan') { planApply(); say('plMsg'); } else if (k === 'bal') { S.plan.t = Date.now(); planSave('Ausgeglichen. Die nächste Erinnerung kommt in einem Jahr.'); say('plMsg'); }
-  else if (k === 'sell') { pfSold(id, +b.dataset.f); say('pfMsg'); } else if (k === 'stop') { tradeStop(id, +b.dataset.v); say('taMsg'); } else if (k === 'close') { tradeClose(id); say('taMsg'); } else if (k === 'open') { tradeOpen(id); say('taMsg'); }
+  else if (k === 'task') { todoTick(id); say('tdoMsg'); } else if (k === 'sell') { pfSold(id, +b.dataset.f); say('pfMsg'); } else if (k === 'stop') { tradeStop(id, +b.dataset.v); say('taMsg'); } else if (k === 'close') { tradeClose(id); say('taMsg'); } else if (k === 'open') { tradeOpen(id); say('taMsg'); }
 });
 
 // ---------- Seite „Aufteilung“ ----------

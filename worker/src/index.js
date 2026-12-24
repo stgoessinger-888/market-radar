@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.26';
+const VERSION = '2026-12-24.27';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -288,9 +288,9 @@ async function tgSend(B, env, chat, text, x = {}) {
   }
 }
 // Befehle, die Telegram im Menü neben dem Textfeld anzeigt
-const CMDS = [['heute', 'Das machst du heute, mit Knöpfen'], ['trades', 'Offene Trades ansehen und schließen'], ['alarm', 'Kurs-Alarm, zum Beispiel /alarm gold 3500'], ['geld', 'Was in welchem Topf liegt'], ['ausblick', 'Abend-Update: Prognose und Check deiner Trades'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['crash', 'Kaufkurse für einen Flash Crash'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['woche', 'Wochenrückblick: Trades und Geld'], ['sicherung', 'Alle deine Eingaben als Datei'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was du mir schreiben kannst']];
-const TASTEN = { keyboard: [[{ text: '☀️ Heute' }, { text: '🎯 Trades' }, { text: '🔔 Alarme' }], [{ text: '💰 Geld' }, { text: '🌙 Ausblick' }, { text: '❓ Hilfe' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'z. B. Gold short 3750 Stop 3850' };
-const WORTE = { heute: 'heute', update: 'heute', trades: 'trades', trade: 'trades', alarm: 'alarm', alarme: 'alarm', geld: 'geld', konto: 'geld', portfolio: 'geld', ausblick: 'ausblick', abend: 'ausblick', morgen: 'ausblick', rotation: 'rotation', crash: 'crash', bot: 'bot', woche: 'woche', 'wochenrückblick': 'woche', sicherung: 'sicherung', backup: 'sicherung', status: 'status', lage: 'status', hilfe: 'hilfe', help: 'hilfe', start: 'start' };
+const CMDS = [['heute', 'Das machst du heute, mit Knöpfen'], ['trades', 'Offene Trades ansehen und schließen'], ['alarm', 'Kurs-Alarm, zum Beispiel /alarm gold 3500'], ['geld', 'Was in welchem Topf liegt'], ['haushalt', 'Haushalt: Was heute noch drin ist'], ['aufgaben', 'Deine Aufgaben zum Abhaken'], ['ausblick', 'Abend-Update: Prognose und Check deiner Trades'], ['rotation', 'Wohin mit dem Geld: aktuelle Aufteilung'], ['crash', 'Kaufkurse für einen Flash Crash'], ['bot', 'Trading-Bot (Spielgeld): Kontostand und Trades'], ['woche', 'Wochenrückblick: Trades und Geld'], ['sicherung', 'Alle deine Eingaben als Datei'], ['status', 'Aktuelle Marktlage'], ['hilfe', 'Was du mir schreiben kannst']];
+const TASTEN = { keyboard: [[{ text: '☀️ Heute' }, { text: '☑️ Aufgaben' }, { text: '🏠 Haushalt' }], [{ text: '🎯 Trades' }, { text: '🔔 Alarme' }, { text: '💰 Geld' }], [{ text: '🌙 Ausblick' }, { text: '❓ Hilfe' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'z. B. Gold short 3750 Stop 3850' };
+const WORTE = { heute: 'heute', update: 'heute', trades: 'trades', trade: 'trades', alarm: 'alarm', alarme: 'alarm', geld: 'geld', konto: 'geld', portfolio: 'geld', ausblick: 'ausblick', abend: 'ausblick', morgen: 'ausblick', rotation: 'rotation', crash: 'crash', bot: 'bot', woche: 'woche', 'wochenrückblick': 'woche', sicherung: 'sicherung', backup: 'sicherung', haushalt: 'haushalt', budget: 'haushalt', ausgaben: 'haushalt', aufgaben: 'aufgaben', todo: 'aufgaben', todos: 'aufgaben', status: 'status', lage: 'status', hilfe: 'hilfe', help: 'hilfe', start: 'start' };
 const mengeT = v => v.toLocaleString('de-AT', { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6 }), dNr = t => Math.floor(t / 864e5), kurz6 = v => String(+(+v).toPrecision(6)), mitGeld = (st, eur) => x => { const v = st.cur === 'EUR' && eur > 0 ? x / eur : x; return de(v, v && Math.abs(v) < 10 ? 2 : 0) + (v === x && !(st.cur === 'EUR' && eur > 0) ? ' $' : ' €'); };
 // Knöpfe zu den Trade-Checks. Alles Nötige steht im Knopf selbst (höchstens 64 Zeichen): Art | Kennung | Werte
 const tradeKb = checks => (checks || []).filter(c => c.id && !/^pos-/.test(c.id) && !['keep', 'nodata'].includes(c.act)).slice(0, 5).flatMap(c => { const p = c.act === 'stopped' || c.act === 'touched' ? c.stop : c.act === 'target' ? c.target : null, w = c.act === 'target' ? 'ziel' : p ? 'stop' : 'plan'; return [...(c.newStop ? [[[`🔒 ${c.name}: Stop ${MR.pxT(c.newStop)} ist gesetzt`, `s|${c.id}|${kurz6(c.newStop)}`]]] : []), [[`✔️ ${c.name} ist zu`, `c|${c.id}|${p ? kurz6(p) : ''}|${w}`], ...(['stopped', 'touched', 'target', 'wait'].includes(c.act) ? [['Ist noch offen', `o|${c.id}`]] : [])]]; });
@@ -300,7 +300,7 @@ function dayKb(D, checks, now) {
     if (x.k === 'spot') R.push([['✅ Nachgekauft', `b|${d}|${D.T.rows.filter(q => q.now > 0.5 && q.nowQty).map(q => q.sym + kurz6(q.now)).join('|')}`]]);
     else if (x.k === 'sell' && x.f > 0) R.push([[`✅ ${MR.ltAsset(x.id).name}${x.f < 1 ? `: ${Math.round(x.f * 100)} %` : ''} verkauft`, `v|${d}|${x.id}|${x.f}`]]);
     else if (x.k === 'rot') R.push([['✅ Umgeschichtet', `r|${d}`]]); else if (x.k === 'bal') R.push([['✅ Ausgeglichen', `e|${d}`]]);
-    else if (x.k === 'plan') R.push([['✅ So verteilt', `p|${d}|${D.P.steps.map(q => q.k + kurz6(q.amt)).join('|')}`]]);
+    else if (x.k === 'task') R.push([[`✅ ${x.t.slice(0, 40)}`, `t|${x.id}`]]); else if (x.k === 'plan') R.push([['✅ So verteilt', `p|${d}|${D.P.steps.map(q => q.k + kurz6(q.amt)).join('|')}`]]);
   }
   return [...tradeKb(checks), ...R].filter(z => z.every(b => b[1].length <= 64)).slice(0, 12);
 }
@@ -335,10 +335,15 @@ async function tgPress(B, env, q, tg, now) {
   const D = await kvGet(env, 'tgd', { u: [], d: {} });
   if (k === 'u') {
     const rec = D.u.find(y => y.id === id); if (!rec) { await edit([]); return say('Das ist schon zu lange her. Bitte korrigiere es in der App.', true); }
-    const res = MR.undo(st, rec.b); if (res.err) return say(res.err, true); await tgSave(env, st, res.set, now); D.u = D.u.filter(y => y !== rec); if (rec.key) delete D.d[rec.key]; await kvPut(env, 'tgd', D); await say('Rückgängig gemacht');
+    const res = MR.undo(st, rec.b); if (res.err) return say(res.err, true); await tgSave(env, st, res.set, now); D.u = D.u.filter(y => y !== rec); if (rec.key) delete D.d[rec.key]; await kvPut(env, 'tgd', D); await say('Rückgängig gemacht'); if (rec.q) return edit(mk.map(z => z.map(b => b.callback_data === data ? rec.q : b)));
     await tgApi(B, env, 'editMessageText', { chat_id: chat, message_id: M.message_id, text: `↩️ Rückgängig gemacht. (${String(M.text || '').slice(0, 300)})` }).catch(() => {}); if (rec.mid && rec.kb) await tgApi(B, env, 'editMessageReplyMarkup', { chat_id: chat, message_id: rec.mid, reply_markup: { inline_keyboard: rec.kb } }).catch(() => {}); return;
   }
   if (D.d[key]) return say('Das ist schon eingetragen.'); if (['b', 'v', 'p', 'k', 'r', 'e'].includes(k) && Math.abs(dNr(now) - +id) > 4) return say('Diese Nachricht ist schon älter. Tippe auf „Heute“ für den neuesten Stand.', true);
+  if (k === 't') {
+    const res = MR.act(st, { k: 'done', id }, { now }); if (res.err) return say(res.err, true); const rid = now.toString(36), q0 = mk.flat().find(b => b.callback_data === data) || { text: '✅ Erledigt', callback_data: data };
+    await tgSave(env, st, res.set, now); D.u = [{ id: rid, t: now, b: MR.backOf(st, res), key, q: q0 }, ...D.u].slice(0, 10); D.d = Object.fromEntries(Object.entries({ ...D.d, [key]: now }).sort((p, q) => q[1] - p[1]).slice(0, 60)); await kvPut(env, 'tgd', D);
+    await edit(mk.map(z => z.map(b => b.callback_data === data ? { text: `✓ ${q0.text.replace(/^✅ /, '').slice(0, 30)} · doch nicht`, callback_data: `u|${rid}` } : b))); return say(res.t);
+  }
   const paare = () => v.map(y => y.match(/^([A-Z]+)([\d.e+-]+)$/)).filter(Boolean).map(y => [y[1], +y[2]]), T = st.trades.find(t => t.id === id);
   const a = k === 'b' ? { k: 'spot', rows: paare() } : k === 'k' ? { k: 'crash', rows: paare() } : k === 'v' ? { k: 'sell', s: v[0], f: +v[1] } : k === 'r' ? { k: 'rot' } : k === 'p' ? { k: 'plan', steps: Object.fromEntries(paare()) } : k === 'e' ? { k: 'bal' } : k === 's' ? { k: 'stop', id, v: +v[0] } : k === 'c' ? { k: 'close', id, p: +v[0] || null, w: v[1] || 'plan' } : k === 'o' ? { k: 'open', id } : k === 'w' ? { k: 'why', id, w: v[0] } : k === 'a' ? (v[0] === 'x' ? { k: 'alarmX', id } : { k: 'alarmN', id, neu: 'a' + now.toString(36) }) : null; if (!a) return say('Das kenne ich nicht.');
   const syms = a.rows ? a.rows.map(y => y[0]) : a.k === 'sell' ? [a.s] : a.k === 'close' && !a.p && T ? [T.sym] : [], need = syms.map(MR.TSYM).filter(y => KRAKEN_PAIR[y]), px = need.length || st.cur === 'EUR' ? await quotes(B, need.length ? need : ['BTC']) : {}, rot = k === 'r' ? rotInfo(await kvGet(env, 'cache', {}), st) : null;
@@ -361,6 +366,20 @@ function geldText(st, cache, q, m, now) {
   if (!(P.sum > 0)) return '💰 <b>Noch nichts eingetragen</b>\n\nÖffne die App bei „Geld“ und trag ein, wie viel du anlegen willst. Sie teilt es auf deine Töpfe auf.';
   return [`💰 <b>Dein Geld: ${m(P.sum)}</b>`, '', ...P.rows.filter(x => x.ist > 0.5 || (P.on && x.w > 0)).map(x => `• <b>${esc(x.name)}</b> ${m(x.ist)}${P.sum ? ` (${Math.round(x.ist / P.sum * 100)} %${P.on ? `, Plan ${Math.round(x.w * 100)} %` : ''})` : ''}`), ...(V.items.length ? ['', '<b>Langfristig im Einzelnen</b>', ...V.items.slice(0, 12).map(x => `• ${esc(x.name)} ${x.value != null ? m(x.value) : 'ohne Kurs'}${x.pl != null ? ` (${MR.sg(x.pl * 100, 0)} %)` : ''}`), ...(V.cash > 0.5 ? [`• Kasse für Nachkäufe ${m(V.cash)}`] : [])] : []), ...(fehlt.length ? ['', `Ohne Kurs, nicht mitgezählt: ${esc(fehlt.join(', '))}`] : []), ...(P.on && P.steps.length ? ['', `👉 Zu verteilen: ${P.steps.map(x => `${esc(x.name)} ${m(x.amt)}`).join(', ')}`] : [])].join('\n');
 }
+// ---------- Haushalt und Aufgaben ----------
+function hausText(st, now) {
+  const v = MR.hhView(st, now), E = MR.euro; if (!v.da) return '🏠 <b>Haushalt noch leer</b>\n\nSchreib mir einfach, was du ausgibst:\n„12,50 Essen“ oder „Ausgabe 45 Tanken gestern“.\n\nEinnahmen, feste Kosten und dein Haushaltsgeld trägst du in der App ein: „Mehr“, dann „Haushalt“.';
+  const L = [`🏠 <b>Haushalt · ${MR.monName(v.D).split(' ')[0]}</b>`, '', hausZeile(v)]; if (v.kat.length) L.push('', ...v.kat.slice(0, 9).map(([k, a]) => `• ${k} ${E(a)}`));
+  if (v.fi || v.vi) L.push('', `<b>Dein Monat:</b> ${E(v.fi + v.vi)} rein, ${E(v.fo)} feste Kosten${v.lim ? `, ${E(v.lim)} Haushaltsgeld` : ''}${v.sav ? `, ${E(v.sav)} Sparen` : ''}. Übrig: ${E(v.frei + v.vi)}.`); if (v.g) L.push(`🎯 ${esc(v.g.n || 'Sparziel')}: ${E(v.g.h)} von ${E(v.g.a)} (${Math.round(v.g.p * 100)} %)${v.g.fertig ? `, fertig im ${MR.monName(v.g.fertig)}` : ''}`);
+  L.push('', 'Eintragen: „12,50 Essen“ oder „Einnahme 500 Verkauf“.'); return L.join('\n');
+}
+const hausZeile = v => { const E = MR.euro, t = v.left === 1 ? 'letzter Tag' : `noch ${v.left} Tage`; return !v.lim ? `Diesen Monat ausgegeben: <b>${E(v.vo)}</b>` : `${DOT[v.c]} ${v.rest < 0 ? `Haushaltsgeld um <b>${E(-v.rest)}</b> überzogen` : v.noch >= 0 ? `Heute noch <b>${E(v.noch)}</b> möglich` : `Heute <b>${E(-v.noch)}</b> mehr als geplant, für die nächsten Tage bleiben ${E(v.left > 1 ? v.rest / (v.left - 1) : 0)} pro Tag`} (${E(v.vo)} von ${E(v.limM)}, ${t})`; };
+function todoText(st, now) {
+  const v = MR.todoView(st.todo, now), z = x => `• ${esc(x.n)}${x.d && x.d !== MR.WIEN(now) ? `, ${MR.todoWann(x.d, now)}` : ''}${x.r ? ` (${MR.T_WH[x.r]})` : ''}`, lob = v.woche ? `👏 ${v.woche} diese Woche erledigt${v.serie > 1 ? `, ${v.serie} Tage in Folge` : ''}.` : null, neu = 'Neue Aufgabe: „Aufgabe Müll rausbringen morgen“ oder „Aufgabe Training jeden Montag“.';
+  if (!v.n) return { t: ['☑️ <b>Keine offenen Aufgaben</b>', lob, '', neu].filter(x => x != null).join('\n'), rows: [] };
+  const L = ['☑️ <b>Deine Aufgaben</b>'], G = [['⏰ Überfällig', v.spaet], ['👉 Heute', v.heute], ['Nächste 7 Tage', v.bald], ['Später', v.spaeter], ['Ohne Datum', v.ohne]]; for (const [n, A] of G) if (A.length) L.push('', `<b>${n}</b>`, ...A.slice(0, 12).map(z), ...(A.length > 12 ? [`… und ${A.length - 12} weitere in der App`] : []));
+  if (lob) L.push('', lob); L.push('', neu); return { t: L.join('\n'), rows: [...v.spaet, ...v.heute, ...v.bald, ...v.ohne].slice(0, 10).map(x => [[`✅ ${x.n.slice(0, 40)}`, `t|${x.id}`]]) };
+}
 const alarmText = (st, q, hit) => st.al.length ? ['🔔 <b>Deine Kurs-Alarme</b>', '', ...st.al.map(a => `• ${esc(MR.alText(a))}${hit && hit[a.id] ? `, ausgelöst am ${viennaParts(hit[a.id]).label}` : q[a.s] ? ` (jetzt ${MR.pxT(q[a.s])}, ${MR.sg((a.p / q[a.s] - 1) * 100, 1)} % entfernt)` : ''}`), '', 'Neuer Alarm: „Alarm Bitcoin unter 40000“'].join('\n') : '🔔 <b>Noch kein Alarm gestellt</b>\n\nSchreib mir zum Beispiel:\n„Alarm Gold über 4000“\n„Alarm Bitcoin unter 40000“\n\nGeprüft wird jede Minute. Du bekommst dann sofort eine Nachricht.';
 // Text oder Befehl. Ergebnis: { ask: 'day' | 'eve' } heißt, dass eine große Rechnung nötig ist
 async function tgText(B, env, m, tg, now) {
@@ -374,6 +393,11 @@ async function tgText(B, env, m, tg, now) {
   if (cmd === 'bot') { const [z, cache] = await Promise.all([kvGet(env, 'bot', null), kvGet(env, 'cache', {})]), q = await eurQ([]); await send(z && cache.trend ? botText(z, st.bot, cache, { full: true, now, eur: st.cur === 'EUR' ? q.EUR : null, env }).join('\n') : 'Der Bot startet gerade. Versuch es in 15 Minuten noch einmal.'); return {}; }
   if (cmd === 'woche') { const q = await eurQ([]); await send(weekText({ st, hist: await kvGet(env, 'hist', []), now, env, eur: st.cur === 'EUR' ? q.EUR : null })); return {}; }
   if (cmd === 'sicherung') { const x = await bkText(env, now); if (!x || !(await tgDoc(B, env, chat, bkFile(now), x, bkCap(st)))) await send(x ? 'Die Datei konnte ich gerade nicht schicken. Versuch es später noch einmal.' : NICHT_DA); return {}; }
+  if (cmd === 'haushalt' && !/\d/.test(raw)) { await send(hausText(st, now)); return {}; } if ((cmd === 'aufgaben' && (w.length === 1 || /^\/?aufgaben/i.test(raw))) || /^\/?(neue )?aufgabe:?$/i.test(raw)) { const x = todoText(st, now); await send(x.t, kb(x.rows)); return {}; }
+  // „Aufgabe Müll rausbringen morgen“, „12,50 Essen“, „Einnahme 500 Verkauf“
+  const auf = /^\/?(neue\s+)?(aufgabe|todo|to-do|erinnere?|merke?)(?=[\s:]|$)/i.test(raw) ? MR.liesAufgabe(raw.replace(/^\//, ''), now) : null, geldE = auf ? null : MR.liesGeld(raw, now), trag = async (a, x) => { if (!old) { await send(NICHT_DA); return {}; } const res = await tgDo(B, env, chat, st, a, x, now); if (res.err) await send('⚠️ ' + esc(res.err)); return {}; };
+  if (auf && auf.pre) return trag({ k: 'todo', t: { id: 'a' + now.toString(36), n: auf.n, d: auf.d, r: auf.r, t: now } }, { head: '☑️ ', text: r => `<b>${esc(r.t)}</b>${auf.d ? '\nSie steht an dem Tag im Daily Update.' : '\nOhne Datum. Schreib zum Beispiel „bis Freitag“ dazu, dann erinnere ich dich.'}` });
+  const eintrag = () => trag({ k: 'geld', e: { id: 'h' + now.toString(36), ...geldE } }, { head: geldE.k === 1 ? '💶 ' : '🏠 ', text: r => `<b>${esc(r.t)}</b>\n${hausZeile(MR.hhView({ ...st, ...r.set }, now))}` }); if (geldE && geldE.pre) return eintrag();
   if (cmd === 'trades') { const q = await eurQ(st.trades.map(t => t.sym)), x = tradesText(st, q, mitGeld(st, q.EUR)); await send(x.t, kb(x.rows)); return {}; }
   if (cmd === 'geld') { const q = await eurQ(st.spot.pf.map(e => e.sym)); await send(geldText(st, await kvGet(env, 'cache', {}), q, mitGeld(st, q.EUR), now)); return {}; }
   const o = MR.lies(raw), frage = /\?\s*$/.test(raw), n0 = Object.values(o.n)[0];
@@ -396,6 +420,7 @@ async function tgText(B, env, m, tg, now) {
     if (!o.dir && (o.n.stop || (o.n.target && !o.n.e))) { if (!T) { await send(`Für ${nm} ist kein Trade offen. Neuer Trade: „${nm} long 3700 Stop 3600“.`); return {}; } return tun({ k: o.n.stop ? 'stop' : 'ziel', id: T.id, v: N('stop') || N('target') }); }
     if (p0) { await send(`<b>${nm}: ${MR.pxT(p0)}</b>${st.cur === 'EUR' && q.EUR ? ` (${de(p0 / q.EUR, p0 > 1000 ? 0 : 2)} €)` : ''}\n\nTrade eintragen: „${nm} long 3700 Stop 3600“\nAlarm stellen: „Alarm ${nm} über 4000“`.replace(/3700/g, kurz6(MR.tick(p0))).replace(/3600/g, kurz6(MR.tick(p0 * 0.97))).replace(/4000/g, kurz6(MR.tick(p0 * 1.05)))); return {}; }
   }
+  if (geldE && geldE.sicher && !frage && !o.sym && !o.dir) return eintrag();
   await send(helpText(), { reply_markup: TASTEN }); return {};
 }
 // Eine Nachricht oder ein Knopf von Telegram. Ergebnis: { ask }, wenn das Daily oder Abend-Update gerechnet werden soll
@@ -404,7 +429,7 @@ async function tgUpdate(B, env, u, tg, now) {
   if (u.callback_query) { await tgPress(B, env, u.callback_query, tg, now); return {}; }
   const m = u.message; if (!m || !m.chat || m.chat.type !== 'private') return {}; const cmd = String(m.text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, ''), name = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ') || 'du';
   if (!tg.owner && cmd === '/start') {
-    tg.owner = { id: m.chat.id, name, since: now }; tg.neu = 1;
+    tg.owner = { id: m.chat.id, name, since: now }; tg.neu = 2;
     await tgSend(B, env, m.chat.id, `👋 Hallo ${esc(name)}, Market Radar ist jetzt mit deinem Telegram verbunden.\n\nDu bekommst hier neue Signale, Hinweise vor wichtigen US-Terminen, Risikomeldungen, jeden Morgen das Daily Update und jeden Abend den Ausblick auf morgen.\n\nUnten sind Tasten für das Wichtigste. „Hilfe“ zeigt, was du mir schreiben kannst.`, { reply_markup: TASTEN }); return {};
   }
   if (!tg.owner || m.chat.id !== tg.owner.id) { await tgSend(B, env, m.chat.id, 'Dieser Bot ist privat.'); return {}; }
@@ -439,7 +464,7 @@ function statusText(st, env) {
 }
 function helpText() {
   return ['🕹 <b>Telegram ist deine Fernbedienung</b>', '', '<b>Einfach schreiben (oder diktieren)</b>',
-    '• „Gold short 3750 Stop 3850 Ziel 3600“ trägt einen Trade ein', '• „Stop Gold 3800“ ändert den Stop', '• „Gold zu 3700“ schließt ihn, das Ergebnis kommt ins Tagebuch', '• „Bitcoin gekauft für 50 €“ kommt ins Portfolio', '• „Alarm Bitcoin unter 40000“ meldet sich, sobald der Kurs da ist', '',
+    '• „Gold short 3750 Stop 3850 Ziel 3600“ trägt einen Trade ein', '• „Stop Gold 3800“ ändert den Stop', '• „Gold zu 3700“ schließt ihn, das Ergebnis kommt ins Tagebuch', '• „Bitcoin gekauft für 50 €“ kommt ins Portfolio', '• „Alarm Bitcoin unter 40000“ meldet sich, sobald der Kurs da ist', '• „12,50 Essen“ oder „Ausgabe 45 Tanken gestern“ kommt in den Haushalt', '• „Aufgabe Müll rausbringen jeden Montag“ merke ich mir und erinnere dich', '',
     '<b>Befehle</b>', ...CMDS.map(([c, t]) => `/${c} – ${esc(t)}`), '',
     '<b>Was von selbst kommt</b>',
     '☀️ Daily Update: jeden Morgen, was heute zu tun ist, mit Knöpfen zum Abhaken.',
@@ -610,7 +635,7 @@ function dayList(o) {
   const { all, st, cache, now, eur } = o, sp = st.spot, info = ltInfoOf(all), m = x => eur ? de(x / eur, 0) + ' €' : de(x, 0) + ' $', T = MR.spotToday(sp, info, { now }), V = MR.pfView(sp, info, now), zone = all.BTC && all.BTC.zone, today = viennaParts(now).day; let I = null; try { I = rotInfo(cache, st, all); } catch (e) {}
   const M = I && I.M, P = MR.planView(st.plan, { S: V.total, R: M ? M.V.total : st.rot.amt, T: st.plan.T, K: sp.crash, C: st.plan.C }, { now, rot: st.rot.lv, worstS: V.worst });
   const ev = MR.events().filter(e => ['hoch', 'mittel'].includes(e.impact) && viennaParts(e.t).day === today && e.t > now - 3600e3).map(e => ({ t: `${viennaParts(e.t).time} Uhr: ${e.name}`, s: e.impact === 'hoch' ? 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' : 'Kann die Kurse kurz bewegen. Rund um die Uhrzeit nicht neu einsteigen, Stops prüfen.' }));
-  const L = MR.todayList({ spot: T, zone, checks: o.checks, rot: M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, ev, m });
+  const L = MR.todayList({ spot: T, zone, checks: o.checks, rot: M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, ev, m, tasks: MR.todoHeute(st.todo, now).L });
   const pos = (o.coins || []).filter(c => c.code === 'exit' && !(o.checks || []).some(x => x.sym === MR.TSYM(c.sym))).slice(0, 3).map(c => ({ k: 'pos', c: 'yellow', t: `Deine Position ${c.name}: ${c.label}`, s: '' })); if (pos.length) L.splice(L.filter(x => !x.info).length, 0, ...pos);
   return { L, T, V, P, I, m, info, zone, H: MR.todayHead(L) };
 }
@@ -630,12 +655,13 @@ function weekText(o) {
     L.push('', '<b>Dein Geld</b>'); if (last[1] > 0) L.push(`Insgesamt ${mon(last[1])}${ch(1) != null ? `, ${q(last[1] - ref[1])} seit ${esc(dayName(Date.parse(ref[0] + 'T12:00Z'), { weekday: 'long' }))} (Ein- und Auszahlungen zählen mit)` : ''}.`); else L.push('Noch nichts eingetragen. In der App bei „Geld“ siehst du dann auch den Verlauf.');
     const V = [['Bitcoin', 8], ['Gold', 9], ['S&amp;P 500', 10]].filter(([, i]) => ch(i) != null).map(([n, i]) => `${n} ${pc(ch(i))}`); if (V.length) L.push(`Markt diese Woche: ${V.join(', ')}.`); if (last[7] > 0) L.push(`🤖 Bot (Spielgeld): ${mon(last[7])}${ch(7) != null ? `, diese Woche ${pc(ch(7))}` : ''}.`);
   }
+  const TV = MR.todoView(st.todo, now), HV = MR.hhView(st, now), mo = MR.tagD(MR.tagN(HV.D) - wd), aus = st.hv.filter(x => x.k === -1 && x.d >= mo && x.d <= HV.D).reduce((a, x) => a + x.a, 0); if (TV.woche || TV.n || aus) L.push('', '<b>Alltag</b>', ...(TV.woche || TV.n ? [`☑️ ${TV.woche} ${TV.woche === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt${TV.serie > 2 ? ` (${TV.serie} Tage in Folge 👏)` : ''}, ${TV.n} offen.`] : []), ...(aus ? [`🏠 ${MR.euro(aus)} ausgegeben${HV.lim ? `, im Monat ${MR.euro(HV.vo)} von ${MR.euro(HV.limM)}` : ''}.`] : []));
   const ev = MR.agenda(mid + 864e5, mid + 8 * 864e5).slice(0, 5); L.push('', '<b>Nächste Woche</b>', ...(ev.length ? ev.map(e => `• ${esc(dayName(e.t, { weekday: 'short', day: 'numeric', month: 'numeric' }))}${e.day ? '' : ` ${viennaParts(e.t).time} Uhr`} ${e.impact === 'hoch' ? `<b>${esc(e.name)}</b>` : esc(e.name)}`) : ['• Keine wichtigen Termine.']));
   L.push('', `<a href="${esc(env.APP_URL)}#journal">Tagebuch öffnen</a> · Keine Anlageberatung.`); return L.join('\n');
 }
 const listText = (L, T) => { let n = 0; return L.map(x => { const q = x.k === 'spot' ? T.rows.filter(r => r.now > 0.5 && r.nowQty).map(r => `${de(r.nowQty, r.nowQty >= 1 ? 3 : 5)} ${r.sym}`) : []; return x.info ? `⚠️ <b>${esc(x.t)}</b>\n    ${esc(x.s)}` : `${++n}. ${DOT[x.c] || '⚪'} <b>${esc(x.t)}</b>${x.s ? `\n    ${esc(x.s)}` : ''}${(x.li || []).map(y => `\n    • ${esc(y)}`).join('')}${q.length ? `\n    Menge ungefähr: ${esc(q.join(', '))}` : ''}`; }); };
 function dailyText(o) {
-  const { state, all, sp, cache, flips, env, now, coins, eur, month } = o;
+  const { state, all, sp, cache, flips, env, now, coins, eur, month } = o; 
   const vp = viennaParts(now), day = new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now)), dt = t => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(t));
   const D = o.D || dayList(o), { T, m: mon } = D, zp = T.method === 'zone', bz = D.zone, L = [`☀️ <b>Daily Update · ${esc(day)}</b>`, '', `<b>${D.H.n ? '👉' : '✅'} ${esc(D.H.t)}</b>`, ...listText(D.L, T)];
   // Solange der Plan noch die Beispielwerte hat, dazusagen
@@ -648,6 +674,8 @@ function dailyText(o) {
   const keep = (o.checks || []).filter(x => x.act === 'keep'); if (keep.length) B.push(`🟢 <b>Trades laufen lassen:</b> ${keep.map(x => `${esc(x.name)} ${x.side}${x.r != null ? ` ${MR.sg(x.r, 1)} R` : ''}`).join(', ')}`);
   if (o.rot && (o.monday || !o.rot.M.act)) B.push(rotText(o.rot, { monday: o.monday, eur, env, kurz: true }).join('\n    ').replace(/\n {8}•/g, '\n    •'));
   if (o.bot) B.push(botText(o.bot, o.botCfg, cache, { eur, since: cache.botSeen || 0, monday: o.monday, now, env }).join('\n    '));
+  const HV = MR.hhView(o.st, now), TH = MR.todoHeute(o.st.todo, now); if (TH.mehr) B.push(`☑️ Dazu ${TH.mehr} weitere Aufgaben, alle mit /aufgaben.`);
+  if (HV.day === 1 && HV.monate[0] && HV.monate[0].id === MR.plusM(HV.D, -1).slice(0, 7)) { const q = HV.monate[0]; B.push(`🏠 <b>Dein ${MR.monName(q.id).split(' ')[0]}:</b> ${MR.euro(q.i)} rein, ${MR.euro(q.o)} raus, ${q.r >= 0 ? `${MR.euro(q.r)} übrig` : `${MR.euro(-q.r)} zu viel ausgegeben`}.${q.k[0] ? ` Am meisten für ${q.k[0][0]} (${MR.euro(q.k[0][1])}).` : ''}`); } if (HV.lim) B.push(`🏠 <b>Haushalt:</b> ${hausZeile(HV).replace(/^\S+ /, '')}`);
   const setups = (coins || []).filter(c => c.code === 'long' || c.code === 'short').sort((x, y) => (y.total || 0) - (x.total || 0));
   if (setups.length) B.push(`👀 Kurzfristige Signale, nur zum Beobachten: ${setups.slice(0, 5).map(c => `${esc(c.name)} ${c.code === 'short' ? 'Short' : /Kauf/.test(c.label) ? 'Kauf' : 'Long'} (${c.total})`).join(', ')}`);
   const other = MR.agenda(midnight(now), midnight(now) + 864e5).filter(e => e.impact === 'info');
@@ -718,6 +746,7 @@ function eveText(o) {
   const T1 = MR.agenda(now, mid + 2 * 864e5), T2 = MR.agenda(mid + 2 * 864e5, mid + 9 * 864e5), big = T1.concat(T2).some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t >= mid + 9 * 864e5);
   L.push('', `<b>📅 Was ansteht</b>`);
   if (T1.length) for (const e of T1) L.push(`• ${viennaParts(e.t).day === viennaParts(now).day ? 'Heute noch' : 'Morgen'}: ${evL(e)}${e.impact === 'hoch' ? '. Ab 2 Stunden davor keine neuen Trades' : ''}`); else L.push(`• Morgen (${esc(wdT)}): keine wichtigen Termine`);
+  { const v = MR.todoView(st.todo, now), mo = v.bald.filter(x => x.d === MR.tagD(MR.tagN(MR.WIEN(now)) + 1)), n = A => A.slice(0, 5).map(x => esc(x.n)).join(', ') + (A.length > 5 ? ` und ${A.length - 5} weitere` : ''), off = [...v.spaet, ...v.heute]; if (off.length) L.push(`• ☑️ Noch offen: ${n(off)}`); if (mo.length) L.push(`• ☑️ Aufgaben morgen: ${n(mo)}`); }
   if (T2.length) L.push('• Danach: ' + T2.slice(0, 4).map(e => evL(e, true)).join(' · '));
   if (big) L.push(`• Nächster großer Termin: ${evL(big, true)}`);
 
@@ -958,7 +987,7 @@ async function watch(env, now = Date.now()) {
 }
 
 // ---------- Einstellungen ----------
-const KEEP = ['trades', 'rot', 'bot', 'plan', 'jr', 'jf', 'al', 'auto', 'led'];
+const KEEP = ['trades', 'rot', 'bot', 'plan', 'jr', 'jf', 'al', 'auto', 'led', 'hh', 'hf', 'hv', 'hm', 'todo'];
 function cleanSettings(s) {
   const o = { ...DEFAULTS, ...(s || {}) };
   o.wl = Array.isArray(o.wl) ? o.wl.map(x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean).slice(0, 15) : DEFAULTS.wl;
@@ -981,6 +1010,7 @@ function cleanSettings(s) {
   o.plan = MR.cleanPlan(o.plan);
   o.jr = MR.cleanJr(o.jr); o.jf = o.jf != null && +o.jf >= 0 && +o.jf <= 5 ? +o.jf : 0.4;
   o.al = MR.cleanAl(o.al); o.auto = MR.cleanAuto(o.auto); o.led = MR.cleanLed(o.led);
+  o.hh = MR.cleanHh(o.hh); o.hf = MR.cleanHf(o.hf); o.hv = MR.cleanHv(o.hv); o.hm = MR.cleanHm(o.hm); o.todo = MR.cleanTodo(o.todo);
   o.updated = +o.updated || 0;
   return o;
 }
@@ -1006,7 +1036,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   let tgChanged = false;
   if (!ask) try {
     const hook = await hookCare(B, env, now);
-    if (hook) { tgChanged = await tgSetup(B, env, tg); if (tg.owner && !tg.neu) { tg.neu = 1; tgChanged = true; await tgSend(B, env, tg.owner.id, '🕹 <b>Neu: Telegram ist jetzt deine Fernbedienung</b>\n\n• Unter den Nachrichten sind Knöpfe: „Nachgekauft“, „Ist zu“, „Stop ist gesetzt“. Ein Tipp, und App und Tagebuch wissen Bescheid.\n• Neuer Trade: Schreib einfach „Gold short 3750 Stop 3850“.\n• Kurs-Alarm: „Alarm Bitcoin unter 40000“.\n• Unten sind Tasten für Heute, Trades, Alarme und Geld.\n\nAntworten kommen jetzt sofort. „Hilfe“ zeigt alles.', { reply_markup: TASTEN, disable_notification: true }); } }
+    if (hook) { tgChanged = await tgSetup(B, env, tg); if (tg.owner && tg.neu === 1) { tg.neu = 2; tgChanged = true; await tgSend(B, env, tg.owner.id, '🏠 <b>Neu: Haushalt und Aufgaben</b>\n\n• Schreib einfach „12,50 Essen“ oder „Einnahme 500 Verkauf“. Ich rechne mit, wie viel heute noch drin ist.\n• „Aufgabe Müll rausbringen jeden Montag“ oder „Aufgabe Steuer bis 15.1.“ kommt an dem Tag ins Daily Update, zum Abhaken mit einem Tipp.\n• Unten sind zwei neue Tasten dafür.\n\nEinnahmen, feste Kosten und dein Sparziel trägst du in der App ein: „Mehr“, dann „Haushalt“.', { reply_markup: TASTEN, disable_notification: true }); } else if (tg.owner && !tg.neu) { tg.neu = 1; tgChanged = true; await tgSend(B, env, tg.owner.id, '🕹 <b>Neu: Telegram ist jetzt deine Fernbedienung</b>\n\n• Unter den Nachrichten sind Knöpfe: „Nachgekauft“, „Ist zu“, „Stop ist gesetzt“. Ein Tipp, und App und Tagebuch wissen Bescheid.\n• Neuer Trade: Schreib einfach „Gold short 3750 Stop 3850“.\n• Kurs-Alarm: „Alarm Bitcoin unter 40000“.\n• Unten sind Tasten für Heute, Trades, Alarme und Geld.\n\nAntworten kommen jetzt sofort. „Hilfe“ zeigt alles.', { reply_markup: TASTEN, disable_notification: true }); } }
     else { const q = await tgPoll(B, env, tg, now); tgChanged = q.changed; if (q.ask && q.ask.includes('eve')) cache.askEve = now; if (q.ask && q.ask.includes('day')) cache.askDay = now; if (q.changed) st = cleanSettings(await kvFresh(env, 'settings', null)); }
   } catch (e) { errors.push('Telegram: ' + e.message); }
   const N = st.notify;
@@ -1279,6 +1309,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   if (chat && !busy && N.bk !== false && new Date(midnight(now) + 12 * 36e5).getUTCDay() === 0 && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.bkTg !== vp.day && (N.week === false || cache.weekDay === vp.day) && B.left() > 2) {
     const x = await bkText(env, now).catch(() => null); if (x && await tgDoc(B, env, chat, bkFile(now), x, bkCap(st))) cache.bkTg = vp.day;
   }
+  if (!busy && vp.hour >= 3 && cache.hhDay !== vp.day && (st.hv.length || st.hf.length)) try { cache.hhDay = vp.day; const f0 = await kvFresh(env, 'settings', null), f = f0 && cleanSettings(f0), r = f && MR.hhRoll(f, now); if (r) st = await tgSave(env, f, r, now); } catch (e) { errors.push('Haushalt: ' + e.message); state.errors = errors.slice(0, 12); }
   state.alt0 = alteDaten(cache, now); state.bk = cache.bkDay || null;
 
   const writes = [kvPut(env, 'state', state), kvPut(env, 'cache', cache)];
@@ -1420,6 +1451,7 @@ export default {
 };
 // Noch einmal aufwärmen, jetzt mit den Funktionen von oben: Die Wache läuft jede Minute und soll fast keine Rechenzeit brauchen
 {
+  { const h = cleanSettings({ hv: [{ id: 'a', d: '2026-12-01', a: 5, k: -1, c: 'Essen' }], hf: [{ id: 'b', n: 'x', a: 5 }], hh: { lim: 5, g: { a: 5 } }, todo: [{ id: 'c', n: 'x', d: '2026-12-01', r: 'w' }, { id: 'd', n: 'y', x: 5 }] }); for (let j = 0; j < 3; j++) { MR.hhView(h, 1798e9); MR.hhRoll(h, 1798e9); MR.todoHeute(h.todo, 1798e9); MR.liesGeld('12,50 Essen gestern', 1798e9); MR.liesAufgabe('Aufgabe x jeden Montag', 1798e9); } hausText(h, 1798e9); todoText(h, 1798e9); }
   viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
   crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
 }
