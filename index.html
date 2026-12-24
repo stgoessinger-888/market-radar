@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.28">
+<meta name="mr-version" content="2026-12-24.29">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -498,6 +498,7 @@ code.k{background:var(--card);border-radius:6px;padding:2px 6px;font-size:.95em;
 <div class="crs" id="boBox"><b>Bot wird geladen …</b></div>
 <div class="bok" id="boKpi" hidden></div>
 <div class="roc" id="boLive" hidden></div>
+<div class="crs" id="boEcht" style="margin-top:18px" hidden></div>
 <div class="bog"><div>
 <h3>Offene Trades</h3>
 <ul class="bop" id="boPos"></ul>
@@ -512,7 +513,10 @@ code.k{background:var(--card);border-radius:6px;padding:2px 6px;font-size:.95em;
 <details class="trd"><summary>Letzte Trades</summary><div id="boLog"></div></details>
 <details class="trd"><summary>Läuft er wie im Test? <span class="mute" id="boRdN" style="font-weight:400;margin-left:8px"></span></summary>
 <ul class="bow" id="boRd"></ul>
-<p class="small" style="max-width:76ch">Erst wenn alle vier Punkte grün sind, lohnt sich der Gedanke an echtes Geld. Der Bot selbst bewegt nie echtes Geld. Willst du einen Trade nachmachen, kaufst du selbst bei deiner Börse: mit Limit-Order, ohne Hebel und nur mit Geld, das du verlieren kannst.</p></details>
+<p class="small" style="max-width:76ch">Erst wenn alle vier Punkte grün sind, lohnt sich der Gedanke an echtes Geld. Bis dahin ist es gesperrt, der Bot kann nichts kaufen oder verkaufen. Willst du einen Trade nachmachen, kaufst du selbst bei deiner Börse: mit Limit-Order, ohne Hebel und nur mit Geld, das du verlieren kannst.</p></details>
+<details class="trd" id="boPl"><summary>So könnte es später mit echtem Geld laufen</summary>
+<ol class="crl"><li><b>Eigenes Unterkonto</b> bei OKX, darauf liegt nur ein kleiner Betrag, zum Beispiel 100&nbsp;€.</li><li><b>Eigener Zugang</b> nur für dieses Unterkonto. Er darf handeln, aber nichts auszahlen. So kann das Geld das Konto nicht verlassen.</li><li><b>Feste Verlustgrenze:</b> Ist ein Fünftel weg, hört er auf und meldet sich. Von 100&nbsp;€ wären dann rund 20&nbsp;€ verloren, bei einem Kurssprung auch etwas mehr.</li><li><b>Nur Spot,</b> kein Hebel, keine Schulden.</li><li><b>Jeder Kauf und Verkauf</b> kommt sofort auf Telegram, mit einem Knopf zum Anhalten.</li></ol>
+<p class="small mute" style="max-width:76ch;margin-bottom:0">Davon ist noch nichts eingebaut. Zuerst muss die Regel zeigen, dass sie nach Gebühren funktioniert.</p></details>
 <details class="trd" id="boBt"><summary>Wie gut war die Regel bisher?</summary>
 <p class="small" style="max-width:76ch;margin-top:0">Geprüft mit Tageskursen bis 21.12.2026, 0,5&nbsp;% Kosten je Kauf und Verkauf, Steuern nicht eingerechnet. So wären aus 1 000&nbsp;$ seit Anfang 2019 geworden:</p>
 <div class="roc" id="boChart"></div>
@@ -1000,7 +1004,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.28"></script>
+<script src="logic.js?v=2026-12-24.29"></script>
 
 <script>
 {
@@ -1907,7 +1911,7 @@ function renderBot() {
   { const T = BO_ST[c.lv]; $('boLvTxt').textContent = `Im Test seit 2019: rund ${MR.de(T[0], 0)} % im Jahr mit höchstens ${T[1]} % Rückgang, seit 2022 rund ${MR.de(T[4][0], 0)} % im Jahr. Keine Garantie.${c.lv === 'high' ? ' Seit 2022 brachte „Mutig“ nicht mehr als „Ausgewogen“, nur größere Rückgänge.' : ''}`; }
   const res = S.trend && S.trend.res, rot = Z && Z.rot && Z.rot.w === MR.rotWeek(Date.now()) ? Z.rot : { st: { G: S.rotK.G || (Z && Z.rot && Z.rot.st.G) || null, A: S.rotK.A || (Z && Z.rot && Z.rot.st.A) || null } }, W = res ? MR.botWait(z || { pos: {} }, res, rot) : [];
   $('boWait').innerHTML = W.length ? W.map(x => `<li><span class="dot ${x.c}"></span><span><b>${esc(x.name)}:</b> ${esc(x.text)}</span></li>`).join('') : '<li><span class="dot grey"></span><span class="mute">Kurse werden geladen …</span></li>';
-  const none = (cl, t, txt) => { box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`; for (const id of ['boKpi', 'boLive']) $(id).hidden = true; $('boPos').innerHTML = '<li class="mute">Noch keine.</li>'; $('boLog').innerHTML = '<p class="small mute">Noch keine abgeschlossenen Trades.</p>'; $('boRd').innerHTML = ''; $('boRdN').textContent = ''; };
+  const none = (cl, t, txt) => { box.className = 'crs ' + cl; box.innerHTML = `<b>${esc(t)}</b>${txt ? `<p>${esc(txt)}</p>` : ''}`; for (const id of ['boKpi', 'boLive', 'boEcht']) $(id).hidden = true; $('boPos').innerHTML = '<li class="mute">Noch keine.</li>'; $('boLog').innerHTML = '<p class="small mute">Noch keine abgeschlossenen Trades.</p>'; $('boRd').innerHTML = ''; $('boRdN').textContent = ''; };
   if (!srvOn()) return none('', 'Der Bot läuft auf deinem Server', 'Verbinde die App bei „Mehr“ und „Einstellungen“, dann siehst du hier seinen Kontostand und seine Trades.');
   if (!z) return none(S.pulled ? 'yellow' : '', S.pulled ? `Startet mit ${amt0(c.amt)} Spielgeld` : 'Bot wird geladen …', S.pulled ? 'Der Server übernimmt das innerhalb von 15 Minuten.' : '');
   const V = MR.botView(z, botPx()), P = V.pos, last = z.log[0], neu = z.ev.filter(e => Date.now() - e.t < 864e5);
@@ -1917,6 +1921,8 @@ function renderBot() {
   $('boPos').innerHTML = P.length ? P.map(x => `<li><div class="hd"><b>${esc(x.name)}</b><span class="mute small">seit ${esc(dt(x.t))}</span><span class="${x.r > 0 ? 'up' : x.r < 0 ? 'down' : ''}">${pct(x.r)}</span></div><p>${esc(amt(x.v))}, gekauft zu ${esc(usdPx(x.e))}. ${x.st ? `Stop ${esc(usdPx(x.st))}, gilt zum Tagesschluss.` : 'Verkauf nach einem Wochenschluss unter der 200-Tage-Linie.'}</p>${x.coin && !S.trades.some(q => q.sym === x.s) ? `<button type="button" class="lnk" data-take="${esc(x.s)}" style="padding:0">Habe ich nachgekauft</button>` : ''}</li>`).join('') : '<li class="mute">Keine. Der Bot wartet auf den nächsten Aufwärtstrend.</li>';
   $('boLog').innerHTML = z.log.length ? `<div class="scroll"><table class="rot"><thead><tr><th scope="col">Wert</th><th scope="col">Kauf</th><th scope="col">Verkauf</th><th scope="col">Ergebnis</th><th scope="col">nach Gebühren</th></tr></thead><tbody>${z.log.slice(0, 20).map(x => `<tr><th scope="row">${esc(MR.botName(x.s))}</th><td>${dt(x.t0)}</td><td>${dt(x.t1)}</td><td class="${x.r > 0 ? 'up' : 'down'}">${pct(x.r)}</td><td class="${x.g > 0 ? 'up' : 'down'}">${esc(pm(x.g))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small mute">Noch keine abgeschlossenen Trades.</p>';
   const Q = MR.botReady(z, V, Date.now(), c.lv); $('boRdN').textContent = `${Q.n} von ${Q.L.length}`; $('boRd').innerHTML = Q.L.map(x => `<li><span class="dot ${x.ok ? 'green' : 'grey'}"></span><span>${esc(x.text)}</span></li>`).join('');
+  { const e = MR.botEcht(z, V, Date.now(), c.lv), el = $('boEcht'); el.hidden = false; el.className = 'crs ' + (e.ok ? 'green' : ''); el.innerHTML = e.ok ? '<b>🔓 Alle vier Punkte sind grün</b><p>Echtes Geld schaltet sich trotzdem nicht von selbst ein. Wenn du darüber nachdenkst, öffne Claude und schreib „Bot mit echtem Geld“. Drei gute Monate sind noch kein Beweis.</p>'
+    : `<b>🔒 Echtes Geld: gesperrt</b><div class="znm" style="max-width:420px" role="img" aria-label="${e.n} von ${e.of} Punkten erfüllt">${e.L.map(x => `<i class="${x.ok ? 'on' : ''}"></i>`).join('')}</div><p>${e.n} von ${e.of} Punkten erfüllt.${e.tage ? ` Frühestens am ${new Date(e.ab + 'T12:00').toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}, in ${e.tage} ${e.tage === 1 ? 'Tag' : 'Tagen'}.` : ''} Bis dahin zeigt er mit Spielgeld, ob nach den Gebühren wirklich etwas übrig bleibt. Sobald alles grün ist, bekommst du eine Nachricht auf Telegram.</p>`; }
   const E = z.eq, live = $('boLive'); live.hidden = E.length < 10; if (!live.hidden) { const dd = i => new Date(E[i][0] * 864e5).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }); lineBox(live, [[E.map(() => fromUsd(z.start)), 'Start', 'var(--mute)', 1.2], [E.map(x => fromUsd(x[1])), 'Bot', 'var(--ro-r)', 3]], dd, [[0, dd(0)], [E.length - 1, dd(E.length - 1)]], 'Kontostand des Bots seit dem Start'); }
   if (S.boLvD !== c.lv) { S.boLvD = c.lv; boChart(); }
 }

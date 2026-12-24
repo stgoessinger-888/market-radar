@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.27';
+const VERSION = '2026-12-24.28';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -201,7 +201,7 @@ async function leitzins(B) {
   return { ...reihe(L), lo: L[0].lo, hi: L[0].hi, ...(i > 0 ? { since: L[i - 1].d, was: L[i].hi } : {}), src: 'Notenbank von New York' };
 }
 // Verbraucherpreise USA (CPI-U). Amtliche Indexstände als Grundlage für den Vergleich mit dem Vorjahr, neue kommen dazu. Oktober 2025 fehlt: Wegen des Stillstands der Behörden wurde nicht erhoben
-const CPI0 = { '2025-09': 324.8, '2025-11': 324.122, '2025-12': 324.054, '2026-01': 325.252, '2026-02': 326.785, '2026-03': 330.213, '2026-04': 333.02, '2026-05': 335.123, '2026-06': 333.952, '2026-07': 333.918, '2026-08': 334.98, '2026-09': 336.94 };
+const CPI0 = { '2025-09': 324.8, '2025-11': 324.122, '2025-12': 324.054, '2026-01': 325.252, '2026-02': 326.785, '2026-03': 330.213, '2026-04': 333.02, '2026-05': 335.123, '2026-06': 333.952, '2026-07': 333.918, '2026-08': 334.98, '2026-09': 336.94, '2026-11': 336.04 };
 const monat = (m, k) => tagS(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
 // Letzte Veröffentlichung vor now. Sie enthält den Monat davor
 const cpiTag = now => [{ t: Date.UTC(2026, 11, 10, 13, 30) }, ...MR.events().filter(e => e.type === 'cpi')].filter(e => e.t < now - 5 * 6e4 && now - e.t < 50 * 864e5).pop() || null;
@@ -212,11 +212,17 @@ function tipsCpi(x) {
   const N = new Map(); for (const m of x.matchAll(/(^|[^\d.])(\d{3}\.\d{5})(?!\d)/g)) N.set(m[2], (N.get(m[2]) || 0) + 1); const max = Math.max(0, ...N.values()), T = [...N].filter(([, n]) => n >= max * 0.8).map(([v]) => +v), n = T.length;
   if (max < 3 || n < 28 || n > 31) throw new Error('Datei anders als erwartet'); return [T[0], T[0] + (T[n - 1] - T[0]) * n / (n - 1)];
 }
+function cpiText(x) {
+  const t = x.replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' '), a = /CONSUMER PRICE INDEX\s*\W{1,3}\s*(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER) (20\d\d)/i.exec(t), b = /\(CPI-U\) (?:increased|decreased|rose|fell|declined|advanced)[^.]{0,20}[\d.]+ percent over the last 12 months to an index level of (\d{3}\.\d{1,3})/i.exec(t);
+  if (!a || !b) throw new Error('Text anders als erwartet'); return { m: `${a[2]}-${String(['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].indexOf(a[1].toLowerCase()) + 1).padStart(2, '0')}`, v: +b[1] };
+}
 async function cpiTask(B, now, alt) {
-  const k = { ...CPI0, ...(alt && alt.k) }, bad = []; let src = null, neu = null;
-  try { const j = await B.json('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', {}, 12000); if (j.status !== 'REQUEST_SUCCEEDED') throw new Error('Tageslimit'); neu = Object.fromEntries(j.Results.series[0].data.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period) && +x.value > 0).map(x => [`${x.year}-${x.period.slice(1)}`, +x.value])); src = 'US-Arbeitsministerium'; } catch (e) { bad.push('BLS ' + e.message); }
+  const k = { ...CPI0, ...(alt && alt.k) }, bad = []; let src = 'US-Arbeitsministerium', neu = k[cpiSoll(now)] ? {} : null; // {} = der neueste Monat ist schon bekannt
+  if (!neu) try { const j = await B.json('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', {}, 12000); if (j.status !== 'REQUEST_SUCCEEDED') throw new Error('Tageslimit'); neu = Object.fromEntries(j.Results.series[0].data.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period) && +x.value > 0).map(x => [`${x.year}-${x.period.slice(1)}`, +x.value])); src = 'US-Arbeitsministerium'; } catch (e) { bad.push('BLS ' + e.message); }
   const e = cpiTag(now), tag = e && tagS(e.t), M = tag && tag.slice(0, 7);
-  if (!neu && e) for (const u of [`https://www.treasurydirect.gov/xml/CPI_${tag.replace(/-/g, '')}.xml`, `https://www.treasurydirect.gov/instit/annceresult/tipscpi/${tag.slice(0, 4)}/CPI_${tag.replace(/-/g, '')}.xml`]) try { const [a, b] = tipsCpi(await B.text(u, {}, 12000)); neu = { [monat(M, -2)]: +a.toFixed(3), [monat(M, -1)]: +b.toFixed(3) }; src = 'US-Finanzministerium'; break; } catch (e2) { bad.push('TreasuryDirect ' + e2.message); }
+  // Pressemeldung des Amts: „… increased 3.7 percent over the last 12 months to an index level of 336.040 (1982-84=100)“
+  if (!neu) try { const x = cpiText(await B.text('https://www.bls.gov/news.release/cpi.nr0.htm', {}, 9000)); neu = { [x.m]: x.v }; } catch (e2) { bad.push('Pressemeldung ' + String(e2.message).slice(0, 40)); }
+  if (!neu && e) for (const u of [`https://www.treasurydirect.gov/xml/CPI_${tag.replace(/-/g, '')}.xml`]) try { const [a, b] = tipsCpi(await B.text(u, {}, 9000)); neu = { [monat(M, -2)]: +a.toFixed(3), [monat(M, -1)]: +b.toFixed(3) }; src = 'US-Finanzministerium'; break; } catch (e2) { bad.push('TreasuryDirect ' + String(e2.message).slice(0, 40)); }
   if (!neu) throw new Error(bad.join(', ')); Object.assign(k, neu); const Y = Object.keys(k).sort().reverse().map(m => ({ d: m, v: (k[m] / k[monat(m, -12)] - 1) * 100 })).filter(x => isFinite(x.v)), r1 = v => Math.round(v * 10) / 10; if (!Y.length || !(Y[0].v > -6 && Y[0].v < 25)) throw new Error('kein Vergleich mit dem Vorjahr möglich');
   return { ...FRED.find(f => f.id === 'CPIAUCSL'), v: +Y[0].v.toFixed(2), d: Y[0].d, chg: Y[1] ? +(r1(Y[0].v) - r1(Y[1].v)).toFixed(1) : null, src, q: now, k: Object.fromEntries(Object.entries(k).filter(([m]) => m >= monat(Y[0].d, -14))) };
 }
@@ -856,7 +862,7 @@ function botText(z, cfg, cache, o) {
   if (!c.on) L.push('Der Bot macht Pause: Er kauft nichts Neues, bis du ihn in der App wieder einschaltest.');
   else if (o.full || o.monday) L.push(...(o.full ? ['<b>Worauf er wartet</b>'] : []), ...W.map(x => `• ${x.name}: ${esc(x.text)}`));
   else if (!neu.length && !V.pos.some(x => x.coin) && W[0]) L.push(`Coins: ${esc(W[0].text)}`);
-  if (o.full || (o.monday && V.n)) { const R = MR.botReady(z, V, o.now, c.lv); L.push(...(o.full ? ['', `<b>Läuft er wie im Test?</b> ${R.n} von ${R.L.length} Punkten erfüllt`, ...R.L.map(x => `${x.ok ? '✅' : '▫️'} ${esc(x.text)}`)] : [`Läuft er wie im Test? ${R.n} von ${R.L.length} Punkten erfüllt.`])); }
+  if (o.full || (o.monday && V.n)) { const R = MR.botReady(z, V, o.now, c.lv); L.push(...(o.full ? ['', `<b>Läuft er wie im Test?</b> ${R.n} von ${R.L.length} Punkten erfüllt`, ...R.L.map(x => `${x.ok ? '✅' : '▫️'} ${esc(x.text)}`), '', R.ok ? '🔓 Alle Punkte erfüllt. Echtes Geld schaltet sich trotzdem nicht von selbst ein.' : (e => `🔒 Echtes Geld bleibt gesperrt, frühestens ab ${+e.ab.slice(8)}.${+e.ab.slice(5, 7)}.${e.ab.slice(0, 4)}.`)(MR.botEcht(z, V, o.now, c.lv))] : [`Läuft er wie im Test? ${R.n} von ${R.L.length} Punkten erfüllt.`])); }
   if (o.full) L.push('', `Der Bot bewegt kein echtes Geld. <a href="${esc(o.env.APP_URL)}#bot">App öffnen</a> · Keine Garantie, keine Anlageberatung.`);
   return L;
 }
@@ -1208,6 +1214,10 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   // Trading-Bot (Spielgeld)
   let bot = bot0, botNeu = false; if (!ask) try { const q = botTick(bot0, cache, st.bot, now); bot = q.z; botNeu = q.changed; } catch (e) { errors.push('Bot: ' + e.message); state.errors = errors.slice(0, 12); }
   state.bot = bot;
+  // Alle vier Punkte grün: einmal Bescheid geben. Mehr passiert nicht, echtes Geld bleibt gesperrt
+  if (botNeu && bot && chat && cache.echt !== bot.id && MR.botReady(bot, MR.botView(bot, botPx(cache)), now, MR.cleanBot(st.bot).lv).ok) {
+    if (await tgSend(B, env, chat, '🤖 <b>Der Bot hat alle vier Punkte erfüllt</b>\n\nEr läuft seit 90 Tagen, hat genug Trades gemacht, liegt nach Gebühren im Plus, und sein größter Rückgang blieb klein.\n\nEchtes Geld ist trotzdem noch gesperrt und schaltet sich nicht von selbst ein. Wenn du darüber nachdenkst, öffne Claude und schreib: „Bot mit echtem Geld“. Dann geht ihr es gemeinsam durch: kleiner Betrag, feste Verlustgrenze, kein Recht zum Auszahlen.\n\nDrei gute Monate sind noch kein Beweis. Keine Anlageberatung.')) cache.echt = bot.id;
+  }
 
   // Bitcoin-Kaufzone alle 4 Stunden prüfen. Rutscht der Kurs tagsüber hinein, kommt sofort ein Hinweis (höchstens alle 3 Tage)
   if (!busy && B.left() > 3 && taskN < TASK_MAX && (!cache.zone || now - cache.zone.t > 4 * 3600e3)) {
@@ -1455,4 +1465,4 @@ export default {
   viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
   crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
 }
-export { run, watch, okxTask, okxSign, hookSecret, tgText, dayKb, tradeKb, crashText, handle, tipsCpi, cpiTask, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
+export { run, watch, okxTask, okxSign, hookSecret, tgText, dayKb, tradeKb, crashText, handle, tipsCpi, cpiText, cpiTask, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
