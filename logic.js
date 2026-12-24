@@ -1465,7 +1465,7 @@ const MR = (() => {
       const N = kauf.wer || [], b = !N.length || N.includes('Bitcoin'), an = z && z.zone !== 'normal';
       return { c: 'green', w: 'Kaufen', x: kauf, s: (x.mo && kauf.k === 'spot' && !x.monat ? 'Montag ist dein Kauftag. ' : '') + (kauf.k === 'rot' ? 'Deine Rotation ist heute dran.' : b && an ? `Bitcoin ist ${z.zone === 'strong' ? 'sehr günstig' : 'günstig'}. ${z.buyN} von ${z.buyMax} Signalen sprechen dafür.` : b ? 'Laut deinem Plan ist heute Kauftag.' : `${joinDe(N)} ${N.length > 1 ? 'sind' : 'ist'} gerade günstig.`) };
     }
-    if (n.length) return { c: 'yellow', w: 'Warten', s: `Heute nichts nachkaufen. ${n.length === 1 ? 'Eine Sache ist aber zu tun.' : `${n.length} Sachen sind aber zu tun.`}` };
+    if (n.length) return { c: 'yellow', w: 'Warten', s: x.next && !x.monat ? `Wochenziel erreicht. ${n.length === 1 ? 'Eine Sache ist noch zu tun.' : `${n.length} Sachen sind noch zu tun.`}` : `Heute nichts nachkaufen. ${n.length === 1 ? 'Eine Sache ist aber zu tun.' : `${n.length} Sachen sind aber zu tun.`}` };
     if (x.next) return { c: 'yellow', w: 'Warten', s: x.monat ? `Für heute ist alles erledigt. Nachkaufen geht wieder ab ${x.next}.` : `Wochenziel erreicht. Weiter geht es am ${x.next}.`, fertig: true };
     return { c: 'yellow', w: 'Warten', s: z ? `Heute musst du nichts tun. Für Bitcoin ${z.buyN === 1 ? 'spricht' : 'sprechen'} ${z.buyN} von ${z.buyMax} Signalen, gekauft wird ab ${z.need}.` : 'Heute musst du nichts tun.', sig: z ? [z.buyN, z.buyMax, z.need] : null };
   }

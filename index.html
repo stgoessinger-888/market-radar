@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.35">
+<meta name="mr-version" content="2026-12-24.36">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1046,7 +1046,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.35"></script>
+<script src="logic.js?v=2026-12-24.36"></script>
 
 <script>
 {
@@ -2607,6 +2607,8 @@ const woche = (W, kopf) => `<div class="wz" role="img" aria-label="Wochenziel: e
 S.auf = ''; S.alle = false; // auf = angetippter Schritt
 const einrichten = (P, HV) => { const o = okxR(), okx = !!(o && o.on && o.t && !o.err), led = !!S.led.t; return [[!srvOn(), 'set', false, 'Server verbinden', 'Damit kommen die Nachrichten auf Telegram.'], [1, 'auto', okx, 'OKX verbinden', 'Dann füllt sich dein Portfolio von selbst. Nur mit Leserecht.'], [1, 'auto', led, 'Ledger eintragen', 'Nur öffentliche Adressen, nie die 24 Wörter.'], [okx || led, 'auto', S.auto.on, 'Bestände übernehmen', 'Liste prüfen und einmal bestätigen.'], [1, 'plan', P.on && P.total > 0, 'Geld aufteilen', 'Wie viel Geld gehört in welchen Topf?'], [1, 'haus', HV.lim > 0 || S.hf.length > 0, 'Haushalt eintragen', 'Einnahmen, feste Kosten und Haushaltsgeld.']].filter(x => x[0]); };
 const satz1 = s => { const m = /^(.{25,}?[.!?])\s+[A-ZÄÖÜ„]/.exec(s || ''); return m ? m[1] : s || ''; };
+// Nur neu zeichnen, was sich geändert hat. Sonst kann ein Tipp ins Leere gehen, wenn im selben Moment neue Kurse kommen
+const zeichne = (id, html) => { const e = $(id); if (e.stand !== html) { e.stand = html; e.innerHTML = html; } };
 function renderStart() {
   const T = S.today; if (!T) return; const now = Date.now(), info = ltInfo(), V = MR.pfView(S.spot, info, now), D = rotData(), I = crashInfo(), P = planNow(V, D), checks = S.trades.map(tradeNow), z = S.zone.BTC;
   const evs = MR.agenda(now - 36e5, now + 864e5), today = new Date(now).toDateString(), hot = evs.filter(e => e.impact === 'hoch' && new Date(e.t).toDateString() === today && e.t > now - 36e5), TH = MR.todoHeute(S.todo, now), HV = MR.hhView(S, now), Z = srvLage(now), W = MR.wochenziel(S.spot, now), mo = W.h === 0, monat = T.method !== 'zone';
@@ -2616,8 +2618,8 @@ function renderStart() {
   const offen = S.ampDone ? L.filter(x => !x.info) : [], n = A.x ? [A.x, ...offen.filter(x => x !== A.x)] : offen; // zuerst der Schritt, den die Ampel meint
   $('stBox').dataset.c = A.c; document.querySelectorAll('#stBox .ag i, #stBox .aw span').forEach(e => e.classList.toggle('on', e.classList.contains(lampe)));
   $('stTitle').textContent = A.w; $('stText').textContent = A.s;
-  $('stSig').innerHTML = (A.sig ? `<div class="szb" style="--n:${A.sig[1]};--ab:${A.sig[2]}" role="img" aria-label="${A.sig[0]} von ${A.sig[1]} Signalen, gekauft wird ab ${A.sig[2]}">${Array.from({ length: A.sig[1] }, (_, i) => `<i${i < A.sig[0] ? ' class="on"' : ''}></i>`).join('')}<span aria-hidden="true">ab hier kaufen</span></div>` : A.fertig && !monat ? woche(W) : '')
-    + (Z && Z.c === 'red' ? `<p class="sv"><a href="#sich" class="c-red">Dein Server ${esc(Z.kurz)}</a></p>` : '') + (S.ampDone ? L.filter(x => x.info).map(x => `<p class="small mute">${esc(x.t)}. ${esc(x.s)}</p>`).join('') : '');
+  zeichne('stSig', (A.sig ? `<div class="szb" style="--n:${A.sig[1]};--ab:${A.sig[2]}" role="img" aria-label="${A.sig[0]} von ${A.sig[1]} Signalen, gekauft wird ab ${A.sig[2]}">${Array.from({ length: A.sig[1] }, (_, i) => `<i${i < A.sig[0] ? ' class="on"' : ''}></i>`).join('')}<span aria-hidden="true">ab hier kaufen</span></div>` : T.done && !monat && A.c === 'yellow' ? woche(W) : '')
+    + (Z && Z.c === 'red' ? `<p class="sv"><a href="#sich" class="c-red">Dein Server ${esc(Z.kurz)}</a></p>` : '') + (S.ampDone ? L.filter(x => x.info).map(x => `<p class="small mute">${esc(x.t)}. ${esc(x.s)}</p>`).join('') : ''));
   // Schritte: der oberste ist offen, die anderen warten als eine Zeile darunter
   const key = x => x.k + (x.id || ''), akt = n.find(x => key(x) === S.auf) || n[0], sicht = S.alle || n.length <= 4 ? n : n.slice(0, 3), viele = x => x.k === 'spot' && x.rows && x.rows.length > 1;
   const titel = x => viele(x) ? `${money0(x.amt)} nachkaufen` : x.k === 'trade' && x.v ? `${x.n}: Stop ${x.act === 'set' ? 'bei' : 'auf'} ${usdPx(x.v)} ${x.act === 'set' ? 'setzen' : 'nachziehen'}` : x.k === 'cash' ? 'Trag ein, wie viel Geld du zum Nachkaufen hast' : x.t, text = x => x.k === 'spot' && T.ohne ? x.auch.length ? satz1(x.s) : '' : x.k === 'spot' && A.c !== 'green' ? satz1(x.s).replace('Boden-', '') : x.k === 'cash' ? 'Dann rechnet die App den Betrag für dich aus.' : x.k === 'spot' && A.c === 'green' ? '' : satz1(x.s);
@@ -2625,13 +2627,13 @@ function renderStart() {
   const act = x => x.k === 'task' ? btn(did('task', x), 'Erledigt') + (TH.mehr ? link('todo', `Noch ${TH.mehr} weitere`) : '') : x.k === 'spot' ? btn('data-do="spot"', 'Ich habe gekauft') + link('spot', 'Warum?') : x.k === 'cash' ? link('pf', 'Betrag eintragen', 1) : x.k === 'rot' ? btn('data-do="rot"', D.M.start ? 'Ich habe aufgeteilt' : 'Ich habe umgeschichtet') + link('rotation', 'Warum?') : x.k === 'plan' ? btn('data-do="plan"', 'So übernehmen') + link('plan', 'Ansehen') : x.k === 'bal' ? btn('data-do="bal"', 'Ich habe ausgeglichen') + link('plan', 'Ansehen') : x.k === 'crash' ? link('crash', 'Crash-Plan öffnen', 1) : x.k === 'sell' ? btn(`${did('sell', x)} data-f="${x.f}"`, 'Ich habe verkauft') + link('pf', 'Warum?')
     : x.k === 'trade' ? (x.v ? btn(`${did('stop', x)} data-v="${x.v}"`, 'Stop ist gesetzt') : '') + (['stopped', 'close', 'touched', 'target', 'risk'].includes(x.act) ? btn(did('close', x), 'Trade ist zu') : '') + (['touched', 'target', 'wait'].includes(x.act) ? `<button type="button" class="lnk" ${did('open', x)}>Ist noch offen</button>` : '') + link('trades', 'Ansehen') : '';
   const Q = einrichten(P, HV), warten = srvOn() && !S.pulled, aus = !!store.get('einAus', 0), dran = warten || aus ? null : Q.find(x => !x[2]);
-  $('stDo').innerHTML = sicht.map((x, i) => x === akt ? `<li class="an ${x.c}" data-n="${n.length > 1 ? i + 1 : ''}"><h3>${esc(titel(x))}</h3>${text(x) ? `<p>${esc(text(x))}</p>` : ''}${viele(x) ? `<dl class="po">${x.rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(money0(b))}</dd></div>`).join('')}</dl>` : ''}${x.li ? `<ul>${x.li.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}<div class="sb">${act(x)}</div>${x.k === 'spot' && !monat ? woche(W, 1) : ''}</li>` : `<li class="${x.c}" data-n="${i + 1}"><button type="button" class="zu" data-auf="${esc(key(x))}">${esc(titel(x))}<span aria-hidden="true">›</span></button></li>`).join('')
+  zeichne('stDo', sicht.map((x, i) => x === akt ? `<li class="an ${x.c}" data-n="${n.length > 1 ? i + 1 : ''}"><h3>${esc(titel(x))}</h3>${text(x) ? `<p>${esc(text(x))}</p>` : ''}${viele(x) ? `<dl class="po">${x.rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(money0(b))}</dd></div>`).join('')}</dl>` : ''}${x.li ? `<ul>${x.li.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}<div class="sb">${act(x)}</div>${x.k === 'spot' && !monat ? woche(W, 1) : ''}</li>` : `<li class="${x.c}" data-n="${i + 1}"><button type="button" class="zu" data-auf="${esc(key(x))}">${esc(titel(x))}<span aria-hidden="true">›</span></button></li>`).join('')
     + (sicht.length < n.length ? `<li data-n="+"><button type="button" class="zu" data-auf="*">Noch ${n.length - sicht.length} weitere<span aria-hidden="true">›</span></button></li>` : '')
-    + (S.ampDone && !n.length && dran ? `<li class="ru" data-n=""><h3>Wenn du Zeit hast: ${esc(dran[3])}</h3><p>${esc(dran[4])}</p><div class="sb">${link(dran[1], 'Schritt für Schritt', 1)}</div></li>` : '');
+    + (S.ampDone && !n.length && dran ? `<li class="ru" data-n=""><h3>Wenn du Zeit hast: ${esc(dran[3])}</h3><p>${esc(dran[4])}</p><div class="sb">${link(dran[1], 'Schritt für Schritt', 1)}</div></li>` : ''));
   renderBereiche({ now, T, V, D, I, P, z, HV, Z, checks, monat });
   // Einmal einrichten: ganze Liste bei „Mehr“
   const fertig = Q.filter(x => x[2]).length, box = $('stEin'); box.hidden = warten || fertig === Q.length || aus;
-  if (!box.hidden) box.innerHTML = `<div class="hd"><b>Einmal einrichten</b><span class="small mute">${fertig} von ${Q.length} erledigt</span></div><ol>${Q.map(([, to, ok, t, s]) => `<li class="${ok ? 'ok' : ''}"><a href="#${to}"><i aria-hidden="true">${ok ? '✓' : ''}</i><span><b>${t}</b>${ok ? '<span class="sr"> erledigt</span>' : `<small>${s}</small>`}</span><span class="mute" aria-hidden="true">›</span></a></li>`).join('')}</ol><button type="button" class="lnk" id="stEinX">Ausblenden</button>`;
+  if (!box.hidden) zeichne('stEin', `<div class="hd"><b>Einmal einrichten</b><span class="small mute">${fertig} von ${Q.length} erledigt</span></div><ol>${Q.map(([, to, ok, t, s]) => `<li class="${ok ? 'ok' : ''}"><a href="#${to}"><i aria-hidden="true">${ok ? '✓' : ''}</i><span><b>${t}</b>${ok ? '<span class="sr"> erledigt</span>' : `<small>${s}</small>`}</span><span class="mute" aria-hidden="true">›</span></a></li>`).join('')}</ol><button type="button" class="lnk" id="stEinX">Ausblenden</button>`);
 }
 // Listen für „Geld“, „Trades“ und „Mehr“: jede Seite mit einem Satz zum Stand. Ein Punkt davor heißt: Hier ist etwas zu tun
 function renderBereiche({ now, T, V, D, I, P, z, HV, Z, checks, monat }) {
@@ -2656,7 +2658,7 @@ function renderBereiche({ now, T, V, D, I, P, z, HV, Z, checks, monat }) {
       ['sich', 'Sicherung', ...(Z ? [Z.c === 'green' ? 'Jede Nacht, alles läuft' : Z.t, Z.c === 'green' ? '' : Z.c] : ['Nur auf diesem Gerät'])], ['set', 'Einstellungen', 'Anzeige, Telegram und Server'],
       ...PAGES.filter(p => p[3] && S.view === 'pro').map(p => [p[0], p[2], 'Für Profis'])] };
   const pfeil = '<svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 7 7-7 7"/></svg>';
-  for (const [id, R] of Object.entries(L)) $(id).innerHTML = R.map(([to, n, t, c]) => `<li><a href="#${to}"><b>${c ? `<i class="${c}"></i>` : ''}${n}</b><small>${esc(t)}</small>${pfeil}</a></li>`).join('');
+  for (const [id, R] of Object.entries(L)) zeichne(id, R.map(([to, n, t, c]) => `<li><a href="#${to}"><b>${c ? `<i class="${c}"></i>` : ''}${n}</b><small>${esc(t)}</small>${pfeil}</a></li>`).join(''));
   $('stPlan').innerHTML = P.on && P.total > 0 ? `<div class="rob" style="margin-top:16px" role="img" aria-label="${esc(P.rows.map(x => `${x.name} ${Math.round(x.share * 100)} %`).join(', '))}">${potBar(P.rows, x => x.share)}</div><p class="small" style="margin:6px 0 0"><b>${esc(money0(P.sum))}</b> in ${P.rows.filter(x => x.ist > 0).length} Töpfen. Im schlimmsten Fall wären davon rund ${esc(money0(P.worst))} weg (${Math.round(P.worstPct * 100)} %).</p>` : '';
 }
 $('stEin').addEventListener('click', e => { if (e.target.id === 'stEinX') { store.set('einAus', 1); $('stEin').hidden = true; } });
