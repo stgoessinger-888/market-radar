@@ -4,7 +4,7 @@ Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun 
 
 | Bereich | Seiten |
 |---|---|
-| **Heute** | Ampel, Liste „Das machst du heute“ (mit „Erledigt“), alles im Blick, nächste Termine |
+| **Heute** | Ampel, Liste „Das machst du heute“ (mit „Erledigt“), „Einmal einrichten“ (was noch fehlt), alles im Blick, nächste Termine |
 | **Geld** | Aufteilung, Portfolio, Nachkaufen, Rotation, Crash, Zinsen |
 | **Trades** | Offene Trades, Tagebuch, Bot, Alarme |
 | **Markt** | Ausblick, Signale; in der Ansicht „Profi“ auch Trading-Score, Protokoll, Backtest, Labor, Umfeld |
