@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.29">
+<meta name="mr-version" content="2026-12-24.30">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1004,7 +1004,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.29"></script>
+<script src="logic.js?v=2026-12-24.30"></script>
 
 <script>
 {
@@ -2288,7 +2288,7 @@ function renderOut() {
   const rows = SHOW.map(a => [a, S.out[a.sym]]).filter(x => x[1]);
   $('fcList').innerHTML = rows.length ? rows.map(([a, O]) => { const K = x => MR.kurz(x, O.price), w = O.hi7 - O.lo7, pos = v => Math.max(0, Math.min(100, (v - O.lo7) / w * 100)).toFixed(1); return `<div class="fcr"><div><b>${esc(a.name)}</b> <span class="mute">${K(O.price)} $</span></div><div class="fcb" role="img" aria-label="Bereich bis morgen ${K(O.lo)} bis ${K(O.hi)} Dollar"><i style="left:${pos(O.lo)}%;right:${(100 - pos(O.hi)).toFixed(1)}%"></i><u style="left:${pos(O.price)}%"></u></div><div class="rg">${K(O.lo)} bis ${K(O.hi)} $<div class="small mute" style="font-weight:400">7 Tage: ${K(O.lo7)} bis ${K(O.hi7)} $</div></div></div>`; }).join('') : `<p class="mute">${S.ampDone ? 'Die Tageskurse sind gerade nicht erreichbar.' : 'Tageskurse werden geladen …'}</p>`;
   const A = S.amp.BTC, up = A && A.live && MR.UP_NEXT[A.live.verdict.code];
-  $('fcDir').innerHTML = up ? `<b>Richtung: ${up[0] > 53 ? 'leicht aufwärts' : up[0] < 47 ? 'leicht abwärts' : 'offen'}.</b> Die Ampel für Bitcoin steht auf „${esc(A.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.` : '';
+  $('fcDir').innerHTML = up ? `<b>Richtung: ${up[0] > 53 ? 'leicht aufwärts' : up[0] < 47 ? 'leicht abwärts' : 'offen'}.</b> Kurzfristig, also fürs Trading, steht die Ampel für Bitcoin auf „${esc(A.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.` : '';
   const hV = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hour: '2-digit', hour12: false }).format(new Date()), late = hV >= 18;
   $('fcDay').innerHTML = `<b>Üblicher Verlauf ${late ? 'morgen' : 'heute'}:</b> ${esc(MR.dayPlan(Date.now() + (late ? 864e5 : 0)).text)}`;
   const now = Date.now(), ago = t => { const m = Math.max(1, Math.round((now - t) / 6e4)); return m < 60 ? `vor ${m} Min.` : `vor ${Math.round(m / 60)} Std.`; }, ev = MR.agenda(now, now + 9 * 864e5), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now), D = e => new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }) + (e.day ? '' : ', ' + timeStr(e.t) + ' Uhr');
@@ -2565,7 +2565,7 @@ function renderStart() {
   const L = S.L = MR.todayList({ spot: S.ampDone ? T : null, zone: z, checks, rot: D.wait ? null : D.M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, crash: srvOn() && !S.pulled ? null : I.X, ev: hot.map(e => ({ t: `${timeStr(e.t)} Uhr: ${e.name}`, s: 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' })), m: money0, tasks: TH.L }), H = S.ampDone ? MR.todayHead(L) : { c: 'grey', t: 'Wird berechnet …' };
   document.querySelectorAll('#stBox .tl i').forEach(i => i.classList.toggle('on', i.classList.contains({ green: 'g', yellow: 'y', red: 'r' }[H.c])));
   $('stDate').textContent = 'Das machst du heute · ' + new Date(now).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }); $('stTitle').textContent = H.t; $('stTitle').className = 'c-' + H.c;
-  $('stText').textContent = !S.ampDone ? 'Kurse werden geladen.' : H.n ? `${H.n > 1 ? `${H.n} Sachen für heute, das Wichtigste zuerst. ` : ''}Mehr ist heute nicht nötig.` : 'Alle Regeln sind erfüllt. Die App meldet sich auf Telegram, wenn sich das ändert.';
+  $('stText').textContent = !S.ampDone ? 'Kurse werden geladen.' : H.n ? `${H.n > 1 ? 'Das Wichtigste steht oben. ' : ''}Mehr ist heute nicht nötig.` : 'Alle Regeln sind erfüllt. Die App meldet sich auf Telegram, wenn sich das ändert.';
   const link = (to, t) => `<a class="bt" href="#${to}">${t}</a>`, btn = (d, t, p = 1) => `<button type="button"${p ? ' class="btnp"' : ''} ${d}>${t}</button>`;
   const act = x => x.k === 'task' ? btn(`data-do="task" data-id="${esc(x.id)}"`, 'Erledigt') + link('todo', TH.mehr ? `Noch ${TH.mehr} weitere` : 'Alle Aufgaben') : x.k === 'spot' ? btn('data-do="spot"', 'Erledigt: gekauft') + link('spot', 'Warum?') : x.k === 'cash' ? link('pf', 'Betrag eintragen') : x.k === 'rot' ? btn('data-do="rot"', D.M.start ? 'Erledigt: aufgeteilt' : 'Erledigt: umgeschichtet') + link('rotation', 'Ansehen') : x.k === 'plan' ? btn('data-do="plan"', 'Übernehmen') + link('plan', 'Ansehen') : x.k === 'bal' ? btn('data-do="bal"', 'Erledigt: ausgeglichen') + link('plan', 'Ansehen') : x.k === 'crash' ? link('crash', 'Was tun?') : x.k === 'sell' ? btn(`data-do="sell" data-id="${esc(x.id)}" data-f="${x.f}"`, 'Erledigt: verkauft') + link('pf', 'Ansehen')
     : x.k === 'trade' ? (x.v ? btn(`data-do="stop" data-id="${esc(x.id)}" data-v="${x.v}"`, `Stop ${esc(usdPx(x.v))} übernehmen`) : '') + (['stopped', 'close', 'touched', 'target', 'risk'].includes(x.act) ? btn(`data-do="close" data-id="${esc(x.id)}"`, 'Geschlossen') : '') + (['touched', 'target', 'wait'].includes(x.act) ? btn(`data-do="open" data-id="${esc(x.id)}"`, 'Ist noch offen', 0) : '') + link('trades', 'Ansehen') : '';

@@ -1,17 +1,34 @@
 # Market Radar
 
-Persönliche Marktübersicht für Krypto und Gold. Ansicht „Einfach“: Bitcoin-Kaufzone („heute nachkaufen?“), offene Trades mit Stop-Vorschlägen, Geld-Rotation zwischen Bitcoin, Gold, Aktien und USDC mit einem kleinen Chancen-Topf für starke Altcoins, Ausblick bis morgen, Kaufkurse für einen Flash Crash, ein Trading-Bot mit Spielgeld (die 10 größten Coins, Gold, Aktien), Signale mit rund 20 Indikatoren je Wert, Portfolio und Plan.
-Ansicht „Profi“: Trading-Score, Indikatoren über mehrere Zeitrahmen, Fear & Greed, US-Wirtschaftskalender, Nachrichten, Trade-Planer, Backtest und Strategie-Labor.
+Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun ist, und ein kleiner Server schickt es per Telegram. Bedient wird sie über fünf Bereiche unten am Bildschirm:
+
+| Bereich | Seiten |
+|---|---|
+| **Heute** | Ampel, Liste „Das machst du heute“ (mit „Erledigt“), alles im Blick, nächste Termine |
+| **Geld** | Aufteilung, Portfolio, Nachkaufen, Rotation, Crash, Zinsen |
+| **Trades** | Offene Trades, Tagebuch, Bot, Alarme |
+| **Markt** | Ausblick, Signale; in der Ansicht „Profi“ auch Trading-Score, Protokoll, Backtest, Labor, Umfeld |
+| **Mehr** | Haushalt, Aufgaben, OKX und Ledger, Sicherung, Einstellungen |
 
 Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge gibt nichts in diesem Projekt auf. Die Entscheidung triffst du selbst.
 
-- Läuft komplett im Browser, ohne API-Schlüssel und ohne Konto bei einer Börse.
-- Datenquellen: Binance (öffentliche Marktdaten), Kraken (Ersatz auf dem Server), Coin Metrics Community API (MVRV, Miner-Einnahmen), FRED (S&P 500 und Wirtschaftsdaten, über den Server), alternative.me, CoinGecko, RSS-Feeds über rss2json.
-- Persönliche Einstellungen (Watchlist, offene Trades, Konto) bleiben im Browser des jeweiligen Geräts und, falls verbunden, auf dem eigenen Server.
+- Die App läuft im Browser, ohne Anmeldung. Mit dem eigenen Server kommen Telegram, Abgleich zwischen Geräten, Alarme, Bot und Sicherung dazu.
+- Persönliche Einstellungen bleiben im Browser des jeweiligen Geräts und, falls verbunden, auf dem eigenen Server. In diesem öffentlichen Projekt steht nichts davon.
+
+## Datenquellen
+- **Kurse:** Binance (App), Kraken und Coinbase (Server), OKX (Öl-Kontrakt), CoinGecko, Coin Metrics Community API (MVRV, Miner-Einnahmen).
+- **Wirtschaft (Server):** 10-Jahres-Zinsen vom US-Finanzministerium, Leitzins von der Notenbank von New York, Inflation vom US-Arbeitsministerium (Schnittstelle, sonst Pressemeldung), Dollar-Index aus den Wechselkursen von Kraken berechnet, S&P 500 und Nasdaq 100 von Kraken. FRED wird zuerst gefragt, antwortet Cloudflare aber meist nicht (HTTP 520). Veraltete Werte werden weggelassen statt gezeigt.
+- **Stimmung und Nachrichten:** alternative.me, RSS-Feeds über rss2json.
+- **Zinsangebote:** feste Liste in `logic.js` (`ZINS`) mit Datum, alle paar Monate von Hand erneuern.
 
 ## Regeln
 - **Kaufzone (Spot):** sechs Boden-Signale für Bitcoin (AHR999 < 0,45, MVRV < 1, Puell < 0,5, Mayer < 0,8, höchstens 10 % über der 200-Wochen-Linie, Wochen-RSI < 35), gekauft wird ab drei, höchstens einmal pro Woche. Altcoins: drei Kurs-Signale, ab zwei. Überhitzt ab zwei Hoch-Signalen: 10 % Teilgewinn, höchstens einmal pro Woche.
 - **Trading-Bot (Spielgeld):** nur Long, kein Hebel, drei Bausteine. Coins: die 10 größten nach Marktwert und Umsatz (Liste in `logic.js`, `TRADE`, alle paar Monate erneuern). Kauf, wenn der Tag über dem höchsten Schluss der 55 Tage davor und über der 200-Tage-Linie schließt und Bitcoin über seiner 200-Tage-Linie liegt. Risiko 0,5, 1 oder 2 % je Trade, höchstens 25 % (Mutig 33 %) je Coin, höchstens 5 gleichzeitig. Stop 3× ATR, wandert mit dem höchsten Schluss, Verkauf auch unter dem tiefsten Schluss der 20 Tage davor. Gold und Aktien (S&P 500): Montag mit dem Wochenschluss, über der 200-Tage-Linie je 25 % (Vorsichtig 15 %) des Kontos, darunter verkauft. Abgezogen werden je Kauf und Verkauf die eingestellte Gebühr (Standard 0,4 %) und 0,1 % Kursunterschied. Geprüft wird kurz nach 1 Uhr (Wien), Stand mit `/bot`. Erst nach 90 Tagen, 10 beendeten Trades, Gewinn nach Gebühren und einem Rückgang wie im Test ist die Regel in der App als bestätigt markiert.
+- **Plan für das ganze Geld:** fünf Töpfe (Langfristig, Rotation, Trading, Crash-Kasse, Bargeld) mit festen Anteilen: Vorsichtig 10/35/15/10/30, Ausgewogen 25/35/15/10/15, Mutig 45/30/15/5/5 %. Neues Geld füllt zuerst den Topf, der am weitesten zurückliegt, ausgeglichen wird einmal im Jahr. Je Trade höchstens 2 % vom Trading-Konto.
+- **Trade-Tagebuch:** Jeder beendete Trade wird mit Ergebnis nach Gebühren, R-Vielfachem, Grund und Notiz abgelegt. Sonntags kommt der Wochenrückblick: was gut war, was Geld gekostet hat, ob Regeln gebrochen wurden.
+- **Haushalt:** Haushaltsgeld pro Monat, Ausgaben und Einnahmen nach Kategorie, feste Buchungen, Sparziel. Der erste Monat zählt anteilig ab dem Starttag.
+- **Aufgaben:** einmalig oder wiederkehrend, mit Datum. Fällige stehen im Daily Update mit einem Knopf zum Abhaken.
+- **Echtes Geld für den Bot:** gesperrt. Voraussetzung sind 90 Tage Laufzeit, 10 abgeschlossene Trades, ein Plus nach Gebühren und ein kleiner größter Rückgang (`botReady`). Sind alle vier Punkte erfüllt, kommt eine Telegram-Nachricht. Code für echte Aufträge gibt es nicht.
 - **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram.
 - **Abend-Update:** jeden Tag (Standard 21 Uhr Wien) per Telegram: Check der offenen Trades, Ausblick bis zum nächsten Abend, Termine, Regeln, Nachrichten und die Kontrolle der letzten Prognose. Mit `/ausblick` kommt es sofort.
 - **Ausblick:** Bereich, in dem der Kurs mit rund 80 % Wahrscheinlichkeit bleibt (nächste 24 Stunden und 7 Tage), aus den Tagesspannen der letzten 1, 5, 22 und 90 Tage und dem Wochentag. Kein Kursziel, weil sich die Richtung des nächsten Tages nicht vorhersagen ließ.
@@ -40,12 +57,33 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 
 Die Tests dazu liegen in `tests/research` (Tageskurse von Coin Metrics, github.com/coinmetrics/data, als CSV nach `tests/research/data` legen und in `tests/research` mit `node` starten; für die Tests zu Ausblick und Trades `btc_1h.csv` und `btc_1d.csv` mit Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen aus den Minutendaten von github.com/ff137/bitstamp-btcusd-minute-data). Vergangene Ergebnisse sind keine Garantie.
 
+## Telegram als Fernbedienung
+Der Server antwortet sofort (Webhook) und nur dem eigenen Chat. Befehle: `/heute`, `/trades`, `/alarm`, `/geld`, `/haushalt`, `/aufgaben`, `/ausblick`, `/rotation`, `/crash`, `/bot`, `/woche`, `/sicherung`, `/status`, `/hilfe`. Dazu versteht er kurze Sätze:
+
+- `Alarm BTC 45000`, `Alarm Gold über 4200`
+- `Gekauft 0,01 BTC bei 47000`, `Gold geschlossen bei 3650`
+- `12,50 Essen`, `Ausgabe 45 Tanken gestern`, `Einnahme 500 Verkauf`
+- `Aufgabe Müll rausbringen jeden Montag`, `Erinnere mich morgen an den Zahnarzt`
+
+Unter den Meldungen sind Knöpfe zum Bestätigen. Jede Änderung lässt sich mit „Rückgängig“ zurücknehmen.
+
+## OKX und Ledger
+- **OKX:** nur lesen. Der Server holt einmal pro Stunde die Bestände, auf Knopfdruck auch sofort. Den Zugang (Berechtigung „Lesen“, kein Handel, keine Auszahlung) legst du bei OKX selbst an und trägst ihn nur bei Cloudflare ein.
+- **Ledger:** über öffentliche Adressen oder den öffentlichen Schlüssel eines Kontos (xpub), abgefragt direkt im Browser (`wallet.js`). Die 24 Wörter werden nie gebraucht. Wer sie irgendwo eintippt, verliert seine Coins.
+
+## Wenn etwas ausfällt
+- Der Minuten-Lauf merkt, wenn der große 15-Minuten-Lauf ausbleibt, und meldet das per Telegram.
+- Von außen ruft GitHub zweimal pro Stunde `/health` an (`.github/workflows/wache.yml`). Antwortet der Server nicht, entsteht hier ein Issue und GitHub schickt eine E-Mail. Läuft er wieder, schließt sich das Issue von selbst.
+- Jede Nacht wird eine Kopie aller Einstellungen angelegt (35 Tage, Monatserster 400 Tage), sonntags kommt sie als Datei per Telegram. Zurückspielen geht auf der Seite „Sicherung“.
+
 ## Aufbau
 - `index.html` – Oberfläche der App
 - `logic.js` – Rechenlogik: Indikatoren, Score, Strategie-Regeln, Entscheidungen, Signal-Protokoll, Backtest, Strategie-Labor sowie Spot & Langfristig (Trendregel mit 10-Monats-Linie, Monatsplan, Langfrist-Test)
+- `wallet.js` – leitet aus einem öffentlichen Schlüssel die Adressen eines Ledger-Kontos ab
 - `metals.js` – Monatswerte von Gold und Silber seit 1960 (Weltbank, Commodity Price Data „Pink Sheet“, CC BY 4.0)
-- `worker/` – Server bei Cloudflare: prüft alle 15 Minuten den Markt und jede Minute auf einen Flash Crash, führt das Signal-Protokoll, sendet Telegram-Hinweise und gleicht Einstellungen zwischen Geräten ab
-- `tests/` – Tests der Rechenlogik (`node tests/test_logic.js .`) und des Servers (`node --import ./tests/register.mjs tests/test_worker.mjs "$PWD"`)
+- `worker/` – Server bei Cloudflare: prüft alle 15 Minuten den Markt und jede Minute auf einen Flash Crash und Kurs-Alarme, führt Signal-Protokoll und Bot, sendet und versteht Telegram-Nachrichten, sichert die Daten und gleicht Einstellungen zwischen Geräten ab. `/health` sagt, ob alles läuft, `/widget` liefert öffentliche Marktdaten für das Handy-Widget
+- `.github/workflows/wache.yml` – Ausfall-Wache von außen
+- `tests/` – Tests der Rechenlogik (`node tests/test_logic.js .`), des Servers (`node --import ./tests/register.mjs tests/test_worker.mjs "$PWD"`) und der Ledger-Adressen (`node tests/test_wallet.mjs`)
 
 ## Geheimnisse
-Schlüssel gehören nie in dieses (öffentliche) Projekt. `SYNC_KEY` und `TELEGRAM_TOKEN` werden nur bei Cloudflare unter „Variablen und Geheimnisse“ des Workers eingetragen.
+Schlüssel gehören nie in dieses (öffentliche) Projekt. `SYNC_KEY`, `TELEGRAM_TOKEN` und, falls gewünscht, `OKX_KEY`, `OKX_SECRET`, `OKX_PASS` werden nur bei Cloudflare unter „Variablen und Geheimnisse“ des Workers eingetragen. Sie gehören auch in keinen Chat und auf keinen Screenshot.

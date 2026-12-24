@@ -1995,7 +1995,7 @@ const MR = (() => {
   }
   // „Aufgabe Müll rausbringen jeden Montag“, „Erinnere mich morgen an die Steuer“
   function liesAufgabe(text, now) {
-    const m = /^(?:neue\s+)?(?:aufgabe|todo|to-do|erinnere? mich(?: bitte)?(?: daran)?|merk(?:e)? dir)(?=[\s:,]|$)[\s:,]*/i.exec(String(text || '').trim()), q = liesDatum(m ? String(text).trim().slice(m[0].length) : text, now), n = q.rest.replace(/^(?:daran,?|an|dass ich|zu)\s+/i, ''); return n ? { n: (n[0].toUpperCase() + n.slice(1)).slice(0, 120), d: q.d, r: q.r, pre: !!m } : null;
+    const m = /^(?:neue\s+)?(?:aufgabe|todo|to-do|erinnere? mich(?: bitte)?(?: daran)?|merk(?:e)? dir)(?=[\s:,]|$)[\s:,]*/i.exec(String(text || '').trim()), q = liesDatum(m ? String(text).trim().slice(m[0].length) : text, now), n = q.rest.replace(/^(?:daran,?|dass ich|zu)\s+/i, '').replace(/^an\s+(?:(?:den|die|das|dem|der)\s+)?/i, ''); return n ? { n: (n[0].toUpperCase() + n.slice(1)).slice(0, 120), d: q.d, r: q.r, pre: !!m } : null;
   }
 
   // ---------- Umfeld: Zinsen, Inflation, Dollar, Öl ----------

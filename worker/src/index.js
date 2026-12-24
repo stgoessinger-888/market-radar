@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.28';
+const VERSION = '2026-12-24.29';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -741,7 +741,7 @@ function eveText(o) {
   const b = O.BTC, a = A.BTC;
   if (b) {
     const up = a && MR.UP_NEXT[a.live.verdict.code];
-    if (up) L.push(`Richtung: ${up[0] >= 47 && up[0] <= 53 ? 'offen' : up[0] > 53 ? 'leicht aufwärts' : 'leicht abwärts'}. Die Ampel für Bitcoin steht auf „${esc(a.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.`);
+    if (up) L.push(`Richtung: ${up[0] >= 47 && up[0] <= 53 ? 'offen' : up[0] > 53 ? 'leicht aufwärts' : 'leicht abwärts'}. Kurzfristig, also fürs Trading, steht die Ampel für Bitcoin auf „${esc(a.live.verdict.label)}“. An solchen Tagen stand Bitcoin am nächsten Tag in ${up[0]} von 100 Fällen höher, das ist fast ein Münzwurf.`);
     L.push(`Üblicher Verlauf: ${esc(MR.dayPlan(tom).text)}`);
     L.push(`Unter ${K(b.lo, b.price)} $ wäre der Tag ungewöhnlich schwach, über ${K(b.hi, b.price)} $ ungewöhnlich stark. Dann nicht hinterherlaufen und Stops stehen lassen.`);
     L.push(`In 7 Tagen (80 %): Bitcoin zwischen ${K(b.lo7, b.price)} und ${K(b.hi7, b.price)} $.`);
