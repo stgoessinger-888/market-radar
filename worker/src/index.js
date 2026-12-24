@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.25';
+const VERSION = '2026-12-24.26';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -200,13 +200,25 @@ async function leitzins(B) {
   const L = (await B.json('https://markets.newyorkfed.org/api/rates/unsecured/effr/last/120.json', {}, 12000)).refRates.map(x => ({ d: x.effectiveDate, v: +x.percentRate, lo: +x.targetRateFrom, hi: +x.targetRateTo })).filter(x => x.v >= 0 && x.hi > 0).sort((a, b) => a.d < b.d ? 1 : -1), i = L.findIndex(x => x.hi !== L[0].hi);
   return { ...reihe(L), lo: L[0].lo, hi: L[0].hi, ...(i > 0 ? { since: L[i - 1].d, was: L[i].hi } : {}), src: 'Notenbank von New York' };
 }
-// US-Arbeitsministerium (BLS): Verbraucherpreise gegen den gleichen Monat im Vorjahr. Ohne Schlüssel sind dort nur wenige Abfragen am Tag erlaubt, dann hilft die Kopie bei DBnomics
-async function inflation(B) {
-  let L, src = 'US-Arbeitsministerium'; try {
-    const j = await B.json('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', {}, 12000); if (j.status !== 'REQUEST_SUCCEEDED') throw new Error('Tageslimit'); L = j.Results.series[0].data.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period)).map(x => ({ d: `${x.year}-${x.period.slice(1)}`, v: +x.value }));
-  } catch (e) { const s = (await B.json('https://api.db.nomics.world/v22/series/BLS/cu/CUUR0000SA0?observations=1', {}, 12000)).series.docs[0]; L = s.period.map((d, i) => ({ d, v: +s.value[i] })).slice(-40); src = 'US-Arbeitsministerium über DBnomics'; }
-  L = L.filter(x => x.v > 0).sort((a, b) => a.d < b.d ? 1 : -1); const M = new Map(L.map(x => [x.d, x.v])), Y = L.map(x => ({ d: x.d, v: (x.v / M.get(`${x.d.slice(0, 4) - 1}${x.d.slice(4)}`) - 1) * 100 })).filter(x => isFinite(x.v)); if (!Y.length) throw new Error('kein Vorjahreswert');
-  return { v: +Y[0].v.toFixed(2), d: Y[0].d, chg: Y[1] ? +(Math.round(Y[0].v * 10) / 10 - Math.round(Y[1].v * 10) / 10).toFixed(1) : null, src };
+// Verbraucherpreise USA (CPI-U). Amtliche Indexstände als Grundlage für den Vergleich mit dem Vorjahr, neue kommen dazu. Oktober 2025 fehlt: Wegen des Stillstands der Behörden wurde nicht erhoben
+const CPI0 = { '2025-09': 324.8, '2025-11': 324.122, '2025-12': 324.054, '2026-01': 325.252, '2026-02': 326.785, '2026-03': 330.213, '2026-04': 333.02, '2026-05': 335.123, '2026-06': 333.952, '2026-07': 333.918, '2026-08': 334.98, '2026-09': 336.94 };
+const monat = (m, k) => tagS(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+// Letzte Veröffentlichung vor now. Sie enthält den Monat davor
+const cpiTag = now => [{ t: Date.UTC(2026, 11, 10, 13, 30) }, ...MR.events().filter(e => e.type === 'cpi')].filter(e => e.t < now - 5 * 6e4 && now - e.t < 50 * 864e5).pop() || null;
+const cpiSoll = now => { const e = cpiTag(now), D = tagS(now); return e ? monat(tagS(e.t).slice(0, 7), -1) : monat(D.slice(0, 7), +D.slice(8) >= 16 ? -1 : -2); };
+// Das Finanzministerium veröffentlicht am selben Tag Tageswerte für inflationsgeschützte Anleihen. Der Erste des Monats entspricht dem vorletzten, das Monatsende nähert sich dem letzten Indexstand.
+// Jeder Tageswert steht bei jeder Anleihe einmal, daran sind sie zu erkennen
+function tipsCpi(x) {
+  const N = new Map(); for (const m of x.matchAll(/(^|[^\d.])(\d{3}\.\d{5})(?!\d)/g)) N.set(m[2], (N.get(m[2]) || 0) + 1); const max = Math.max(0, ...N.values()), T = [...N].filter(([, n]) => n >= max * 0.8).map(([v]) => +v), n = T.length;
+  if (max < 3 || n < 28 || n > 31) throw new Error('Datei anders als erwartet'); return [T[0], T[0] + (T[n - 1] - T[0]) * n / (n - 1)];
+}
+async function cpiTask(B, now, alt) {
+  const k = { ...CPI0, ...(alt && alt.k) }, bad = []; let src = null, neu = null;
+  try { const j = await B.json('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', {}, 12000); if (j.status !== 'REQUEST_SUCCEEDED') throw new Error('Tageslimit'); neu = Object.fromEntries(j.Results.series[0].data.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period) && +x.value > 0).map(x => [`${x.year}-${x.period.slice(1)}`, +x.value])); src = 'US-Arbeitsministerium'; } catch (e) { bad.push('BLS ' + e.message); }
+  const e = cpiTag(now), tag = e && tagS(e.t), M = tag && tag.slice(0, 7);
+  if (!neu && e) for (const u of [`https://www.treasurydirect.gov/xml/CPI_${tag.replace(/-/g, '')}.xml`, `https://www.treasurydirect.gov/instit/annceresult/tipscpi/${tag.slice(0, 4)}/CPI_${tag.replace(/-/g, '')}.xml`]) try { const [a, b] = tipsCpi(await B.text(u, {}, 12000)); neu = { [monat(M, -2)]: +a.toFixed(3), [monat(M, -1)]: +b.toFixed(3) }; src = 'US-Finanzministerium'; break; } catch (e2) { bad.push('TreasuryDirect ' + e2.message); }
+  if (!neu) throw new Error(bad.join(', ')); Object.assign(k, neu); const Y = Object.keys(k).sort().reverse().map(m => ({ d: m, v: (k[m] / k[monat(m, -12)] - 1) * 100 })).filter(x => isFinite(x.v)), r1 = v => Math.round(v * 10) / 10; if (!Y.length || !(Y[0].v > -6 && Y[0].v < 25)) throw new Error('kein Vergleich mit dem Vorjahr möglich');
+  return { ...FRED.find(f => f.id === 'CPIAUCSL'), v: +Y[0].v.toFixed(2), d: Y[0].d, chg: Y[1] ? +(r1(Y[0].v) - r1(Y[1].v)).toFixed(1) : null, src, q: now, k: Object.fromEntries(Object.entries(k).filter(([m]) => m >= monat(Y[0].d, -14))) };
 }
 // Dollar-Index nach der Formel der Börse ICE, aus den Wechselkursen bei Kraken. Die Schwedische Krone (4 % Gewicht) gibt es dort nicht, sie zählt mit 11 Kronen je Euro
 const DXY = [['EURUSD', -0.576], ['USDJPY', 0.136], ['GBPUSD', -0.119], ['USDCAD', 0.091], ['USDCHF', 0.036]];
@@ -219,13 +231,13 @@ async function oel(B) {
   let err; for (const h of ['www.okx.com', 'eea.okx.com']) try { const j = await B.json(`https://${h}/api/v5/market/candles?instId=CL-USDT-SWAP&bar=1Dutc&limit=40`, {}, 8000); if (String(j.code) !== '0' || !(j.data || []).length) throw new Error('OKX meldet ' + j.code); return { ...reihe(j.data.map(r => ({ d: tagS(+r[0]), v: +r[4] })).sort((a, b) => a.d < b.d ? 1 : -1), true), src: 'OKX' }; } catch (e) { err = e; }
   throw err;
 }
-const QUELLE = { DGS10: zins10, DFF: leitzins, CPIAUCSL: inflation, DTWEXBGS: dollar, DCOILWTICO: oel }, MOEGLICH = { DGS10: [-2, 20], DFF: [-1, 20], CPIAUCSL: [-6, 25], DTWEXBGS: [60, 170], DCOILWTICO: [5, 400] };
-// Inflation und Leitzins ändern sich nur nach einem Termin: höchstens einmal am Tag fragen, nach dem Termin sofort. q = zuletzt geholt
-const nochGut = (x, now) => { if (!x || !x.q || !['CPIAUCSL', 'DFF'].includes(x.id) || now - x.q > 20 * 36e5) return false; const e = MR.events().filter(e => e.type === (x.id === 'DFF' ? 'fomc' : 'cpi') && e.t <= now).pop(); if (!e) return true; return x.id === 'DFF' ? x.q > e.t : x.d >= tagS(Date.UTC(new Date(e.t).getUTCFullYear(), new Date(e.t).getUTCMonth() - 1, 1)).slice(0, 7); };
+const QUELLE = { DGS10: zins10, DFF: leitzins, DTWEXBGS: dollar, DCOILWTICO: oel }, MOEGLICH = { DGS10: [-2, 20], DFF: [-1, 20], DTWEXBGS: [60, 170], DCOILWTICO: [5, 400] };
+// Der Leitzins ändert sich nur nach einem Termin: höchstens einmal am Tag fragen, nach dem Termin sofort. q = zuletzt geholt. Die Inflation holt cpiTask, hier bleibt der alte Stand, solange er nicht veraltet ist
+const nochGut = (x, now) => { if (!x) return false; if (x.id === 'CPIAUCSL') return !!x.q && x.d >= monat(cpiSoll(now), -2); if (x.id !== 'DFF' || !x.q || now - x.q > 20 * 36e5) return false; const e = MR.events().filter(e => e.type === 'fomc' && e.t <= now).pop(); return !e || x.q > e.t; };
 async function loadMacro(B, now, old) {
   const cosd = new Date(now - 420 * 864e5).toISOString().slice(0, 10), bad = [], week = MR.rotWeek(now), schlecht = (f, e) => bad.push(f.id + ': ' + String(e.message).slice(0, 40));
   const res = await Promise.all(FRED.map(async f => {
-    const alt = (old && old.items || []).find(x => x.id === f.id) || null; if (nochGut(alt, now)) return alt;
+    let alt = (old && old.items || []).find(x => x.id === f.id) || null; if (nochGut(alt, now)) return alt; if (alt && f.id === 'CPIAUCSL' && String(alt.d).slice(0, 7) < monat(cpiSoll(now), -2)) alt = null;
     if (QUELLE[f.id]) try { const x = await QUELLE[f.id](B, now), [lo, hi] = MOEGLICH[f.id]; if (!(x.v > lo && x.v < hi)) throw new Error('unmöglicher Wert ' + x.v); return { ...f, ...x, q: now }; } catch (e) { schlecht(f, e); }
     try { const csv = await B.text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${f.id}&cosd=${cosd}`, {}, 12000); return { ...f, ...parseFred(csv, f.mode), src: 'FRED', ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true) } : {}) }; } catch (e) { schlecht(f, e); return alt; }
   }));
@@ -233,7 +245,7 @@ async function loadMacro(B, now, old) {
   if (!res[n] || !res[n].rs || res[n].rs.w !== week) { try { const x = await tokKraken(B, now, 'SPYxUSD', 10); if (x.rs) res[n] = { ...FRED[n], ...x }; else bad.push('SPYx: zu wenig Tage'); } catch (e) { bad.push('SPYx: ' + String(e.message).slice(0, 40)); } }
   const q = FRED.findIndex(f => f.id === 'NASDAQCOM');
   if (!res[q] || res[q].name !== FRED[q].name || bad.some(x => x.startsWith('NASDAQCOM'))) { try { const { rs, ...x } = await tokKraken(B, now, 'QQQxUSD', 1); res[q] = { ...FRED[q], ...x, name: 'Nasdaq 100 (QQQ)', unit: '$' }; } catch (e) { bad.push('QQQx: ' + String(e.message).slice(0, 40)); } }
-  return { t: now, v: 5, bad, items: res.filter(Boolean) };
+  return { t: now, v: 6, bad, items: res.filter(Boolean) };
 }
 
 // ---------- OKX: Bestände lesen ----------
@@ -749,6 +761,7 @@ export class Task extends WorkerEntrypoint {
   coin(a) { return coinTask(this.env, a); }
   news(f, now) { return newsTask(f, now); }
   macro(now, old) { return loadMacro(budget(30), now, old); }
+  cpi(now, alt) { return cpiTask(budget(6), now, alt); }
   check(e, now, src) { return checkTask(e, now, src); }
   lt(syms, now, src) { return ltTask(this.env, syms, now, src); }
   zone(sym, now, src) { return zoneOne(sym, now, src); }
@@ -983,7 +996,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
     if (B.n >= B.max || taskN >= TASK_MAX) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++; taskN++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(30), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : name === 'okx' ? okxTask(env, args[0]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(30), args[0], args[1]) : name === 'cpi' ? cpiTask(budget(6), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : name === 'okx' ? okxTask(env, args[0]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log, bot0] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'bot', null)]);
   let st = cleanSettings(settings); const errors = [];
@@ -1006,7 +1019,9 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=8').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification, y: j.data[1] ? +j.data[1].value : null, w: j.data[7] ? +j.data[7].value : null }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
   const spOk = m => { const x = m.items.find(x => x.id === 'SP500'); return !!(x && x.rs && x.rs.w === MR.rotWeek(now)); }; // ohne S&P 500 öfter versuchen
   const neuDa = cache.macro && MR.events().some(e => ['cpi', 'fomc'].includes(e.type) && e.t > cache.macro.t && e.t < now - 8 * 6e4); // Inflation oder Zinsentscheid ist gerade herausgekommen
-  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 5 || neuDa || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 6 || neuDa || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  // Inflation: einmal pro Stunde versuchen, bis der neueste Monat da ist
+  const cpiAlt = cache.macro && cache.macro.items.find(x => x.id === 'CPIAUCSL'); let cpiNeu = null; if (!busy && !(cpiAlt && cpiAlt.q && cpiAlt.d >= cpiSoll(now)) && !(cache.cpiT && now - cache.cpiT < 55 * 6e4)) { cache.cpiT = now; side.push(task('cpi', now, cpiAlt && cpiAlt.k ? cpiAlt : null).then(x => { cpiNeu = x; cache.cpiErr = null; }).catch(e => { cache.cpiErr = e.message; })); }
   if (!cache.news || (!busy && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
     const ok = groups.filter(Boolean);
     if (ok.length) cache.news = { t: now, ok: ok.length, items: ok.flat().sort((a, b) => b.t - a.t).slice(0, 80) };
@@ -1020,6 +1035,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
     return task('coin', { sym, tf: st.tf, htf, src: cache.src, srcT: cache.srcT, now }).catch(e => ({ sym, error: e.message }));
   });
   const [results] = await Promise.all([Promise.all(jobs), Promise.all(side)]);
+  if (cpiNeu && cache.macro && !(cpiAlt && cpiAlt.q && cpiAlt.d > cpiNeu.d)) { const i = FRED.findIndex(f => f.id === 'CPIAUCSL'), L = cache.macro.items.filter(x => x.id !== 'CPIAUCSL'); L.splice(Math.min(i, L.length), 0, cpiNeu); cache.macro.items = L; }
 
   const macro = MR.macro(MR.events(), now), items = (cache.news && cache.news.items) || [], fg = cache.fg ? cache.fg.value : null;
   const coins = [];
@@ -1320,7 +1336,7 @@ async function handle(req, env, ctx) {
       `Telegram: ${hook && hook.ok ? `antwortet sofort, seit ${at(hook.since)}, geprüft ${at(hook.t)}${hook.err ? `, letzter Fehler: ${hook.err}` : ''}` : `fragt alle 15 Minuten nach${hook && hook.err ? ` (${hook.err})` : ''}`}`,
       `OKX: ${c.okx ? c.okx.on ? c.okx.err ? `Zugang da, Fehler: ${c.okx.err}` : `Bestände gelesen ${at(c.okx.t)}, ${/trade|withdraw/.test(c.okx.perm || '') ? 'ACHTUNG: Zugang darf mehr als lesen' : 'nur Leserecht'}` : c.okx.err ? `nicht erreichbar (${c.okx.err})` : `erreichbar ${at(c.okx.t)}, noch kein Zugang hinterlegt` : 'noch nicht geprüft'}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
-      (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 6).join('; ')}` : ''}. ${mk}` : 'noch keine'}`; })(),
+      (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 6).join('; ')}` : ''}${c.cpiErr ? `, Inflation: ${c.cpiErr}` : ''}. ${mk}` : 'noch keine'}`; })(),
       `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`,
       (() => { const a = c.alt, P = a && MR.altPlan(a.c, null); return `Chancen-Topf: ${P ? `${at(a.t)}, ${P.n} von ${MR.ALT.A.length} Coins, ${P.open ? 'offen' : 'zu'} (Bitcoin ${MR.sg(P.btc.dist * 100, 1)} % zur 100-Tage-Linie)${P.cand.length ? `, Ausbruch: ${P.cand.map(x => x.s).join(', ')}` : ''}, stärkstes Thema ${P.themes[0].name}` : 'noch nicht gerechnet'}`; })(),
       `Trading-Bot (Spielgeld): ${bot ? `läuft seit ${at(bot.t0)}, letzter Schritt ${at(bot.t)}, geprüfter Tag ${bot.day ? new Date(bot.day * 864e5).toISOString().slice(0, 10) : 'noch keiner'}, ${Object.keys(bot.pos).length} offene und ${bot.n} abgeschlossene Trades` : 'noch nicht gestartet'}`];
@@ -1407,4 +1423,4 @@ export default {
   viennaParts(0); const st = cleanSettings({ cur: 'EUR', spot: { v: 2, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, crash: 300 } }), R = { BTC: 5e4, ETH: 2e3, SOL: 100, XRP: 1 }, q = { BTC: 42e3, ETH: 1500, SOL: 70, XRP: 0.7, EUR: 1.1 }, o = { q, R, st, cache: {}, env: { APP_URL: '' }, now: 0 };
   crashText({ ...o, kind: 'buy', fresh: [{ s: 'BTC', n: 1, was: 0, wide: true }] }); crashText({ ...o, kind: 'pre', fresh: [] }); crashRefs(null, q, 0, null);
 }
-export { run, watch, okxTask, okxSign, hookSecret, tgText, dayKb, tradeKb, crashText, handle, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
+export { run, watch, okxTask, okxSign, hookSecret, tgText, dayKb, tradeKb, crashText, handle, tipsCpi, cpiTask, parseRss, parseFred, cleanSettings, klines, coinTask, ltTask, dailyText, eveText, botTick, botText };
