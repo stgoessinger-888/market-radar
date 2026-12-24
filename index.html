@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-24.32">
+<meta name="mr-version" content="2026-12-24.33">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -109,6 +109,10 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 .eye{list-style:none;margin:0;padding:0}.eye a{display:grid;grid-template-columns:12px 92px minmax(0,1fr) 10px;gap:4px 12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none}.eye .dot{width:12px;height:12px;margin:7px 0 0;align-self:start}.eye b{font-weight:600}.eye a>span:last-child{color:var(--mute)}
 .hgrid{display:grid;gap:0 44px}@media(min-width:900px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .evl{list-style:none;margin:0;padding:0}.evl li{padding:10px 0;border-bottom:1px solid var(--line)}
+.ein{border:1px solid var(--line);border-radius:14px;padding:14px 16px 6px;margin-top:18px;max-width:760px}.ein .hd{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;justify-content:space-between}.ein .hd b{font-size:18px;font-weight:600}
+.ein ol{list-style:none;margin:4px 0 0;padding:0}.ein a{display:grid;grid-template-columns:22px minmax(0,1fr) 10px;gap:0 12px;padding:11px 0;border-bottom:1px solid var(--line);text-decoration:none;align-items:start}
+.ein i{width:20px;height:20px;box-sizing:border-box;border:2px solid var(--mute);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;margin-top:2px}.ein .ok i{background:#22c55e;border-color:#22c55e;color:#07130b}
+.ein a b{font-weight:600}.ein .ok b{font-weight:400;color:var(--mute)}.ein a small{display:block;font-size:14px;color:var(--mute)}.ein button{margin:2px 0 6px}.ein .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <div class="wrap">
 <div class="today" id="stBox">
@@ -117,6 +121,7 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 </div>
 <ol class="tdl" id="stDo"></ol>
 <p class="small" id="stMsg" role="status" style="max-width:76ch"></p>
+<div class="ein" id="stEin" hidden></div>
 <div class="hgrid"><div>
 <h3>Alles im Blick</h3>
 <ul class="eye" id="stEye"></ul>
@@ -1007,7 +1012,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-24.32"></script>
+<script src="logic.js?v=2026-12-24.33"></script>
 
 <script>
 {
@@ -2586,9 +2591,13 @@ function renderStart() {
   $('stEye').innerHTML = E.map(([to, n, c, t]) => `<li><a href="#${to}"><span class="dot ${c}"></span><b>${n}</b><span>${esc(t)}</span><span aria-hidden="true">›</span></a></li>`).join('');
   $('stPlan').innerHTML = P.on && P.total > 0 ? `<div class="rob" role="img" aria-label="${esc(P.rows.map(x => `${x.name} ${Math.round(x.share * 100)} %`).join(', '))}">${potBar(P.rows, x => x.share)}</div><p class="small" style="margin:6px 0 0"><b>${esc(money0(P.sum))}</b> in ${P.rows.filter(x => x.ist > 0).length} Töpfen. Im schlimmsten Fall wären davon rund ${esc(money0(P.worst))} weg (${Math.round(P.worstPct * 100)} %). <a href="#plan" style="white-space:nowrap">Aufteilung ansehen</a></p>`
     : `<p style="margin:0 0 6px">${V.total > 0 ? `Im Portfolio stehen ${esc(money0(V.total))}${V.pl != null ? ` (${pctS(V.pl, 1)})` : ''}. ` : ''}Leg einmal fest, wie viel Geld in welchen Topf gehört. Dann rechnen alle Teile mit den richtigen Beträgen.</p>${link('plan', 'Geld aufteilen')}`;
+  // Einmal einrichten: was noch fehlt, mit Link auf die Seite, auf der die Schritte stehen
+  { const o = okxR(), okx = !!(o && o.on && o.t && !o.err), led = !!S.led.t, Q = [[!srvOn(), 'set', false, 'Server verbinden', 'Damit kommen die Nachrichten auf Telegram.'], [1, 'auto', okx, 'OKX verbinden', 'Dann füllt sich dein Portfolio von selbst. Nur mit Leserecht.'], [1, 'auto', led, 'Ledger eintragen', 'Nur öffentliche Adressen, nie die 24 Wörter.'], [okx || led, 'auto', S.auto.on, 'Bestände übernehmen', 'Liste prüfen und einmal bestätigen.'], [1, 'plan', P.on && P.total > 0, 'Geld aufteilen', 'Wie viel Geld gehört in welchen Topf?'], [1, 'haus', HV.lim > 0 || S.hf.length > 0, 'Haushalt eintragen', 'Einnahmen, feste Kosten und Haushaltsgeld.']].filter(x => x[0]), n = Q.filter(x => x[2]).length, box = $('stEin'), warten = srvOn() && !S.pulled;
+    box.hidden = warten || n === Q.length || !!store.get('einAus', 0); if (!box.hidden) box.innerHTML = `<div class="hd"><b>Einmal einrichten</b><span class="small mute">${n} von ${Q.length} erledigt</span></div><ol>${Q.map(([, to, ok, t, s]) => `<li class="${ok ? 'ok' : ''}"><a href="#${to}"><i aria-hidden="true">${ok ? '✓' : ''}</i><span><b>${t}</b>${ok ? '<span class="sr"> erledigt</span>' : `<small>${s}</small>`}</span><span class="mute" aria-hidden="true">›</span></a></li>`).join('')}</ol><button type="button" class="lnk" id="stEinX">Ausblenden</button>`; }
   const ev = evs.filter(e => e.t > now - 36e5).slice(0, 4), big = ev.some(e => e.impact === 'hoch') ? null : MR.events().find(e => e.impact === 'hoch' && e.t > now);
   $('stEv').innerHTML = [...ev, ...(big ? [big] : [])].map(e => `<li><b style="font-weight:600">${esc(new Date(e.t).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' }))}${e.day ? '' : `, ${timeStr(e.t)} Uhr`}</b> ${esc(e.name)}${e.impact === 'hoch' ? ' <span class="c-red small">wichtig</span>' : ''}</li>`).join('') || '<li class="mute">Nichts Wichtiges.</li>';
 }
+$('stEin').addEventListener('click', e => { if (e.target.id === 'stEinX') { store.set('einAus', 1); $('stEin').hidden = true; $('stMsg').textContent = 'Ausgeblendet. Alles davon findest du bei „Geld“ und „Mehr“.'; } });
 $('stDo').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id, say = el => { $('stMsg').textContent = $(el).textContent; };
   if (k === 'spot') { $('tdDone').click(); say('tdMsg'); } else if (k === 'rot') { rotDone(); say('roMsg'); } else if (k === 'plan') { planApply(); say('plMsg'); } else if (k === 'bal') { S.plan.t = Date.now(); planSave('Ausgeglichen. Die nächste Erinnerung kommt in einem Jahr.'); say('plMsg'); }
