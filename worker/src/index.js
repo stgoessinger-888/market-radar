@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-23.24';
+const VERSION = '2026-12-24.25';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -57,10 +57,10 @@ const FEEDS = [
   { n: 'Tagesschau Wirtschaft', u: 'https://www.tagesschau.de/wirtschaft/index~rss2.xml' },
   { n: 'Federal Reserve', u: 'https://www.federalreserve.gov/feeds/press_monetary.xml' }
 ];
-// Wirtschaftsdaten der US-Notenbank St. Louis (FRED), frei abrufbar ohne Schlüssel
+// Wirtschaftsdaten, bezeichnet wie bei der US-Notenbank St. Louis (FRED). FRED antwortet Servern bei Cloudflare nicht, deshalb hat jeder Wert zuerst eine andere Quelle (QUELLE)
 const FRED = [
-  { id: 'DGS10', name: 'US-Rendite 10 Jahre', unit: '%', mode: 'diff' },
-  { id: 'DFF', name: 'US-Leitzins (effektiv)', unit: '%', mode: 'diff' },
+  { id: 'DGS10', name: 'US-Zinsen 10 Jahre', unit: '%', mode: 'diff' },
+  { id: 'DFF', name: 'US-Leitzins', unit: '%', mode: 'diff' },
   { id: 'CPIAUCSL', name: 'US-Inflation (Jahresrate)', unit: '%', mode: 'yoy' },
   { id: 'DTWEXBGS', name: 'US-Dollar-Index', unit: '', mode: 'pct' },
   { id: 'SP500', name: 'S&P 500', unit: '', mode: 'pct' },
@@ -160,7 +160,7 @@ function parseRss(xml, src, now) {
     return [{ title, t, link, src, desc: '', s: MR.sentiment(title) }];
   });
 }
-// ---------- Wirtschaftsdaten (FRED) ----------
+// ---------- Wirtschaftsdaten ----------
 const fredRows = csv => csv.trim().split(/\r?\n/).slice(1).map(l => l.split(',')).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r[0]) && r[1] !== '' && r[1] !== '.' && isFinite(+r[1])).map(r => ({ d: r[0], v: +r[1] }));
 // Für die Rotation: Kurs, 200-Tage-Linie und Schwankung zum letzten Wochenschluss, dazu die Linie von heute
 const rotOf = (k, now, wd) => { const w = MR.rotWeek(now), x = MR.rotStat(k, { asOf: w, wd }), y = MR.rotStat(k, { wd }); return x && { w, p: +x.p.toPrecision(7), sma: +x.sma.toPrecision(7), vol: +x.vol.toFixed(4), d: x.d, now: y ? +y.sma.toPrecision(7) : null }; };
@@ -184,15 +184,56 @@ async function tokKraken(B, now, pair, mult) {
   const k = rows[1].map(r => ({ t: r[0] * 1000, c: +r[4] * mult })).filter(r => ![0, 6].includes(new Date(r.t).getUTCDay())), done = k.filter(r => r.t + 864e5 <= now), a = done[done.length - 1], b = done[done.length - 2];
   return { v: +a.c.toFixed(1), chg: (a.c / b.c - 1) * 100, d: new Date(a.t).toISOString().slice(0, 10), rs: rotOf(done, now, true), src: 'Kraken' };
 }
+// Reihe, neueste zuerst [{ d, v }]: letzter Wert, Veränderung zum vorigen und in rund einem Monat
+const tagS = t => new Date(t).toISOString().slice(0, 10);
+function reihe(L, pct) {
+  if (L.length < 2) throw new Error('zu wenige Werte'); const a = L[0], d = b => pct ? (a.v / b.v - 1) * 100 : a.v - b.v, alt = t => (Date.parse(a.d) - Date.parse(t.d)) / 864e5, b = L.find(x => alt(x) >= 28) || L[L.length - 1];
+  return { v: +a.v.toFixed(3), d: a.d, chg: +d(L[1]).toFixed(3), m: alt(b) >= 20 ? +d(b).toFixed(3) : null };
+}
+// US-Finanzministerium: Rendite der zehnjährigen Anleihe, dieser und der vorige Monat
+async function zins10(B, now) {
+  const D = new Date(now), hol = async k => (await B.text(`https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month=${tagS(Date.UTC(D.getUTCFullYear(), D.getUTCMonth() - k, 1)).slice(0, 7).replace('-', '')}`, {}, 12000)).split('<entry>').slice(1).map(e => ({ d: (/<d:NEW_DATE[^>]*>(\d{4}-\d\d-\d\d)/.exec(e) || [])[1], v: +(/<d:BC_10YEAR [^>]*>([\d.]+)</.exec(e) || [])[1] })).filter(x => x.d && x.v > 0);
+  return { ...reihe((await Promise.all([hol(0), hol(1)])).flat().sort((a, b) => a.d < b.d ? 1 : -1)), src: 'US-Finanzministerium' };
+}
+// Notenbank von New York: tatsächlicher Tageszins und die Spanne, die die Fed vorgibt. since = seit wann sie gilt, was = Obergrenze davor
+async function leitzins(B) {
+  const L = (await B.json('https://markets.newyorkfed.org/api/rates/unsecured/effr/last/120.json', {}, 12000)).refRates.map(x => ({ d: x.effectiveDate, v: +x.percentRate, lo: +x.targetRateFrom, hi: +x.targetRateTo })).filter(x => x.v >= 0 && x.hi > 0).sort((a, b) => a.d < b.d ? 1 : -1), i = L.findIndex(x => x.hi !== L[0].hi);
+  return { ...reihe(L), lo: L[0].lo, hi: L[0].hi, ...(i > 0 ? { since: L[i - 1].d, was: L[i].hi } : {}), src: 'Notenbank von New York' };
+}
+// US-Arbeitsministerium (BLS): Verbraucherpreise gegen den gleichen Monat im Vorjahr. Ohne Schlüssel sind dort nur wenige Abfragen am Tag erlaubt, dann hilft die Kopie bei DBnomics
+async function inflation(B) {
+  let L, src = 'US-Arbeitsministerium'; try {
+    const j = await B.json('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', {}, 12000); if (j.status !== 'REQUEST_SUCCEEDED') throw new Error('Tageslimit'); L = j.Results.series[0].data.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period)).map(x => ({ d: `${x.year}-${x.period.slice(1)}`, v: +x.value }));
+  } catch (e) { const s = (await B.json('https://api.db.nomics.world/v22/series/BLS/cu/CUUR0000SA0?observations=1', {}, 12000)).series.docs[0]; L = s.period.map((d, i) => ({ d, v: +s.value[i] })).slice(-40); src = 'US-Arbeitsministerium über DBnomics'; }
+  L = L.filter(x => x.v > 0).sort((a, b) => a.d < b.d ? 1 : -1); const M = new Map(L.map(x => [x.d, x.v])), Y = L.map(x => ({ d: x.d, v: (x.v / M.get(`${x.d.slice(0, 4) - 1}${x.d.slice(4)}`) - 1) * 100 })).filter(x => isFinite(x.v)); if (!Y.length) throw new Error('kein Vorjahreswert');
+  return { v: +Y[0].v.toFixed(2), d: Y[0].d, chg: Y[1] ? +(Math.round(Y[0].v * 10) / 10 - Math.round(Y[1].v * 10) / 10).toFixed(1) : null, src };
+}
+// Dollar-Index nach der Formel der Börse ICE, aus den Wechselkursen bei Kraken. Die Schwedische Krone (4 % Gewicht) gibt es dort nicht, sie zählt mit 11 Kronen je Euro
+const DXY = [['EURUSD', -0.576], ['USDJPY', 0.136], ['GBPUSD', -0.119], ['USDCAD', 0.091], ['USDCHF', 0.036]];
+async function dollar(B, now) {
+  const seit = Math.floor((now - 40 * 864e5) / 1000), R = await Promise.all(DXY.map(async ([p]) => { const j = await B.json(`https://api.kraken.com/0/public/OHLC?pair=${p}&interval=1440&since=${seit}`), r = Object.entries(j.result || {}).find(([k, v]) => k !== 'last' && Array.isArray(v)); if (!r) throw new Error(`${p} fehlt`); return new Map(r[1].map(x => [+x[0], +x[4]])); }));
+  const L = [...R[0].keys()].filter(t => R.every(m => m.get(t) > 0)).sort((a, b) => b - a).map(t => ({ d: tagS(t * 1000), v: 50.14348112 * DXY.reduce((a, [, w], i) => a * R[i].get(t) ** w, 1) * (11 / R[0].get(t)) ** 0.042 })); return { ...reihe(L, true), src: 'Kraken (aus Wechselkursen berechnet)' };
+}
+// Öl (WTI): Dauer-Kontrakt bei OKX, folgt dem Preis an der Rohstoffbörse
+async function oel(B) {
+  let err; for (const h of ['www.okx.com', 'eea.okx.com']) try { const j = await B.json(`https://${h}/api/v5/market/candles?instId=CL-USDT-SWAP&bar=1Dutc&limit=40`, {}, 8000); if (String(j.code) !== '0' || !(j.data || []).length) throw new Error('OKX meldet ' + j.code); return { ...reihe(j.data.map(r => ({ d: tagS(+r[0]), v: +r[4] })).sort((a, b) => a.d < b.d ? 1 : -1), true), src: 'OKX' }; } catch (e) { err = e; }
+  throw err;
+}
+const QUELLE = { DGS10: zins10, DFF: leitzins, CPIAUCSL: inflation, DTWEXBGS: dollar, DCOILWTICO: oel }, MOEGLICH = { DGS10: [-2, 20], DFF: [-1, 20], CPIAUCSL: [-6, 25], DTWEXBGS: [60, 170], DCOILWTICO: [5, 400] };
+// Inflation und Leitzins ändern sich nur nach einem Termin: höchstens einmal am Tag fragen, nach dem Termin sofort. q = zuletzt geholt
+const nochGut = (x, now) => { if (!x || !x.q || !['CPIAUCSL', 'DFF'].includes(x.id) || now - x.q > 20 * 36e5) return false; const e = MR.events().filter(e => e.type === (x.id === 'DFF' ? 'fomc' : 'cpi') && e.t <= now).pop(); if (!e) return true; return x.id === 'DFF' ? x.q > e.t : x.d >= tagS(Date.UTC(new Date(e.t).getUTCFullYear(), new Date(e.t).getUTCMonth() - 1, 1)).slice(0, 7); };
 async function loadMacro(B, now, old) {
-  const cosd = new Date(now - 420 * 864e5).toISOString().slice(0, 10), bad = [], week = MR.rotWeek(now);
-  const res = await Promise.all(FRED.map(f => B.text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${f.id}&cosd=${cosd}`, {}, 12000)
-    .then(csv => ({ ...f, ...parseFred(csv, f.mode), ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true), src: 'FRED' } : {}) })).catch(e => { bad.push(f.id + ': ' + String(e.message).slice(0, 40)); return (old && old.items || []).find(x => x.id === f.id) || null; })));
+  const cosd = new Date(now - 420 * 864e5).toISOString().slice(0, 10), bad = [], week = MR.rotWeek(now), schlecht = (f, e) => bad.push(f.id + ': ' + String(e.message).slice(0, 40));
+  const res = await Promise.all(FRED.map(async f => {
+    const alt = (old && old.items || []).find(x => x.id === f.id) || null; if (nochGut(alt, now)) return alt;
+    if (QUELLE[f.id]) try { const x = await QUELLE[f.id](B, now), [lo, hi] = MOEGLICH[f.id]; if (!(x.v > lo && x.v < hi)) throw new Error('unmöglicher Wert ' + x.v); return { ...f, ...x, q: now }; } catch (e) { schlecht(f, e); }
+    try { const csv = await B.text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${f.id}&cosd=${cosd}`, {}, 12000); return { ...f, ...parseFred(csv, f.mode), src: 'FRED', ...(f.id === 'SP500' ? { rs: rotOf(fredRows(csv).map(r => ({ t: Date.parse(r.d), c: r.v })), now, true) } : {}) }; } catch (e) { schlecht(f, e); return alt; }
+  }));
   const n = FRED.findIndex(f => f.id === 'SP500');
   if (!res[n] || !res[n].rs || res[n].rs.w !== week) { try { const x = await tokKraken(B, now, 'SPYxUSD', 10); if (x.rs) res[n] = { ...FRED[n], ...x }; else bad.push('SPYx: zu wenig Tage'); } catch (e) { bad.push('SPYx: ' + String(e.message).slice(0, 40)); } }
   const q = FRED.findIndex(f => f.id === 'NASDAQCOM');
   if (!res[q] || res[q].name !== FRED[q].name || bad.some(x => x.startsWith('NASDAQCOM'))) { try { const { rs, ...x } = await tokKraken(B, now, 'QQQxUSD', 1); res[q] = { ...FRED[q], ...x, name: 'Nasdaq 100 (QQQ)', unit: '$' }; } catch (e) { bad.push('QQQx: ' + String(e.message).slice(0, 40)); } }
-  return { t: now, v: 4, bad, items: res.filter(Boolean) };
+  return { t: now, v: 5, bad, items: res.filter(Boolean) };
 }
 
 // ---------- OKX: Bestände lesen ----------
@@ -694,6 +735,7 @@ function eveText(o) {
   const m = state.market || {}, fg = cache.fg, sx = (cache.macro && cache.macro.items || []).filter(x => ['SP500', 'NASDAQCOM'].includes(x.id)), nw = MR.newsTop(items, now, trades.map(t => t.sym), 3);
   L.push('', '<b>📊 Markt und Nachrichten</b>', `Marktlage ${m.score == null ? '–' : m.score}/100, ${esc(m.verdict || '')}${fg ? ` · Fear &amp; Greed ${fg.value} (${esc(MR.FG_DE[fg.cls] || fg.cls)}${fg.y != null ? `, gestern ${fg.y}` : ''})` : ''}`);
   if (sx.length) L.push('US-Börsen zuletzt: ' + sx.map(x => `${esc(x.name.replace(/ \(.*/, ''))} ${MR.sg(x.chg, 1)} %`).join(', '));
+  const U = MR.umfeld(cache.macro && cache.macro.items, now); if (U.R.length > 1) L.push(`🌍 Umfeld ${U.t}: ${U.R.filter(x => x.id !== 'DFF').map(x => `${x.k} ${x.w}${x.p ? ' ' + x.p : ''}`).join(', ')}`);
   if (nw.n) L.push(`${nw.n} Meldungen in 24 Stunden: ${nw.pos} positiv, ${nw.neg} negativ`); else L.push('Keine passenden Meldungen in den letzten 24 Stunden.');
   for (const it of nw.top) L.push(`• <a href="${esc(it.link)}">${esc(it.title)}</a> (${esc(it.src)})`);
 
@@ -706,7 +748,7 @@ function eveText(o) {
 export class Task extends WorkerEntrypoint {
   coin(a) { return coinTask(this.env, a); }
   news(f, now) { return newsTask(f, now); }
-  macro(now, old) { return loadMacro(budget(10), now, old); }
+  macro(now, old) { return loadMacro(budget(30), now, old); }
   check(e, now, src) { return checkTask(e, now, src); }
   lt(syms, now, src) { return ltTask(this.env, syms, now, src); }
   zone(sym, now, src) { return zoneOne(sym, now, src); }
@@ -941,7 +983,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
     if (B.n >= B.max || taskN >= TASK_MAX) throw new Error('Anfrage-Limit dieses Durchlaufs erreicht');
     B.n++; taskN++;
     if (T) return T[name](...args);
-    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(10), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : name === 'okx' ? okxTask(env, args[0]) : checkTask(args[0], args[1], args[2]);
+    return name === 'coin' ? coinTask(env, args[0]) : name === 'news' ? newsTask(args[0], args[1]) : name === 'macro' ? loadMacro(budget(30), args[0], args[1]) : name === 'lt' ? ltTask(env, args[0], args[1], args[2]) : name === 'zone' ? zoneOne(args[0], args[1], args[2]) : name === 'regime' ? regimeTask(args[0], args[1]) : name === 'trend' ? trendTask(args[0], args[1], args[2], args[3]) : name === 'out' ? outOne(args[0], args[1], args[2], args[3]) : name === 'alt' ? altTask(args[0], args[1], args[2]) : name === 'okx' ? okxTask(env, args[0]) : checkTask(args[0], args[1], args[2]);
   };
   const [settings, cache, tg, prev, log, bot0] = await Promise.all([kvGet(env, 'settings', null), kvGet(env, 'cache', {}), kvGet(env, 'tg', { owner: null, offset: 0 }), kvGet(env, 'state', null), kvGet(env, 'log', []), kvGet(env, 'bot', null)]);
   let st = cleanSettings(settings); const errors = [];
@@ -963,7 +1005,8 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   const side = [];
   if (!cache.fg || now - cache.fg.t > 3600e3) side.push(B.json('https://api.alternative.me/fng/?limit=8').then(j => { cache.fg = { t: now, value: +j.data[0].value, cls: j.data[0].value_classification, y: j.data[1] ? +j.data[1].value : null, w: j.data[7] ? +j.data[7].value : null }; }).catch(e => errors.push('Fear & Greed: ' + e.message)));
   const spOk = m => { const x = m.items.find(x => x.id === 'SP500'); return !!(x && x.rs && x.rs.w === MR.rotWeek(now)); }; // ohne S&P 500 öfter versuchen
-  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 4 || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
+  const neuDa = cache.macro && MR.events().some(e => ['cpi', 'fomc'].includes(e.type) && e.t > cache.macro.t && e.t < now - 8 * 6e4); // Inflation oder Zinsentscheid ist gerade herausgekommen
+  if (!cache.macro || (!busy && (now - cache.macro.t > 6 * 3600e3 || cache.macro.v !== 5 || neuDa || (now - cache.macro.t > 25 * 6e4 && !spOk(cache.macro))))) side.push(task('macro', now, cache.macro).then(m => { cache.macro = m; }).catch(e => errors.push('Wirtschaftsdaten: ' + e.message)));
   if (!cache.news || (!busy && now - cache.news.t > 30 * 60e3)) side.push(Promise.all(FEEDS.map(f => task('news', f, now).catch(() => null))).then(groups => {
     const ok = groups.filter(Boolean);
     if (ok.length) cache.news = { t: now, ok: ok.length, items: ok.flat().sort((a, b) => b.t - a.t).slice(0, 80) };
@@ -1271,13 +1314,13 @@ async function handle(req, env, ctx) {
   if (path === '/') {
     spaeter(merkAdresse(env, url));
     const [st, c, cr, hit, bot, hook] = await Promise.all([kvGet(env, 'state', null), kvGet(env, 'cache', {}), kvGet(env, 'crash', null), kvGet(env, 'crashHit', {}), kvGet(env, 'bot', null), kvGet(env, 'hook', null)]), at = t => t ? `${viennaParts(t).label} ${viennaParts(t).time}` : 'noch nie';
-    const lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
+    const mk = c.macro && c.macro.items.map(x => `${x.name} ${de(x.v, x.unit === '%' ? 2 : 1)} (${x.d}${x.src ? ', ' + x.src : ''})`).join('; '), lines = ['Market Radar Server läuft.', `Version ${VERSION}`, `Letzter Durchlauf: ${at(st && st.t)}${st ? `, ${st.coins.filter(x => x.code !== 'nodata').length} von ${st.coins.length} Werten, ${(st.errors || []).length} Hinweise, Kurse von ${st.src}` : ''}`,
       `Kaufzone geprüft: ${at(c.zone && c.zone.t)}${c.zone ? `, ${c.zone.buyN} von ${c.zone.buyMax} Boden-Signalen, MVRV und Puell ${c.zone.onchain ? 'da' : 'fehlen'}` : ''}`, `Trend-Regel: ${c.trend ? `${at(c.trend.t)}, ${Object.values(c.trend.res).filter(x => x.code !== 'nodata').length} von ${MR.TRADE.length} Werten` : 'noch nicht gerechnet'}`, `Letztes Daily Update: ${c.reportDay || 'noch keins'}${c.reportDay && c.dailySent != null ? `, Telegram ${c.dailySent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`, `Letztes Abend-Update: ${c.eveDay || 'noch keins'}${c.eveDay && c.eveSent != null ? `, Telegram ${c.eveSent ? 'zugestellt' : 'nicht zugestellt'}` : ''}`,
       (() => { const a = alteDaten(c, Date.now()), z = zustand(st && st.t, hit.chk, Date.now()); return `Zustand: ${z.ok ? 'alles läuft' : z.why.join(', ')}${a.length ? `, ältere Daten: ${a.map(([n, h]) => `${n} (${h} Std.)`).join(', ')}` : ''}. Letzte Sicherung: ${c.bkDay || 'noch keine'}`; })(),
       `Telegram: ${hook && hook.ok ? `antwortet sofort, seit ${at(hook.since)}, geprüft ${at(hook.t)}${hook.err ? `, letzter Fehler: ${hook.err}` : ''}` : `fragt alle 15 Minuten nach${hook && hook.err ? ` (${hook.err})` : ''}`}`,
       `OKX: ${c.okx ? c.okx.on ? c.okx.err ? `Zugang da, Fehler: ${c.okx.err}` : `Bestände gelesen ${at(c.okx.t)}, ${/trade|withdraw/.test(c.okx.perm || '') ? 'ACHTUNG: Zugang darf mehr als lesen' : 'nur Leserecht'}` : c.okx.err ? `nicht erreichbar (${c.okx.err})` : `erreichbar ${at(c.okx.t)}, noch kein Zugang hinterlegt` : 'noch nicht geprüft'}`,
       `Flash-Crash-Wache: ${hit.chk ? `läuft jede Minute, Stand ${at(hit.chk)}, Kurse von ${hit.src}${hit.two != null ? `, bestätigt durch Coinbase (${MR.sg(hit.two * 100, 2)} %)` : 'two' in hit ? ', zweite Börse antwortet nicht' : ''}` : 'noch nicht gestartet'}${cr && cr.R && cr.R.BTC ? `, erster Kaufkurs für Bitcoin ${MR.pxT(MR.crashLevels('BTC', cr.R.BTC).lv[0])}` : ''}`,
-      (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 4).join('; ')}` : ''}` : 'noch keine'}`; })(),
+      (() => { const m = c.macro, x = m && m.items.find(x => x.id === 'SP500'); return `Wirtschaftsdaten: ${m ? `${at(m.t)}, ${m.items.length} von ${FRED.length}${x ? `, S&P 500 ${de(x.v, 0)} vom ${x.d}${x.src ? ` (${x.src})` : ''}` : ''}${m.bad && m.bad.length ? `, Fehler: ${m.bad.slice(0, 6).join('; ')}` : ''}. ${mk}` : 'noch keine'}`; })(),
       `Geld-Rotation: ${c.rot ? `Wochenstand ${viennaParts(c.rot.w).label}, ` + MR.rotPlan(c.rot.st, c.rot.zone, null).rows.map(x => x.nodata ? `${x.name} ohne Kurs` : `${x.name} ${MR.sg(x.dist * 100, 1)} % zur 200-Tage-Linie (${x.on === 1 ? 'an' : x.on ? 'halb, Kaufzone' : 'aus'})`).join(', ') : 'noch nicht gerechnet'}`,
       (() => { const a = c.alt, P = a && MR.altPlan(a.c, null); return `Chancen-Topf: ${P ? `${at(a.t)}, ${P.n} von ${MR.ALT.A.length} Coins, ${P.open ? 'offen' : 'zu'} (Bitcoin ${MR.sg(P.btc.dist * 100, 1)} % zur 100-Tage-Linie)${P.cand.length ? `, Ausbruch: ${P.cand.map(x => x.s).join(', ')}` : ''}, stärkstes Thema ${P.themes[0].name}` : 'noch nicht gerechnet'}`; })(),
       `Trading-Bot (Spielgeld): ${bot ? `läuft seit ${at(bot.t0)}, letzter Schritt ${at(bot.t)}, geprüfter Tag ${bot.day ? new Date(bot.day * 864e5).toISOString().slice(0, 10) : 'noch keiner'}, ${Object.keys(bot.pos).length} offene und ${bot.n} abgeschlossene Trades` : 'noch nicht gestartet'}`];

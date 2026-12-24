@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Radar</title>
-<meta name="mr-version" content="2026-12-23.26">
+<meta name="mr-version" content="2026-12-24.27">
 <meta name="description" content="Persönliche Marktübersicht für Krypto und Gold: Trading-Score, Indikatoren, Fear & Greed, US-Wirtschaftskalender und Nachrichten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -331,6 +331,9 @@ a.bt{display:inline-flex;align-items:center;text-decoration:none;border:1px soli
 <p id="fcDir" style="max-width:76ch"></p>
 <p id="fcDay" style="max-width:76ch"></p>
 <div class="fc2"><div><h3>Was ansteht</h3><ul id="fcEv"></ul></div><div><h3>Wichtigste Nachrichten</h3><ul id="fcNews"></ul></div></div>
+<div id="umB" hidden><h3>Zinsen, Dollar und Co.: <span id="umT"></span></h3>
+<ul class="jrl" id="umL"></ul>
+<p class="small mute" id="umQ" style="max-width:76ch"></p></div>
 <details class="trd"><summary>Wie gut sind diese Prognosen?</summary>
 <p class="small" style="max-width:76ch;margin-top:0"><b>Wie weit:</b> gut vorhersagbar. An 3.637&nbsp;Abenden (Bitcoin, 2017 bis Dezember 2026) blieb der Kurs in 81 von 100 Fällen volle 24 Stunden im Bereich, in jedem Jahr zwischen 77 und 84. Auch die Chance, dass ein Stop erreicht wird, passte: vorhergesagt 15&nbsp;%, eingetreten 15&nbsp;%; vorhergesagt 35&nbsp;%, eingetreten 37&nbsp;%.</p>
 <p class="small" style="max-width:76ch"><b>Wohin:</b> nicht vorhersagbar. Die Ampel lag 2023 bis 2026 für den nächsten Tag in genau 50 von 100 Fällen richtig, das ist ein Münzwurf. Deshalb steht hier kein Kursziel.</p>
@@ -950,7 +953,7 @@ input[type=range]{width:100%;accent-color:var(--long);min-height:44px;padding:0;
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
 <script src="metals.js?v=2026-12-22.1"></script>
-<script src="logic.js?v=2026-12-23.26"></script>
+<script src="logic.js?v=2026-12-24.27"></script>
 
 <script>
 {
@@ -1325,7 +1328,7 @@ function renderCtx() {
   const g = S.tick.PAXGUSDT, ga = S.data.PAXG && S.data.PAXG.an;
   if (g) box.push(`<div><div class="small mute">Gold (über PAXG)</div><div class="num">${esc(money(+g.lastPrice))}</div><div class="small"><span class="${cls(+g.priceChangePercent)}">${esc(pct(+g.priceChangePercent))}</span> <span class="mute">in 24 Std.${ga && !ga.error ? ', Trend-Bias ' + (ga.bias > 0 ? '+' : '') + ga.bias : ''}. PAXG ist ein Token, der eine Feinunze Gold abbildet.</span></div></div>`);
   const mac = S.remote && S.remote.state && S.remote.state.macro;
-  if (mac && mac.length) box.push(`<div><div class="small mute">US-Wirtschaft (vom Server)</div><table class="tbl" style="min-width:0;margin-top:6px"><tbody>${mac.map(m => `<tr><td style="white-space:normal">${esc(m.name)}</td><td class="n">${esc(MR.de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1))}${m.unit === '%' ? ' %' : m.unit === '$' ? ' $' : ''}</td><td class="n ${m.chg > 0 ? 'up' : m.chg < 0 ? 'down' : ''}">${esc(m.mode === 'pct' ? MR.sg(m.chg, 1) + ' %' : MR.sg(m.chg, 2))}</td></tr>`).join('')}</tbody></table><div class="small mute">Quelle: FRED (US-Notenbank St. Louis), Stand ${esc(mac[0].d || '')}. Veränderung zum vorherigen Wert.</div></div>`);
+  if (mac && mac.length) box.push(`<div><div class="small mute">US-Wirtschaft (vom Server)</div><table class="tbl" style="min-width:0;margin-top:6px"><tbody>${mac.map(m => `<tr><td style="white-space:normal">${esc(m.name)}</td><td class="n">${esc(MR.de(m.v, m.unit === '%' ? 2 : m.v >= 1000 ? 0 : 1))}${m.unit === '%' ? ' %' : m.unit === '$' ? ' $' : ''}</td><td class="n ${m.chg > 0 ? 'up' : m.chg < 0 ? 'down' : ''}">${m.chg == null ? '' : esc(m.mode === 'pct' ? MR.sg(m.chg, 1) + ' %' : MR.sg(m.chg, 2))}</td></tr>`).join('')}</tbody></table><div class="small mute">Stand ${esc(mac[0].d || '')}, Veränderung zum vorherigen Wert. Quellen: ${esc([...new Set(mac.map(m => m.src).filter(Boolean))].join(', '))}.</div></div>`);
   $('cx').innerHTML = box.join('') || '<p class="mute">Wird geladen …</p>';
 }
 function renderCal() {
@@ -1431,7 +1434,7 @@ async function pull(quiet) {
     if (!quiet) $('srvMsg').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
   }
   if (!S.tagT || Date.now() - S.tagT > 3 * 36e5) { S.tagT = Date.now(); api('/api/hist').then(j => { S.tag = j.hist || []; renderPlan(); }).catch(() => {}); }
-  S.pulled = true; renderAl(); renderAuto(); renderSich(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
+  S.pulled = true; renderAl(); renderAuto(); renderSich(); renderUmfeld(); renderStatus(); renderLog(); renderCtx(); renderRot(); renderBot(); renderCrash(); crashCheck();
 }
 function renderNotify() {
   document.querySelectorAll('#ntf input[data-n]').forEach(c => { c.checked = !!S.notifyCfg[c.dataset.n]; });
@@ -2191,6 +2194,12 @@ function renderOut() {
   $('fcNews').innerHTML = N.top.map(it => `<li><a href="${esc(/^https:\/\//.test(it.link || '') ? it.link : '#')}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a><div class="small mute">${esc(it.src || '')}, ${ago(it.t)}${it.s > 0 ? ' · <span class="up">positiv</span>' : it.s < 0 ? ' · <span class="down">negativ</span>' : ''}</div></li>`).join('') + (N.n ? `<li class="small mute">Letzte 24 Stunden: ${N.n} Meldungen, ${N.pos} positiv, ${N.neg} negativ</li>` : '<li class="mute">Keine passenden Meldungen in den letzten 24 Stunden.</li>');
   const fc = S.remote && S.remote.fc;
   $('fcHit').innerHTML = rows.length ? `<b>Letzte 180 Tage:</b> im Bereich blieben ${rows.map(([a, O]) => `${esc(a.name)} an ${Math.round(O.hit * 100)} %`).join(', ')} der Tage.${fc && fc.n ? ` <b>Seit dem Start auf Telegram:</b> ${fc.k} von ${fc.n} Prognosen im Bereich.` : ''}` : '';
+}
+// Zinsen, Leitzins, Inflation, Dollar und Öl vom Server, eingeordnet für Gold und Bitcoin
+function renderUmfeld() {
+  const M = (S.remote && S.remote.state && S.remote.state.macro) || [], U = MR.umfeld(M, Date.now()); $('umB').hidden = !U.R.length; if (!U.R.length) return; $('umT').textContent = U.t; $('umT').className = 'c-' + U.c;
+  $('umL').innerHTML = U.R.map(x => `<li><div class="hd"><span class="dot ${x.c}"></span><b>${esc(x.n)}</b><span>${esc(x.w)} ${x.p}</span></div><p class="mute">${esc(x.s)}${x.mon ? ` Stand: ${esc(x.mon)}.` : ''}</p></li>`).join('');
+  $('umQ').textContent = `Das ist nur der Hintergrund. Ob du kaufst oder verkaufst, sagen weiter die Regeln. Quellen: ${[...new Set(M.filter(x => U.R.some(r => r.id === x.id) && x.src).map(x => x.src))].join(', ')}.`;
 }
 // ---------- Falls es crasht ----------
 S.cref = {}; S.crSeen = store.get('crSeen', {}); S.pulled = false;
