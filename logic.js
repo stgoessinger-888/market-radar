@@ -468,7 +468,8 @@ const MR = (() => {
     }
     return rows;
   }
-  const DEF_SPOT = { on: false, amt: 200, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, pf: [], res: 0, v: 2 };
+  // amt = eigener Monatsbetrag. 0 heißt: keinen Betrag nennen, nur Ja oder Nein
+  const DEF_SPOT = { on: false, amt: 0, method: 'zone', w: { BTC: 70, ETH: 10, SOL: 10, XRP: 10 }, pf: [], res: 0, v: 3 };
   const OLD_W = JSON.stringify({ BTC: 25, ETH: 25, SOL: 0, XRP: 0, BNB: 0, GOLD: 25, SILVER: 25 });
   const NAMES = { BITCOIN: 'BTC', ETHEREUM: 'ETH', ETHER: 'ETH', SOLANA: 'SOL', RIPPLE: 'XRP', BINANCECOIN: 'BNB', GOLD: 'GOLD', PAXG: 'GOLD', XAU: 'GOLD', XAUT: 'GOLD', XAUUSD: 'GOLD', SILBER: 'SILVER', SILVER: 'SILVER', XAG: 'SILVER', XAGUSD: 'SILVER', CARDANO: 'ADA', CHAINLINK: 'LINK', DOGECOIN: 'DOGE', AVALANCHE: 'AVAX', POLKADOT: 'DOT', LITECOIN: 'LTC', TRON: 'TRX', TONCOIN: 'TON', POLYGON: 'POL' };
   // Eingabe wie "Bitcoin (BTC)", "btc", "BTCUSDT", "Silber" → Kürzel
@@ -491,12 +492,16 @@ const MR = (() => {
     return pf;
   }
   // Einmalige Umstellung älterer Pläne: Methode Kaufzone, Aufteilung nur noch Bitcoin, Ethereum, Solana, XRP.
-  // Die alte, nie geänderte Beispiel-Aufteilung wird ersetzt, eigene Anteile bleiben. Danach (v = 2) gilt, was eingestellt ist.
+  // Die alte, nie geänderte Beispiel-Aufteilung wird ersetzt, eigene Anteile bleiben (v = 2).
+  // v = 3: Der Beispielbetrag von 200 $ im Monat fällt weg, auch was nach einem Kauf rechnerisch davon übrig blieb. Danach gilt, was eingestellt ist.
   function migrateSpot(x) {
-    if (!x || typeof x !== 'object' || x.v === 2) return x;
-    const w = x.w || {}, untouched = JSON.stringify(Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'GOLD', 'SILVER'].map(k => [k, +w[k] || 0]))) === OLD_W;
-    const own = LT.reduce((a, l) => a + (+w[l.sym] || 0), 0);
-    return { ...x, v: 2, method: 'zone', w: untouched || !own ? { ...DEF_SPOT.w } : w };
+    if (!x || typeof x !== 'object' || x.v === 3) return x;
+    if (x.v !== 2) {
+      const w = x.w || {}, untouched = JSON.stringify(Object.fromEntries(['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'GOLD', 'SILVER'].map(k => [k, +w[k] || 0]))) === OLD_W;
+      const own = LT.reduce((a, l) => a + (+w[l.sym] || 0), 0); x = { ...x, method: 'zone', w: untouched || !own ? { ...DEF_SPOT.w } : w };
+    }
+    const rest = +x.amt === 200 && +x.doneT > 0 && !(+x.prevRes > 0) && +x.res < 200;
+    return { ...x, v: 3, amt: 0, bk: +x.doneT > 0 || +x.done > 0 ? 1 : 0, ...(rest ? { res: 0 } : {}) };
   }
   function cleanSpot(x) {
     const src = x && typeof x === 'object' ? x : {}, o = { ...DEF_SPOT, ...src };
@@ -507,7 +512,8 @@ const MR = (() => {
     // ältere Version: Bestand stand in qty
     o.pf = cleanPf(Array.isArray(src.pf) && src.pf.length ? src.pf : Object.entries(src.qty || {}).map(([sym, qty]) => ({ sym, qty })));
     o.qty = Object.fromEntries(o.pf.filter(e => LT.some(a => a.sym === e.sym)).map(e => [e.sym, e.qty]));
-    o.done = Math.max(0, +o.done || 0); o.doneT = Math.max(0, +o.doneT || 0); o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0)); o.prevPf = cleanPf(o.prevPf);
+    o.done = Math.max(0, +o.done || 0); o.doneT = Math.max(0, +o.doneT || 0); o.bk = o.bk ? 1 : 0; // bk = der letzte Kauf steht mit Beträgen im Portfolio
+    o.prevRes = Math.min(1e9, Math.max(0, +o.prevRes || 0)); o.prevPf = cleanPf(o.prevPf);
     o.accM = /^\d{4}-\d{2}$/.test(o.accM || '') ? o.accM : ''; o.prevAcc = /^\d{4}-\d{2}$/.test(o.prevAcc || '') ? o.prevAcc : '';
     o.hotT = Object.fromEntries(Object.entries(o.hotT && typeof o.hotT === 'object' ? o.hotT : {}).filter(([k, v]) => /^[A-Z0-9]{2,12}$/.test(k) && +v > 0).slice(0, 40).map(([k, v]) => [k, +v]));
     return o;
@@ -520,10 +526,22 @@ const MR = (() => {
     if (cfg.accM) { const [y, mo] = cfg.accM.split('-').map(Number), [y2, mo2] = k.split('-').map(Number); m = Math.min(24, Math.max(0, (y2 - y) * 12 + (mo2 - mo))); }
     return { pot: res + amt * m, months: m, res, amt, key: k };
   }
-  const WEEK7 = 6.5 * 864e5; // „höchstens einmal pro Woche"
+  const WEEK7 = 6.5 * 864e5; // „höchstens einmal pro Woche" beim Teilverkauf
+  // Wochenziel: einmal pro Woche nachkaufen, solange es günstig ist. Die Woche beginnt am Montag (Wiener Zeit).
+  // Montag ist dabei nur ein fester Tag: Seit 2017 war Bitcoin montags um 8 Uhr im Schnitt 0,1 % günstiger als an den Tagen rundherum (tests/research/montag.py)
+  const wocheN = t => { const n = tagN(WIEN(t)); return n - (n + 3) % 7; };
+  // h = heute (0 = Montag), k = Tag des Kaufs in dieser Woche oder null, neu = Beginn der nächsten Woche als Text
+  function wochenziel(cfg, now = Date.now()) {
+    const mo = wocheN(now), d = cfg && cfg.doneT > 0 && wocheN(cfg.doneT) === mo ? tagN(WIEN(cfg.doneT)) - mo : null, neu = tagD(mo + 7);
+    return { h: tagN(WIEN(now)) - mo, k: d, neu: `Montag, ${+neu.slice(8)}. ${MON_DE[+neu.slice(5, 7) - 1]}` };
+  }
   // Monatsplan: was diesen Monat kaufen, zurücklegen oder verkaufen?
   // cfg: { amt, method, w: {SYM: Anteil}, qty: {SYM: Menge}, res } · info: {SYM: {st, price}} (Preise in USD, Beträge in Kontowährung, rate = USD je Einheit)
   function spotPlan(cfg, info, rate = 1, now = Date.now()) {
+    if (!(+cfg.amt > 0)) {
+      const P = spotPlan({ ...cfg, amt: 1000, res: 0, accM: '' }, info, rate, now), res = Math.max(0, +cfg.res || 0);
+      return { ...P, ohne: true, pot: 0, toRes: 0, resAfter: res, used: 0, rows: P.rows.map(r => ({ ...r, buyQty: null, toRes: 0 })) };
+    }
     const method = LT_METHODS[cfg.method] ? cfg.method : 'mix', amt = Math.max(0, +cfg.amt || 0), res0 = Math.max(0, +cfg.res || 0);
     const act = LT.filter(a => (+(cfg.w || {})[a.sym] || 0) > 0), sumW = act.reduce((a, x) => a + +cfg.w[x.sym], 0);
     const ok = a => info[a.sym] && (method === 'amp' ? !!info[a.sym].amp : method === 'zone' ? !!info[a.sym].zone && !info[a.sym].zone.error : info[a.sym].st && !info[a.sym].st.error);
@@ -1305,13 +1323,17 @@ const MR = (() => {
   // Ein Tipp auf einen Knopf. st = Einstellungen, a = { k: Art, … }, x = { now, px: aktuelle Kurse, rot: { M, px }, m: Betrag als Text, tag: Datum als Text }
   // Ergebnis: { set: geänderte Teile der Einstellungen, t: was eingetragen wurde } oder { err: warum nicht }
   function act(st, a, x) {
-    const now = x.now, m = x.m || (v => de(v, 0) + ' $'), q = v => de(v, v >= 1000 ? 0 : v >= 1 ? 3 : 5), nm = s => tName(TSYM(s)), P = s => { const p = (x.px || {})[TSYM(s)]; return p > 0 ? p : null; }, err = t => ({ err: t }), tag = x.tag || (t => new Date(t).toISOString().slice(0, 10)), kein = err('Die Kurse sind gerade nicht erreichbar. Tippe in einer Minute noch einmal.');
+    const now = x.now, m = x.m || (v => de(v, 0) + ' $'), q = v => de(v, v >= 1000 ? 0 : v >= 1 ? 3 : 5), nm = s => tName(TSYM(s)), P = s => { const p = (x.px || {})[TSYM(s)]; return p > 0 ? p : null; }, err = t => ({ err: t }), kein = err('Die Kurse sind gerade nicht erreichbar. Tippe in einer Minute noch einmal.');
     const T = a.id && st.trades.find(t => t.id === a.id), weg = err('Dieser Trade ist schon aus der Liste.');
+    if (a.k === 'spot') {
+      const sp = cleanSpot(st.spot), W = wochenziel(sp, now); if (W.k != null) return err('Den Kauf für diese Woche hast du schon eingetragen.');
+      if (!(sp.amt > 0) || !a.rows.length) return { set: { spot: cleanSpot({ ...sp, doneT: now, bk: 0 }) }, t: `Eingetragen, dein Wochenziel ist erreicht. Weiter geht es am ${W.neu}.` };
+    }
     if (a.k === 'spot' || a.k === 'crash') {
       const sp = cleanSpot(st.spot), cr = a.k === 'crash', L = a.rows.map(([s, u]) => ({ s, u, p: P(s) })), sum = L.reduce((c, r) => c + r.u, 0); if (!L.length || L.some(r => !r.p)) return kein;
-      if (!cr && sp.doneT && now - sp.doneT < WEEK7) return err('Den Nachkauf für diese Woche hast du schon eingetragen.'); let pf = sp.pf; for (const r of L) pf = pfAdd(pf, r.s, r.u / r.p, r.p); const K = spotPot(sp, now), was = joinDe(L.map(r => `${q(r.u / r.p)} ${r.s} für ${m(r.u)}`));
+      let pf = sp.pf; for (const r of L) pf = pfAdd(pf, r.s, r.u / r.p, r.p); const K = spotPot(sp, now), was = joinDe(L.map(r => `${q(r.u / r.p)} ${r.s} für ${m(r.u)}`));
       if (cr) { const n = cleanSpot({ ...sp, pf, crash: Math.max(0, sp.crash - sum) }); return { set: { spot: n }, t: `Gekauft: ${was}. In der Crash-Kasse sind noch ${m(n.crash)}.` }; }
-      const n = cleanSpot({ ...sp, prevRes: sp.res, prevPf: sp.pf, prevAcc: sp.accM, pf, res: Math.max(0, K.pot - sum), accM: K.key, doneT: now }); return { set: { spot: n }, t: `Gekauft: ${was}. In der Nachkauf-Kasse sind noch ${m(n.res)}. Der nächste Kauf ist frühestens am ${tag(now + 7 * 864e5)} dran.` };
+      const n = cleanSpot({ ...sp, prevRes: sp.res, prevPf: sp.pf, prevAcc: sp.accM, pf, res: Math.max(0, K.pot - sum), accM: K.key, doneT: now, bk: 1 }); return { set: { spot: n }, t: `Gekauft: ${was}. In der Nachkauf-Kasse sind noch ${m(n.res)}. Dein Wochenziel ist erreicht, weiter geht es am ${wochenziel(sp, now).neu}.` };
     }
     if (a.k === 'sell') {
       const sp = cleanSpot(st.spot), it = sp.pf.find(e => e.sym === a.s), p = P(a.s), f = Math.min(1, Math.max(0, a.f)); if (!it) return err(`${nm(a.s)} steht nicht mehr in deinem Portfolio.`); if (f < 0.5 && sp.hotT[a.s] && now - sp.hotT[a.s] < WEEK7) return err('Den Teilverkauf für diese Woche hast du schon eingetragen.'); if (!p) return kein;
@@ -1408,20 +1430,22 @@ const MR = (() => {
   }
   // ---------- „Das machst du heute“: eine Liste für alles ----------
   // App und Server füllen dieselbe Liste. Jeder Eintrag: k = Art, c = Farbe, t = was tun, s = warum, li = einzelne Schritte, id, info = nur zur Kenntnis (zählt nicht als Aufgabe)
-  // x: { spot, zone, checks, rot, sell, plan, crash, tasks, ev, m: Betrag als Text }
+  // x: { spot, zone, checks, rot, sell, plan, crash, tasks, ev, mo: heute ist Montag, m: Betrag als Text }
   const joinDe = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
   function todayList(x) {
     const L = [], m = x.m || (v => de(v, 0) + ' $'), T = x.spot, X = x.crash;
     if (X && X.code === 'buy') L.push({ k: 'crash', c: 'red', t: `Flash Crash: ${joinDe(X.list.filter(a => a.wide && a.n >= 1).map(a => ltAsset(a.s).name))} aus der Crash-Kasse kaufen`, s: 'Der Kaufkurs ist erreicht. Nur Spot, mit Limit-Order.' });
     else if (X && X.code === 'pre') L.push({ k: 'crash', c: 'yellow', t: 'Bitcoin fällt schnell: Limit-Orders prüfen', s: 'Noch nicht kaufen, nur vorbereiten.' });
-    for (const c of tradeSort((x.checks || []).filter(c => !['keep', 'nodata'].includes(c.act)))) L.push({ k: 'trade', c: c.c === 'green' ? 'yellow' : c.c, t: `${c.name} ${c.side}: ${c.label}`, s: c.text, id: c.id, act: c.act, v: c.newStop || null, p: c.price });
+    for (const c of tradeSort((x.checks || []).filter(c => !['keep', 'nodata'].includes(c.act)))) L.push({ k: 'trade', c: c.c === 'green' ? 'yellow' : c.c, t: `${c.name} ${c.side}: ${c.label}`, s: c.text, id: c.id, act: c.act, v: c.newStop || null, p: c.price, n: c.name });
     for (const a of x.sell || []) L.push({ k: 'sell', c: a.advice.c, t: a.advice.sell === 1 ? `${a.name}: Verkauf prüfen` : `${a.name}: ${Math.round((a.advice.sell || 0.1) * 100)} % verkaufen`, s: a.advice.text, id: a.sym, f: a.advice.sell || 0 });
     if (T && !T.done && T.c !== 'grey') {
       const b = T.rows.filter(r => r.now > 0.5), z = x.zone;
-      if (b.length) L.push({ k: 'spot', c: 'green', t: `${joinDe(b.map(r => `${r.name} für ${m(r.now)}`))} nachkaufen`, s: T.method === 'zone' ? `${z && !z.error ? `${z.zone === 'strong' ? 'Sehr günstig' : 'Kaufzone'}: ${z.buyN} von ${z.buyMax} Boden-Signalen. ` : ''}Das ist für viele Jahre gedacht. Der nächste Kauf ist frühestens in einer Woche dran.` : `Laut deinem Plan (${LT_METHODS[T.method]}).`, amt: T.now });
+      const zo = T.method === 'zone', N = b.map(r => r.name), auch = b[0] && b[0].sym === 'BTC' ? N.slice(1) : [], wozu = zo ? `${x.mo ? 'Heute ist Montag, dein Kauftag. ' : ''}Einmal pro Woche reicht.` : `Laut deinem Plan (${LT_METHODS[T.method]}).`;
+      if (b.length && T.ohne) L.push({ k: 'spot', c: 'green', t: `Ja, heute ${auch.length ? 'Bitcoin' : joinDe(N)} ${zo ? 'nachkaufen' : 'kaufen'}`, s: `${auch.length ? `Auch ${zo ? 'günstig' : 'dabei'}: ${joinDe(auch)}. ` : ''}${wozu}`, wer: N, auch });
+      else if (b.length) L.push({ k: 'spot', c: 'green', t: `${joinDe(b.map(r => `${r.name} für ${m(r.now)}`))} nachkaufen`, s: `${zo && z && !z.error ? `${z.zone === 'strong' ? 'Sehr günstig' : 'Kaufzone'}: ${z.buyN} von ${z.buyMax} Boden-Signalen. ` : ''}${wozu}`, wer: N, amt: T.now, rows: b.map(r => [r.name, r.now]) });
       else if (/kein Geld/.test(T.title)) L.push({ k: 'cash', c: 'yellow', t: 'Kaufzone, aber deine Nachkauf-Kasse ist leer', s: 'Trag ein, wie viel Bargeld für Nachkäufe bereitliegt, dann rechnet die App den Betrag aus.' });
     }
-    const M = x.rot; if (M && M.act) L.push({ k: 'rot', c: 'yellow', t: M.start ? `Rotation starten: ${m(M.V.total)} aufteilen` : 'Rotation: umschichten', s: '', li: [...M.moves.map(a => `${a.name}${a.s && a.s !== a.name ? ` (${a.s})` : ''} ${a.d < 0 && a.all ? `ganz verkaufen (${m(-a.d)})` : `für ${m(Math.abs(a.d))} ${a.d > 0 ? 'kaufen' : 'verkaufen'}`}${a.why ? `, ${ALT_WHY[a.why]}` : ''}`), ...(M.start ? [`Der Rest (${m(M.tgt.C * M.V.total)}) wartet in USDC`] : [])] });
+    const M = x.rot; if (M && M.act) L.push({ k: 'rot', c: 'yellow', kauf: M.moves.some(a => a.d > 0), t: M.start ? `Rotation starten: ${m(M.V.total)} aufteilen` : 'Rotation: umschichten', s: '', li: [...M.moves.map(a => `${a.name}${a.s && a.s !== a.name ? ` (${a.s})` : ''} ${a.d < 0 && a.all ? `ganz verkaufen (${m(-a.d)})` : `für ${m(Math.abs(a.d))} ${a.d > 0 ? 'kaufen' : 'verkaufen'}`}${a.why ? `, ${ALT_WHY[a.why]}` : ''}`), ...(M.start ? [`Der Rest (${m(M.tgt.C * M.V.total)}) wartet in USDC`] : [])] });
     const P = x.plan; if (P && P.on) {
       if (P.bal) L.push({ k: 'bal', c: 'yellow', t: 'Einmal im Jahr: Töpfe ausgleichen', s: `Zu groß: ${joinDe(P.over.map(a => `${a.name} (${m(a.diff)} zu viel)`))}. Der Ausgleich hat im Test den größten Rückgang fast halbiert.` });
       else if (P.steps.length) L.push({ k: 'plan', c: 'yellow', t: `${m(P.steps.reduce((a, b) => a + b.amt, 0))} auf deine Töpfe verteilen`, s: '', li: P.steps.map(a => `${a.name}: ${m(a.amt)}`) });
@@ -1430,6 +1454,20 @@ const MR = (() => {
     const rank = { red: 0, green: 1, yellow: 1, grey: 2 }; L.sort((a, b) => rank[a.c] - rank[b.c]);
     for (const e of x.ev || []) L.push({ k: 'ev', c: 'grey', info: true, t: e.t, s: e.s });
     return L;
+  }
+  // Die eine Ampel der Startseite: Rot = zuerst etwas sichern, Grün = heute kaufen, Gelb = warten. w = das Wort neben der Lampe, s = ein Satz dazu
+  // x: { zone: Kaufzone von Bitcoin, mo: heute ist Montag, next: ab wann es weitergeht (Text), wenn das Wochenziel erreicht ist, monat: Plan mit Monatskäufen }
+  function ampelHeute(L, x = {}) {
+    const n = L.filter(a => !a.info), rot = n.find(a => a.c === 'red'), kauf = n.find(a => a.k === 'spot' || a.k === 'cash') || n.find(a => a.k === 'rot' && a.kauf), z = x.zone && !x.zone.error ? x.zone : null, hot = !!z && z.zone === 'hot';
+    if (rot) return { c: 'red', w: 'Achtung', x: rot, s: rot.k === 'crash' ? 'Die Kurse stürzen ab. Jetzt zählt nur dein Crash-Plan.' : rot.k === 'trade' ? 'Ein Trade braucht dich jetzt. Alles andere kann warten.' : hot ? `Bitcoin ist überhitzt: ${z.hotN} von ${z.hotMax} Hoch-Signalen. Jetzt Gewinn sichern.` : 'Ein Wert in deinem Portfolio steht auf Verkaufen.' };
+    if (hot) return { c: 'red', w: 'Achtung', s: `Bitcoin ist überhitzt: ${z.hotN} von ${z.hotMax} Hoch-Signalen. Heute nichts kaufen.` };
+    if (kauf) {
+      const N = kauf.wer || [], b = !N.length || N.includes('Bitcoin'), an = z && z.zone !== 'normal';
+      return { c: 'green', w: 'Kaufen', x: kauf, s: (x.mo && kauf.k === 'spot' && !x.monat ? 'Montag ist dein Kauftag. ' : '') + (kauf.k === 'rot' ? 'Deine Rotation ist heute dran.' : b && an ? `Bitcoin ist ${z.zone === 'strong' ? 'sehr günstig' : 'günstig'}. ${z.buyN} von ${z.buyMax} Signalen sprechen dafür.` : b ? 'Laut deinem Plan ist heute Kauftag.' : `${joinDe(N)} ${N.length > 1 ? 'sind' : 'ist'} gerade günstig.`) };
+    }
+    if (n.length) return { c: 'yellow', w: 'Warten', s: `Heute nichts nachkaufen. ${n.length === 1 ? 'Eine Sache ist aber zu tun.' : `${n.length} Sachen sind aber zu tun.`}` };
+    if (x.next) return { c: 'yellow', w: 'Warten', s: x.monat ? `Für heute ist alles erledigt. Nachkaufen geht wieder ab ${x.next}.` : `Wochenziel erreicht. Weiter geht es am ${x.next}.`, fertig: true };
+    return { c: 'yellow', w: 'Warten', s: z ? `Heute musst du nichts tun. Für Bitcoin ${z.buyN === 1 ? 'spricht' : 'sprechen'} ${z.buyN} von ${z.buyMax} Signalen, gekauft wird ab ${z.need}.` : 'Heute musst du nichts tun.', sig: z ? [z.buyN, z.buyMax, z.need] : null };
   }
   // Überschrift dazu
   function todayHead(L) {
@@ -1546,7 +1584,7 @@ const MR = (() => {
   function spotToday(cfg, info, ctx = {}) {
     const P = spotPlan(cfg, info, 1, ctx.now || Date.now()); let now = 0, wait = 0;
     // Kaufzone: höchstens ein Nachkauf pro Woche
-    if (P.method === 'zone') ctx = { ...ctx, done: !!cfg.doneT && (ctx.now || Date.now()) - cfg.doneT < WEEK7 };
+    if (P.method === 'zone') ctx = { ...ctx, done: wochenziel(cfg, ctx.now || Date.now()).k != null };
     const rows = P.rows.map(r => {
       const I = info[r.sym], st = I && I.st, L = spotLight(st, { block: ctx.block, warn: (ctx.warn || {})[r.sym], now: ctx.now, ...(P.method === 'amp' ? { amp: (I && I.amp) || null } : P.method === 'zone' ? { zone: (I && I.zone) || null } : {}) });
       const x = { ...r, light: L, now: ctx.done ? 0 : r.buy, wait: 0, cond: '' };
@@ -1554,13 +1592,13 @@ const MR = (() => {
         if (L.reason === 'block') { x.wait = r.buy; x.now = 0; x.cond = ctx.block ? `nach dem Termin (${ctx.block.name}), am besten morgen` : 'wenn die Risikomeldung geklärt ist'; }
         else if (L.reason === 'wobble' && P.method !== 'dca' && P.method !== 'amp') { const part = P.method === 'mix' ? Math.max(0, r.buy - r.share / 2) : r.buy; x.wait = part; x.now = r.buy - part; x.cond = `erst, wenn der Kurs wieder über ${px(st.s10)} liegt`; }
       }
-      x.nowQty = x.now > 0.5 && I && I.price ? x.now / I.price : null;
+      x.nowQty = !P.ohne && x.now > 0.5 && I && I.price ? x.now / I.price : null;
       now += x.now; wait += x.wait; return x;
     });
     let c, title;
     if (!P.sumW) { c = 'grey'; title = 'Noch kein Plan'; }
     else if (rows.every(r => r.light.reason === 'nodata')) { c = 'grey'; title = 'Kurse fehlen gerade'; }
-    else if (ctx.done) { c = 'done'; title = P.method === 'zone' ? 'Diese Woche schon nachgekauft' : 'Diesen Monat erledigt'; }
+    else if (ctx.done) { c = 'done'; title = P.method === 'zone' ? 'Wochenziel erreicht' : 'Diesen Monat erledigt'; }
     else if (P.method === 'zone') {
       const on = rows.filter(r => r.now > 0.5), hot = rows.filter(r => r.light.c === 'red'), names = x => x.map(r => r.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
       if (on.length) { c = 'green'; title = `Ja, heute ${names(on)} nachkaufen`; }
@@ -2037,6 +2075,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { WIEN, tagN, tagD, okD, plusM, monName, euro, HKAT, katOf, cleanHf, cleanHv, cleanHm, cleanHh, hhView, hhRoll, liesGeld, T_WH, cleanTodo, todoDone, todoWann, todoView, todoHeute, liesDatum, liesAufgabe, umfeld, bkInfo, bkText, BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, botEcht, jfOf, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { WIEN, tagN, tagD, okD, plusM, monName, euro, HKAT, katOf, cleanHf, cleanHv, cleanHm, cleanHh, hhView, hhRoll, liesGeld, T_WH, cleanTodo, todoDone, todoWann, todoView, todoHeute, liesDatum, liesAufgabe, umfeld, bkInfo, bkText, BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, wochenziel, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, botEcht, jfOf, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, ampelHeute, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;

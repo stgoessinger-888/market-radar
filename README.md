@@ -1,14 +1,13 @@
 # Market Radar
 
-Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun ist, und ein kleiner Server schickt es per Telegram. Bedient wird sie über fünf Bereiche unten am Bildschirm:
+Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun ist, und ein kleiner Server schickt es per Telegram. Bedient wird sie über vier Bereiche unten am Bildschirm. Jeder Bereich außer „Heute“ beginnt mit einer Liste seiner Seiten und einem Satz zum Stand:
 
 | Bereich | Seiten |
 |---|---|
-| **Heute** | Ampel, Liste „Das machst du heute“ (mit „Erledigt“), „Einmal einrichten“ (was noch fehlt), alles im Blick, nächste Termine |
-| **Geld** | Aufteilung, Portfolio, Nachkaufen, Rotation, Crash, Zinsen |
-| **Trades** | Offene Trades, Tagebuch, Bot, Alarme |
-| **Markt** | Ausblick, Signale; in der Ansicht „Profi“ auch Trading-Score, Protokoll, Backtest, Labor, Umfeld |
-| **Mehr** | Haushalt, Aufgaben, OKX und Ledger, Sicherung, Einstellungen |
+| **Heute** | Eine Ampel mit Worten (Achtung, Warten, Kaufen) und darunter nur, was zu tun ist, ein Schritt nach dem anderen |
+| **Geld** | Portfolio, Nachkaufen, Aufteilung, Rotation, Crash-Plan, Zinsen, Haushalt |
+| **Trades** | Offene Trades, Tagebuch, Bot, Kurs-Alarme, Signale, Ausblick bis morgen |
+| **Mehr** | „Einmal einrichten“, Aufgaben, OKX und Ledger, Sicherung, Einstellungen; in der Ansicht „Profi“ auch Trading-Score, Umfeld, Protokoll, Backtest, Strategie-Labor |
 
 Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge gibt nichts in diesem Projekt auf. Die Entscheidung triffst du selbst.
 
@@ -23,6 +22,8 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 
 ## Regeln
 - **Kaufzone (Spot):** sechs Boden-Signale für Bitcoin (AHR999 < 0,45, MVRV < 1, Puell < 0,5, Mayer < 0,8, höchstens 10 % über der 200-Wochen-Linie, Wochen-RSI < 35), gekauft wird ab drei, höchstens einmal pro Woche. Altcoins: drei Kurs-Signale, ab zwei. Überhitzt ab zwei Hoch-Signalen: 10 % Teilgewinn, höchstens einmal pro Woche.
+- **Ampel der Startseite** (`MR.ampelHeute`): Rot = zuerst etwas sichern (Trade ohne Stop, Flash Crash, überhitzter Markt), Grün = heute nachkaufen, Gelb = warten. App und Telegram füllen dieselbe Liste (`MR.todayList`).
+- **Wochenziel** (`MR.wochenziel`): ein Nachkauf pro Kalenderwoche, solange es günstig ist. Die Woche beginnt am Montag, verpasst man ihn, bleibt der Kauf bis Sonntag offen. Ohne eigenen Monatsbetrag (`spot.amt` = 0) sagt die App nur Ja oder Nein und trägt nichts ins Portfolio ein. Mit eigenem Betrag nennt sie Summen und bucht den Kauf.
 - **Trading-Bot (Spielgeld):** nur Long, kein Hebel, drei Bausteine. Coins: die 10 größten nach Marktwert und Umsatz (Liste in `logic.js`, `TRADE`, alle paar Monate erneuern). Kauf, wenn der Tag über dem höchsten Schluss der 55 Tage davor und über der 200-Tage-Linie schließt und Bitcoin über seiner 200-Tage-Linie liegt. Risiko 0,5, 1 oder 2 % je Trade, höchstens 25 % (Mutig 33 %) je Coin, höchstens 5 gleichzeitig. Stop 3× ATR, wandert mit dem höchsten Schluss, Verkauf auch unter dem tiefsten Schluss der 20 Tage davor. Gold und Aktien (S&P 500): Montag mit dem Wochenschluss, über der 200-Tage-Linie je 25 % (Vorsichtig 15 %) des Kontos, darunter verkauft. Abgezogen werden je Kauf und Verkauf die eingestellte Gebühr (Standard 0,4 %) und 0,1 % Kursunterschied. Geprüft wird kurz nach 1 Uhr (Wien), Stand mit `/bot`. Erst nach 90 Tagen, 10 beendeten Trades, Gewinn nach Gebühren und einem Rückgang wie im Test ist die Regel in der App als bestätigt markiert.
 - **Plan für das ganze Geld:** fünf Töpfe (Langfristig, Rotation, Trading, Crash-Kasse, Bargeld) mit festen Anteilen: Vorsichtig 10/35/15/10/30, Ausgewogen 25/35/15/10/15, Mutig 45/30/15/5/5 %. Neues Geld füllt zuerst den Topf, der am weitesten zurückliegt, ausgeglichen wird einmal im Jahr. Je Trade höchstens 2 % vom Trading-Konto.
 - **Trade-Tagebuch:** Jeder beendete Trade wird mit Ergebnis nach Gebühren, R-Vielfachem, Grund und Notiz abgelegt. Sonntags kommt der Wochenrückblick: was gut war, was Geld gekostet hat, ob Regeln gebrochen wurden.
@@ -41,6 +42,7 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 - Bereich für 24 Stunden: an 3.637 Abenden seit 2017 zu 81 % eingehalten, in jedem Jahr zwischen 77 und 84 % (`check_out.js`).
 - Chance, dass ein Stop erreicht wird: vorhergesagt 15 / 35 / 55 %, eingetreten 15 / 37 / 59 % (`touch.js`).
 - Richtung des nächsten Tages: Ampel 2023 bis 2026 zu 50 % richtig (`dir.js`).
+- Montag als Kauftag (`montag.py`): Bitcoin war seit 2017 montags um 8 Uhr im Schnitt 0,1 % günstiger als an den Tagen rundherum, statistisch nicht von Zufall zu unterscheiden (t = −1,0). In 3 von 14 Jahren war der Montag der günstigste Wochentag.
 - Rund 5.000 Trades abends angepasst (`manage.js`): Alles schließen war am schlechtesten, Nachziehen und Einstand ungefähr neutral, halbe Position früh verkaufen kostete Gewinn. 1-Std.-Signale nach Kosten im Minus, 4-Std.-Signale leicht im Plus.
 - Trading-Bot (`bot/bt.js`, mit den Funktionen der App), 2019 bis 21.12.2026, je Woche die 10 größten Coins von damals, 0,5 % Kosten je Seite: „Ausgewogen“ aus 1.000 $ rund 5.090 $ (23 % pro Jahr, höchstens 17 % Rückgang), seit 2022 rund 15 % pro Jahr. „Vorsichtig“ 12 % pro Jahr mit 10 % Rückgang, „Mutig“ 27 % mit 25 %, seit 2022 aber nicht mehr als „Ausgewogen“. 47 % der 189 Trades endeten im Plus (im Schnitt +36 %, Verlierer −10 %). Schlechteste 12 Monate −13 %, 21 % aller 12-Monats-Zeiträume im Minus. Bitcoin halten: 36 % pro Jahr mit 77 % Rückgang.
 - Welcher Markt? Gleiche Regel, gleiche Größe, Gewinn seit 2019 aus 1.000 $ und wie viele von 9 einfachen Regeln seit 2022 im Plus waren: Coins 1–10 3.495 $ (9), Coins 11–40 2.838 $ (0), Coins 41–150 1.488 $ (0), Öl und Gas 1.279 $ (1), Silber 1.172 $ (3), Aktien-Index 1.109 $ (5), Gold 1.063 $ (6), Getreide und Zucker 945 $ (0), Platin, Palladium, Kupfer 916 $ (0), US-Einzelaktien 870 $ (2).

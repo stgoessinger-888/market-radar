@@ -37,7 +37,7 @@ const MR = globalThis.MR;
   MR.spotToday(MR.cleanSpot({}), { BTC: { price: 1, zone: MR.zoneCalc(dz.slice(-400), { btc: true }) } }, { now: 0 }); MR.pfView(MR.cleanSpot({ pf: [{ sym: 'BTC', qty: 1 }] }), {}, 0);
 }
 
-const VERSION = '2026-12-24.31';
+const VERSION = '2026-12-24.32';
 const BIN = 'https://data-api.binance.vision/api/v3';
 const KRAKEN_PAIR = MR.KRAKEN;
 const KRAKEN_MIN = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
@@ -303,7 +303,7 @@ const tradeKb = checks => (checks || []).filter(c => c.id && !/^pos-/.test(c.id)
 // Knöpfe zur Liste „Das machst du heute“
 function dayKb(D, checks, now) {
   const d = dNr(now), R = []; for (const x of D.L) {
-    if (x.k === 'spot') R.push([['✅ Nachgekauft', `b|${d}|${D.T.rows.filter(q => q.now > 0.5 && q.nowQty).map(q => q.sym + kurz6(q.now)).join('|')}`]]);
+    if (x.k === 'spot') R.push([['✅ Nachgekauft', `b|${d}|${D.T.ohne ? '' : D.T.rows.filter(q => q.now > 0.5 && q.nowQty).map(q => q.sym + kurz6(q.now)).join('|')}`]]);
     else if (x.k === 'sell' && x.f > 0) R.push([[`✅ ${MR.ltAsset(x.id).name}${x.f < 1 ? `: ${Math.round(x.f * 100)} %` : ''} verkauft`, `v|${d}|${x.id}|${x.f}`]]);
     else if (x.k === 'rot') R.push([['✅ Umgeschichtet', `r|${d}`]]); else if (x.k === 'bal') R.push([['✅ Ausgeglichen', `e|${d}`]]);
     else if (x.k === 'task') R.push([[`✅ ${x.t.slice(0, 40)}`, `t|${x.id}`]]); else if (x.k === 'plan') R.push([['✅ So verteilt', `p|${d}|${D.P.steps.map(q => q.k + kurz6(q.amt)).join('|')}`]]);
@@ -326,7 +326,7 @@ async function tgSave(env, old, set, now) { const s = cleanSettings({ ...old, ..
 const NICHT_DA = 'Dafür muss zuerst die App mit dem Server verbunden sein: App öffnen, „Mehr“, dann „Einstellungen“.';
 // Eine Änderung eintragen und „Rückgängig“ möglich machen. x: { key: Knopf-Kennung gegen doppeltes Tippen, mid, kb }
 async function tgDo(B, env, chat, st, a, x, now) {
-  const res = MR.act(st, a, { now, m: mitGeld(st, x.eur), px: x.px, rot: x.rot, tag: t => dayName(t, { day: 'numeric', month: 'numeric' }) }); if (res.err) return res;
+  const res = MR.act(st, a, { now, m: mitGeld(st, x.eur), px: x.px, rot: x.rot }); if (res.err) return res;
   const D = await kvGet(env, 'tgd', { u: [], d: {} }), id = now.toString(36), rec = { id, t: now, b: MR.backOf(st, res), key: x.key || null, mid: x.mid || null, kb: x.kb || null };
   await tgSave(env, st, res.set, now); D.u = [rec, ...D.u].slice(0, 10); if (x.key) D.d = Object.fromEntries(Object.entries({ ...D.d, [x.key]: now }).sort((p, q) => q[1] - p[1]).slice(0, 60)); await kvPut(env, 'tgd', D);
   const rows = a.k === 'close' && res.jid && a.w === 'plan' ? [[['War aus dem Bauch', `w|${res.jid}|bauch`]], [['↩️ Rückgängig', `u|${id}`]]] : [[['↩️ Rückgängig', `u|${id}`]]];
@@ -350,9 +350,9 @@ async function tgPress(B, env, q, tg, now) {
     await tgSave(env, st, res.set, now); D.u = [{ id: rid, t: now, b: MR.backOf(st, res), key, q: q0 }, ...D.u].slice(0, 10); D.d = Object.fromEntries(Object.entries({ ...D.d, [key]: now }).sort((p, q) => q[1] - p[1]).slice(0, 60)); await kvPut(env, 'tgd', D);
     await edit(mk.map(z => z.map(b => b.callback_data === data ? { text: `✓ ${q0.text.replace(/^✅ /, '').slice(0, 30)} · doch nicht`, callback_data: `u|${rid}` } : b))); return say(res.t);
   }
-  const paare = () => v.map(y => y.match(/^([A-Z]+)([\d.e+-]+)$/)).filter(Boolean).map(y => [y[1], +y[2]]), T = st.trades.find(t => t.id === id);
-  const a = k === 'b' ? { k: 'spot', rows: paare() } : k === 'k' ? { k: 'crash', rows: paare() } : k === 'v' ? { k: 'sell', s: v[0], f: +v[1] } : k === 'r' ? { k: 'rot' } : k === 'p' ? { k: 'plan', steps: Object.fromEntries(paare()) } : k === 'e' ? { k: 'bal' } : k === 's' ? { k: 'stop', id, v: +v[0] } : k === 'c' ? { k: 'close', id, p: +v[0] || null, w: v[1] || 'plan' } : k === 'o' ? { k: 'open', id } : k === 'w' ? { k: 'why', id, w: v[0] } : k === 'a' ? (v[0] === 'x' ? { k: 'alarmX', id } : { k: 'alarmN', id, neu: 'a' + now.toString(36) }) : null; if (!a) return say('Das kenne ich nicht.');
-  const syms = a.rows ? a.rows.map(y => y[0]) : a.k === 'sell' ? [a.s] : a.k === 'close' && !a.p && T ? [T.sym] : [], need = syms.map(MR.TSYM).filter(y => KRAKEN_PAIR[y]), px = need.length || st.cur === 'EUR' ? await quotes(B, need.length ? need : ['BTC']) : {}, rot = k === 'r' ? rotInfo(await kvGet(env, 'cache', {}), st) : null;
+  const paare = () => v.map(y => y.match(/^([A-Z]+)([\d.e+-]+)$/)).filter(Boolean).map(y => [y[1], +y[2]]), T = st.trades.find(t => t.id === id), ohne = k === 'b' && !(st.spot.amt > 0);
+  const a = k === 'b' ? { k: 'spot', rows: ohne ? [] : paare() } : k === 'k' ? { k: 'crash', rows: paare() } : k === 'v' ? { k: 'sell', s: v[0], f: +v[1] } : k === 'r' ? { k: 'rot' } : k === 'p' ? { k: 'plan', steps: Object.fromEntries(paare()) } : k === 'e' ? { k: 'bal' } : k === 's' ? { k: 'stop', id, v: +v[0] } : k === 'c' ? { k: 'close', id, p: +v[0] || null, w: v[1] || 'plan' } : k === 'o' ? { k: 'open', id } : k === 'w' ? { k: 'why', id, w: v[0] } : k === 'a' ? (v[0] === 'x' ? { k: 'alarmX', id } : { k: 'alarmN', id, neu: 'a' + now.toString(36) }) : null; if (!a) return say('Das kenne ich nicht.');
+  const syms = a.rows ? a.rows.map(y => y[0]) : a.k === 'sell' ? [a.s] : a.k === 'close' && !a.p && T ? [T.sym] : [], need = syms.map(MR.TSYM).filter(y => KRAKEN_PAIR[y]), px = need.length || (st.cur === 'EUR' && !ohne) ? await quotes(B, need.length ? need : ['BTC']) : {}, rot = k === 'r' ? rotInfo(await kvGet(env, 'cache', {}), st) : null;
   // Der gedrückte Knopf wird zu „Erledigt“, die anderen bleiben
   const done = mk.map(z => z.map(b => b.callback_data === data ? { text: '✓ Erledigt', callback_data: 'x' } : b)), still = ['w', 'a', 'o'].includes(k);
   if (still) { const res = MR.act(st, a, { now, px }); if (res.err) return say(res.err, true); await tgSave(env, st, res.set, now); await edit(k === 'a' ? (v[0] === 'x' ? mk.filter(z => !z.some(b => b.callback_data === data)) : done) : k === 'w' ? mk.filter(z => !z.some(b => b.callback_data === data)) : done); return say(res.t, k === 'o'); }
@@ -374,7 +374,7 @@ function geldText(st, cache, q, m, now) {
 }
 // ---------- Haushalt und Aufgaben ----------
 function hausText(st, now) {
-  const v = MR.hhView(st, now), E = MR.euro; if (!v.da) return '🏠 <b>Haushalt noch leer</b>\n\nSchreib mir einfach, was du ausgibst:\n„12,50 Essen“ oder „Ausgabe 45 Tanken gestern“.\n\nEinnahmen, feste Kosten und dein Haushaltsgeld trägst du in der App ein: „Mehr“, dann „Haushalt“.';
+  const v = MR.hhView(st, now), E = MR.euro; if (!v.da) return '🏠 <b>Haushalt noch leer</b>\n\nSchreib mir einfach, was du ausgibst:\n„12,50 Essen“ oder „Ausgabe 45 Tanken gestern“.\n\nEinnahmen, feste Kosten und dein Haushaltsgeld trägst du in der App ein: „Geld“, dann „Haushalt“.';
   const L = [`🏠 <b>Haushalt · ${MR.monName(v.D).split(' ')[0]}</b>`, '', hausZeile(v)]; if (v.kat.length) L.push('', ...v.kat.slice(0, 9).map(([k, a]) => `• ${k} ${E(a)}`));
   if (v.fi || v.vi) L.push('', `<b>Dein Monat:</b> ${E(v.fi + v.vi)} rein, ${E(v.fo)} feste Kosten${v.lim ? `, ${E(v.lim)} Haushaltsgeld` : ''}${v.sav ? `, ${E(v.sav)} Sparen` : ''}. Übrig: ${E(v.frei + v.vi)}.`); if (v.g) L.push(`🎯 ${esc(v.g.n || 'Sparziel')}: ${E(v.g.h)} von ${E(v.g.a)} (${Math.round(v.g.p * 100)} %)${v.g.fertig ? `, fertig im ${MR.monName(v.g.fertig)}` : ''}`);
   L.push('', 'Eintragen: „12,50 Essen“ oder „Einnahme 500 Verkauf“.'); return L.join('\n');
@@ -397,7 +397,7 @@ async function tgText(B, env, m, tg, now) {
   if (cmd === 'crash') { await send(crashPlanText(st, await kvGet(env, 'crash', null), await eurQ([]), env)); return {}; }
   if (cmd === 'rotation') { const I = rotInfo(await kvGet(env, 'cache', {}), st), q = await eurQ([]); await send(I ? rotText(I, { full: true, eur: st.cur === 'EUR' ? q.EUR : null, env }).join('\n') : 'Die Rotation wird gerade berechnet. Versuch es in 15 Minuten noch einmal.', I && I.M.act ? kb([[['✅ Umgeschichtet', `r|${dNr(now)}`]]]) : {}); return {}; }
   if (cmd === 'bot') { const [z, cache] = await Promise.all([kvGet(env, 'bot', null), kvGet(env, 'cache', {})]), q = await eurQ([]); await send(z && cache.trend ? botText(z, st.bot, cache, { full: true, now, eur: st.cur === 'EUR' ? q.EUR : null, env }).join('\n') : 'Der Bot startet gerade. Versuch es in 15 Minuten noch einmal.'); return {}; }
-  if (cmd === 'woche') { const q = await eurQ([]); await send(weekText({ st, hist: await kvGet(env, 'hist', []), now, env, eur: st.cur === 'EUR' ? q.EUR : null })); return {}; }
+  if (cmd === 'woche') { const q = await eurQ([]); const [hist, c] = await Promise.all([kvGet(env, 'hist', []), kvGet(env, 'cache', {})]); await send(weekText({ st, hist, now, env, zone: c.zone, eur: st.cur === 'EUR' ? q.EUR : null })); return {}; }
   if (cmd === 'sicherung') { const x = await bkText(env, now); if (!x || !(await tgDoc(B, env, chat, bkFile(now), x, bkCap(st)))) await send(x ? 'Die Datei konnte ich gerade nicht schicken. Versuch es später noch einmal.' : NICHT_DA); return {}; }
   if (cmd === 'haushalt' && !/\d/.test(raw)) { await send(hausText(st, now)); return {}; } if ((cmd === 'aufgaben' && (w.length === 1 || /^\/?aufgaben/i.test(raw))) || /^\/?(neue )?aufgabe:?$/i.test(raw)) { const x = todoText(st, now); await send(x.t, kb(x.rows)); return {}; }
   // „Aufgabe Müll rausbringen morgen“, „12,50 Essen“, „Einnahme 500 Verkauf“
@@ -641,7 +641,7 @@ function dayList(o) {
   const { all, st, cache, now, eur } = o, sp = st.spot, info = ltInfoOf(all), m = x => eur ? de(x / eur, 0) + ' €' : de(x, 0) + ' $', T = MR.spotToday(sp, info, { now }), V = MR.pfView(sp, info, now), zone = all.BTC && all.BTC.zone, today = viennaParts(now).day; let I = null; try { I = rotInfo(cache, st, all); } catch (e) {}
   const M = I && I.M, P = MR.planView(st.plan, { S: V.total, R: M ? M.V.total : st.rot.amt, T: st.plan.T, K: sp.crash, C: st.plan.C }, { now, rot: st.rot.lv, worstS: V.worst });
   const ev = MR.events().filter(e => ['hoch', 'mittel'].includes(e.impact) && viennaParts(e.t).day === today && e.t > now - 3600e3).map(e => ({ t: `${viennaParts(e.t).time} Uhr: ${e.name}`, s: e.impact === 'hoch' ? 'Ab 2 Stunden davor und bis 1 Stunde danach keine neuen Trades.' : 'Kann die Kurse kurz bewegen. Rund um die Uhrzeit nicht neu einsteigen, Stops prüfen.' }));
-  const L = MR.todayList({ spot: T, zone, checks: o.checks, rot: M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, ev, m, tasks: MR.todoHeute(st.todo, now).L });
+  const L = MR.todayList({ spot: T, mo: MR.wochenziel(sp, now).h === 0, zone, checks: o.checks, rot: M, sell: V.items.filter(x => x.advice.c === 'red' && x.advice.sell), plan: P, ev, m, tasks: MR.todoHeute(st.todo, now).L });
   const pos = (o.coins || []).filter(c => c.code === 'exit' && !(o.checks || []).some(x => x.sym === MR.TSYM(c.sym))).slice(0, 3).map(c => ({ k: 'pos', c: 'yellow', t: `Deine Position ${c.name}: ${c.label}`, s: '' })); if (pos.length) L.splice(L.filter(x => !x.info).length, 0, ...pos);
   return { L, T, V, P, I, m, info, zone, H: MR.todayHead(L) };
 }
@@ -650,6 +650,7 @@ function histAdd(old, day, D, bot, cache) {
   const p = botPx(cache), n = v => v > 0 ? +(+v).toPrecision(7) : 0, I = D.P.rows.map(x => n(x.ist)), b = D.info.BTC && D.info.BTC.price; return [...(Array.isArray(old) ? old : []).filter(x => x[0] !== day), [day, n(D.P.sum), ...I, bot ? n(MR.botView(bot, p).total) : 0, n(b || p.BTC), n(p.PAXG), n(p.SP500)]].slice(-500);
 }
 // Wochenrückblick: sonntags nach dem Abend-Update, mit /woche jederzeit
+// zone = Bitcoin-Kaufzone von jetzt: Ist sie offen oder wurde gekauft, steht dabei, ob das Wochenziel erreicht ist
 function weekText(o) {
   const { st, hist, now, env, eur } = o, conv = x => eur ? x / eur : x, mon = x => { const v = conv(x); return de(v, Math.abs(v) < 100 ? 2 : 0) + (eur ? ' €' : ' $'); }, q = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + mon(Math.abs(x)), pc = x => MR.sg(x * 100, 1) + ' %', mid = midnight(now), wd = (new Date(mid + 12 * 36e5).getUTCDay() + 6) % 7, from = mid - wd * 864e5, dm = t => dayName(t, { day: 'numeric', month: 'long' });
   const W = MR.jrStats(st.jr, { from: midnight(from + 12 * 36e5) }), A = MR.jrStats(st.jr), L = [`📒 <b>Dein Wochenrückblick · ${esc(dm(from + 12 * 36e5))} bis ${esc(dm(now))}</b>`, '', '<b>Deine Trades</b>'], one = x => `${esc(MR.tName(x.s))} ${x.d === 1 ? 'Long' : 'Short'} ${x.g != null ? q(x.g) : pc(x.p)}${x.r != null ? ` (${MR.sg(x.r, 1)} R)` : ''}`;
@@ -661,6 +662,7 @@ function weekText(o) {
     L.push('', '<b>Dein Geld</b>'); if (last[1] > 0) L.push(`Insgesamt ${mon(last[1])}${ch(1) != null ? `, ${q(last[1] - ref[1])} seit ${esc(dayName(Date.parse(ref[0] + 'T12:00Z'), { weekday: 'long' }))} (Ein- und Auszahlungen zählen mit)` : ''}.`); else L.push('Noch nichts eingetragen. In der App bei „Geld“ siehst du dann auch den Verlauf.');
     const V = [['Bitcoin', 8], ['Gold', 9], ['S&amp;P 500', 10]].filter(([, i]) => ch(i) != null).map(([n, i]) => `${n} ${pc(ch(i))}`); if (V.length) L.push(`Markt diese Woche: ${V.join(', ')}.`); if (last[7] > 0) L.push(`🤖 Bot (Spielgeld): ${mon(last[7])}${ch(7) != null ? `, diese Woche ${pc(ch(7))}` : ''}.`);
   }
+  if (st.spot.method === 'zone') { const Z = MR.wochenziel(st.spot, now), an = o.zone && ['buy', 'strong'].includes(o.zone.zone); if (Z.k != null) L.push('', `🎯 <b>Wochenziel erreicht:</b> Du hast am ${dayName(st.spot.doneT, { weekday: 'long' })} nachgekauft.`); else if (an) L.push('', '🎯 <b>Wochenziel noch offen:</b> Nachkaufen geht bis Sonntag, am Montag beginnt die neue Woche.'); }
   const TV = MR.todoView(st.todo, now), HV = MR.hhView(st, now), mo = MR.tagD(MR.tagN(HV.D) - wd), aus = st.hv.filter(x => x.k === -1 && x.d >= mo && x.d <= HV.D).reduce((a, x) => a + x.a, 0); if (TV.woche || TV.n || aus) L.push('', '<b>Alltag</b>', ...(TV.woche || TV.n ? [`☑️ ${TV.woche} ${TV.woche === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt${TV.serie > 2 ? ` (${TV.serie} Tage in Folge 👏)` : ''}, ${TV.n} offen.`] : []), ...(aus ? [`🏠 ${MR.euro(aus)} ausgegeben${HV.lim ? `, im Monat ${MR.euro(HV.vo)} von ${MR.euro(HV.limM)}` : ''}.`] : []));
   const ev = MR.agenda(mid + 864e5, mid + 8 * 864e5).slice(0, 5); L.push('', '<b>Nächste Woche</b>', ...(ev.length ? ev.map(e => `• ${esc(dayName(e.t, { weekday: 'short', day: 'numeric', month: 'numeric' }))}${e.day ? '' : ` ${viennaParts(e.t).time} Uhr`} ${e.impact === 'hoch' ? `<b>${esc(e.name)}</b>` : esc(e.name)}`) : ['• Keine wichtigen Termine.']));
   L.push('', `<a href="${esc(env.APP_URL)}#journal">Tagebuch öffnen</a> · Keine Anlageberatung.`); return L.join('\n');
@@ -668,13 +670,11 @@ function weekText(o) {
 const listText = (L, T) => { let n = 0; return L.map(x => { const q = x.k === 'spot' ? T.rows.filter(r => r.now > 0.5 && r.nowQty).map(r => `${de(r.nowQty, r.nowQty >= 1 ? 3 : 5)} ${r.sym}`) : []; return x.info ? `⚠️ <b>${esc(x.t)}</b>\n    ${esc(x.s)}` : `${++n}. ${DOT[x.c] || '⚪'} <b>${esc(x.t)}</b>${x.s ? `\n    ${esc(x.s)}` : ''}${(x.li || []).map(y => `\n    • ${esc(y)}`).join('')}${q.length ? `\n    Menge ungefähr: ${esc(q.join(', '))}` : ''}`; }); };
 function dailyText(o) {
   const { state, all, sp, cache, flips, env, now, coins, eur, month } = o; 
-  const vp = viennaParts(now), day = new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now)), dt = t => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(t));
-  const D = o.D || dayList(o), { T, m: mon } = D, zp = T.method === 'zone', bz = D.zone, L = [`☀️ <b>Daily Update · ${esc(day)}</b>`, '', `<b>${D.H.n ? '👉' : '✅'} ${esc(D.H.t)}</b>`, ...listText(D.L, T)];
-  // Solange der Plan noch die Beispielwerte hat, dazusagen
-  if (zp && sp.amt === 200 && !sp.res && !sp.doneT && T.now > 0.5) L.push(`<i>Die Beträge sind ein Beispiel mit ${mon(200)} im Monat. Deine eigenen trägst du in der App bei „Geld“ ein.</i>`);
+  const vp = viennaParts(now), day = new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now));
+  const D = o.D || dayList(o), { T } = D, zp = T.method === 'zone', bz = D.zone, L = [`☀️ <b>Daily Update · ${esc(day)}</b>`, '', `<b>${D.H.n ? '👉' : '✅'} ${esc(D.H.t)}</b>`, ...listText(D.L, T)];
 
   const B = [], sigs = z => z.buy.map(x => `${x.on ? '✅' : '▫️'} ${esc(x.name)} ${esc(x.value)}`).join(' · ');
-  if (bz) B.push(`₿ <b>Nachkaufen:</b> ${bz.zone === 'hot' ? `nein, Bitcoin ist überhitzt (${bz.hotN} von ${bz.hotMax} Hoch-Signalen: ${esc(bz.hot.join(', '))})` : bz.zone === 'normal' ? `heute kein Bitcoin kaufen, ${bz.buyN} von ${bz.buyMax} Boden-Signalen, gekauft wird ab ${bz.need}` : `${bz.zone === 'strong' ? 'sehr günstig' : 'Kaufzone'}, ${bz.buyN} von ${bz.buyMax} Boden-Signalen${T.done ? `. Diese Woche schon gekauft, wieder ab ${dt(sp.doneT + 7 * 864e5)}` : ''}`}.\n    ${sigs(bz)}`);
+  if (bz) B.push(`₿ <b>Nachkaufen:</b> ${bz.zone === 'hot' ? `nein, Bitcoin ist überhitzt (${bz.hotN} von ${bz.hotMax} Hoch-Signalen: ${esc(bz.hot.join(', '))})` : bz.zone === 'normal' ? `heute kein Bitcoin kaufen, ${bz.buyN} von ${bz.buyMax} Boden-Signalen, gekauft wird ab ${bz.need}` : `${bz.zone === 'strong' ? 'sehr günstig' : 'Kaufzone'}, ${bz.buyN} von ${bz.buyMax} Boden-Signalen${T.done && zp ? `. Wochenziel erreicht, weiter geht es am ${MR.wochenziel(sp, now).neu}` : ''}`}.\n    ${sigs(bz)}`);
   else B.push('₿ <b>Nachkaufen:</b> Heute fehlen die Tageskurse, bitte in der App nachsehen.');
   const alts = MR.LT.filter(a => a.sym !== 'BTC' && all[a.sym] && all[a.sym].zone && all[a.sym].zone.zone !== 'normal').map(a => { const z = all[a.sym].zone; return `${esc(a.name)} ${z.zone === 'hot' ? `überhitzt (${z.hotN}/${z.hotMax})` : `Kaufzone (${z.buyN}/${z.buyMax})`}`; }); if (alts.length) B.push(`🔎 ${alts.join(' · ')}`);
   const keep = (o.checks || []).filter(x => x.act === 'keep'); if (keep.length) B.push(`🟢 <b>Trades laufen lassen:</b> ${keep.map(x => `${esc(x.name)} ${x.side}${x.r != null ? ` ${MR.sg(x.r, 1)} R` : ''}`).join(', ')}`);
@@ -758,8 +758,8 @@ function eveText(o) {
 
   // 4. Was die Regeln morgen prüfen
   L.push('', '<b>📋 Deine Regeln morgen</b>');
-  const z = cache.zone, next = sp.doneT ? sp.doneT + 7 * 864e5 : 0;
-  if (z) L.push(z.zone === 'buy' || z.zone === 'strong' ? `• Spot: Bitcoin ist in der Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen). ${next > now + 12 * 3600e3 ? `Nächster Nachkauf frühestens ${esc(dayName(next, { weekday: 'long', day: 'numeric', month: 'long' }))}.` : 'Nachkauf ist möglich, Betrag und Bestätigung kommen um ' + (st.notify.dailyHour == null ? 7 : st.notify.dailyHour) + ' Uhr.'}` : z.zone === 'hot' ? `• Spot: Bitcoin ist überhitzt (${z.hotN} von ${z.hotMax} Hoch-Signalen). Nicht nachkaufen, Teilgewinn prüfen.` : `• Spot: keine Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen, nötig sind ${z.need}).`);
+  const z = cache.zone, W = MR.wochenziel(sp, now), wo = sp.method !== 'zone' ? '' : W.h === 6 ? ' Morgen ist Montag, dein Kauftag.' : W.k != null ? ` Dein Wochenziel ist erreicht, weiter geht es am ${W.neu}.` : ' Dein Wochenkauf ist noch offen.';
+  if (z) L.push(z.zone === 'buy' || z.zone === 'strong' ? `• Spot: Bitcoin ist in der Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen).${wo}` : z.zone === 'hot' ? `• Spot: Bitcoin ist überhitzt (${z.hotN} von ${z.hotMax} Hoch-Signalen). Nicht nachkaufen, Teilgewinn prüfen.` : `• Spot: keine Kaufzone (${z.buyN} von ${z.buyMax} Boden-Signalen, nötig sind ${z.need}).`);
   if (o.bot) {
     const open = Object.entries(o.bot.pos); if (open.length) L.push(`• Bot (Spielgeld) hat offen: ${open.map(([s, q]) => `${esc(MR.botName(s))}${q.st ? ` (Stop ${MR.pxT(q.st)} zum Tagesschluss um ${MR.closeAt(now)})` : ''}`).join(', ')}.`);
     for (const x of MR.botWait(o.bot, cache.trend && cache.trend.res, cache.rot).filter(x => x.c !== 'grey' && !(x.k !== 'C' && x.c === 'green'))) L.push(`• Bot, ${x.name}: ${esc(x.text)}`);
@@ -1042,7 +1042,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   let tgChanged = false;
   if (!ask) try {
     const hook = await hookCare(B, env, now);
-    if (hook) { tgChanged = await tgSetup(B, env, tg); if (tg.owner && tg.neu === 1) { tg.neu = 2; tgChanged = true; await tgSend(B, env, tg.owner.id, '🏠 <b>Neu: Haushalt und Aufgaben</b>\n\n• Schreib einfach „12,50 Essen“ oder „Einnahme 500 Verkauf“. Ich rechne mit, wie viel heute noch drin ist.\n• „Aufgabe Müll rausbringen jeden Montag“ oder „Aufgabe Steuer bis 15.1.“ kommt an dem Tag ins Daily Update, zum Abhaken mit einem Tipp.\n• Unten sind zwei neue Tasten dafür.\n\nEinnahmen, feste Kosten und dein Sparziel trägst du in der App ein: „Mehr“, dann „Haushalt“.', { reply_markup: TASTEN, disable_notification: true }); } else if (tg.owner && !tg.neu) { tg.neu = 1; tgChanged = true; await tgSend(B, env, tg.owner.id, '🕹 <b>Neu: Telegram ist jetzt deine Fernbedienung</b>\n\n• Unter den Nachrichten sind Knöpfe: „Nachgekauft“, „Ist zu“, „Stop ist gesetzt“. Ein Tipp, und App und Tagebuch wissen Bescheid.\n• Neuer Trade: Schreib einfach „Gold short 3750 Stop 3850“.\n• Kurs-Alarm: „Alarm Bitcoin unter 40000“.\n• Unten sind Tasten für Heute, Trades, Alarme und Geld.\n\nAntworten kommen jetzt sofort. „Hilfe“ zeigt alles.', { reply_markup: TASTEN, disable_notification: true }); } }
+    if (hook) { tgChanged = await tgSetup(B, env, tg); if (tg.owner && tg.neu === 1) { tg.neu = 2; tgChanged = true; await tgSend(B, env, tg.owner.id, '🏠 <b>Neu: Haushalt und Aufgaben</b>\n\n• Schreib einfach „12,50 Essen“ oder „Einnahme 500 Verkauf“. Ich rechne mit, wie viel heute noch drin ist.\n• „Aufgabe Müll rausbringen jeden Montag“ oder „Aufgabe Steuer bis 15.1.“ kommt an dem Tag ins Daily Update, zum Abhaken mit einem Tipp.\n• Unten sind zwei neue Tasten dafür.\n\nEinnahmen, feste Kosten und dein Sparziel trägst du in der App ein: „Geld“, dann „Haushalt“.', { reply_markup: TASTEN, disable_notification: true }); } else if (tg.owner && !tg.neu) { tg.neu = 1; tgChanged = true; await tgSend(B, env, tg.owner.id, '🕹 <b>Neu: Telegram ist jetzt deine Fernbedienung</b>\n\n• Unter den Nachrichten sind Knöpfe: „Nachgekauft“, „Ist zu“, „Stop ist gesetzt“. Ein Tipp, und App und Tagebuch wissen Bescheid.\n• Neuer Trade: Schreib einfach „Gold short 3750 Stop 3850“.\n• Kurs-Alarm: „Alarm Bitcoin unter 40000“.\n• Unten sind Tasten für Heute, Trades, Alarme und Geld.\n\nAntworten kommen jetzt sofort. „Hilfe“ zeigt alles.', { reply_markup: TASTEN, disable_notification: true }); } }
     else { const q = await tgPoll(B, env, tg, now); tgChanged = q.changed; if (q.ask && q.ask.includes('eve')) cache.askEve = now; if (q.ask && q.ask.includes('day')) cache.askDay = now; if (q.changed) st = cleanSettings(await kvFresh(env, 'settings', null)); }
   } catch (e) { errors.push('Telegram: ' + e.message); }
   const N = st.notify;
@@ -1230,7 +1230,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
           cache.zoneAlert = { kind, t: now };
           await tgSend(B, env, chat, kind === 'hot'
             ? `🔴 <b>Bitcoin ist überhitzt</b>: ${z.hotN} von ${z.hotMax} Hoch-Signalen (${esc(z.hot.join(', '))}) bei ${usd(z.price)}.\nNicht nachkaufen, Teilgewinn prüfen (höchstens 10 % pro Woche).\n\n<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`
-            : `🟢 <b>Bitcoin ist jetzt in der Kaufzone</b>: ${z.buyN} von ${z.buyMax} Boden-Signalen bei ${usd(z.price)}.\n${z.buy.map(x => `${x.on ? '✅' : '▫️'} ${esc(x.name)} ${esc(x.value)}`).join(' · ')}\nWie viel laut deinem Plan dran ist, steht in der App ganz oben.\n\n<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
+            : `🟢 <b>Bitcoin ist jetzt in der Kaufzone</b>: ${z.buyN} von ${z.buyMax} Boden-Signalen bei ${usd(z.price)}.\n${z.buy.map(x => `${x.on ? '✅' : '▫️'} ${esc(x.name)} ${esc(x.value)}`).join(' · ')}${st.spot.method !== 'zone' ? '' : MR.wochenziel(st.spot, now).k != null ? `\nDiese Woche hast du schon gekauft. Weiter geht es am ${MR.wochenziel(st.spot, now).neu}.` : '\nDu kannst diese Woche nachkaufen. Einmal reicht.'}\n\n<a href="${esc(env.APP_URL)}">App öffnen</a> · Keine Anlageberatung.`);
         }
       }
     } catch (e) { errors.push('Kaufzone: ' + e.message); state.errors = errors.slice(0, 12); }
@@ -1311,7 +1311,7 @@ async function run(env, now = Date.now(), ctx = null, ask = null) {
   if (ask) return state;
   // Wochenrückblick: sonntags im nächsten Durchlauf nach dem Abend-Update
   if (chat && !busy && N.week !== false && new Date(midnight(now) + 12 * 36e5).getUTCDay() === 0 && vp.hour >= (N.eveHour != null ? N.eveHour : 21) && cache.weekDay !== vp.day && B.left() > 2) {
-    try { if (await tgSend(B, env, chat, weekText({ st, hist: await kvGet(env, 'hist', []), now, env, eur: await eurRate() }))) cache.weekDay = vp.day; } catch (e) { errors.push('Wochenrückblick: ' + e.message); state.errors = errors.slice(0, 12); }
+    try { if (await tgSend(B, env, chat, weekText({ st, hist: await kvGet(env, 'hist', []), now, env, zone: cache.zone, eur: await eurRate() }))) cache.weekDay = vp.day; } catch (e) { errors.push('Wochenrückblick: ' + e.message); state.errors = errors.slice(0, 12); }
   }
 
   // Sicherung: jede Nacht im Speicher, am Sonntag nach dem Abend-Update als Datei in den eigenen Telegram-Chat (zweiter Ort, falls hier alles verloren geht)
