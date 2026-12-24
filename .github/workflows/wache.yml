@@ -1,4 +1,4 @@
-# Wache von außen: Ruft den Server zweimal pro Stunde an. Antwortet er nicht oder rechnet er nicht mehr, entsteht in diesem
+# Wache von außen: Ruft den Server zweimal pro Stunde an (GitHub lässt davon manche aus, es bleibt etwa einmal pro Stunde). Antwortet er nicht oder rechnet er nicht mehr, entsteht in diesem
 # Projekt eine Meldung (Issue), und GitHub schickt dem Besitzer eine E-Mail. Läuft er wieder, schließt sich die Meldung von selbst.
 name: Server-Wache
 on:

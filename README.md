@@ -73,7 +73,7 @@ Unter den Meldungen sind Knöpfe zum Bestätigen. Jede Änderung lässt sich mit
 
 ## Wenn etwas ausfällt
 - Der Minuten-Lauf merkt, wenn der große 15-Minuten-Lauf ausbleibt, und meldet das per Telegram.
-- Von außen ruft GitHub zweimal pro Stunde `/health` an (`.github/workflows/wache.yml`). Antwortet der Server nicht, entsteht hier ein Issue und GitHub schickt eine E-Mail. Läuft er wieder, schließt sich das Issue von selbst.
+- Von außen ruft GitHub ungefähr einmal pro Stunde `/health` an (`.github/workflows/wache.yml`; geplant sind zwei Anrufe, GitHub lässt manche aus). Antwortet der Server nicht, entsteht hier ein Issue und GitHub schickt eine E-Mail. Läuft er wieder, schließt sich das Issue von selbst.
 - Jede Nacht wird eine Kopie aller Einstellungen angelegt (35 Tage, Monatserster 400 Tage), sonntags kommt sie als Datei per Telegram. Zurückspielen geht auf der Seite „Sicherung“.
 
 ## Aufbau
