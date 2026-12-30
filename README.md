@@ -16,7 +16,7 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 
 ## Datenquellen
 - **Kurse:** Binance (App), Kraken und Coinbase (Server), OKX (Öl-Kontrakt), CoinGecko, Coin Metrics Community API (MVRV, Miner-Einnahmen).
-- **Wirtschaft (Server):** 10-Jahres-Zinsen vom US-Finanzministerium, Leitzins von der Notenbank von New York, Inflation vom US-Arbeitsministerium (Schnittstelle, sonst Pressemeldung), Dollar-Index aus den Wechselkursen von Kraken berechnet, S&P 500 und Nasdaq 100 von Kraken. FRED wird zuerst gefragt, antwortet Cloudflare aber meist nicht (HTTP 520). Veraltete Werte werden weggelassen statt gezeigt.
+- **Wirtschaft (Server):** 10-Jahres-Zinsen vom US-Finanzministerium, Leitzins von der Notenbank von New York, Inflation vom US-Arbeitsministerium (Schnittstelle, sonst Pressemeldung), Dollar-Index aus den Wechselkursen von Kraken berechnet, S&P 500 und Nasdaq 100 von Kraken. FRED wird zuerst gefragt, antwortet Cloudflare aber meist nicht (HTTP 520). Dann kommen beide Börsen bei jedem Abruf neu von Kraken. Veraltete Werte werden weggelassen statt gezeigt.
 - **Stimmung und Nachrichten:** alternative.me, RSS-Feeds über rss2json.
 - **Zinsangebote:** feste Liste in `logic.js` (`ZINS`) mit Datum, alle paar Monate von Hand erneuern.
 
@@ -30,7 +30,7 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 - **Haushalt:** Haushaltsgeld pro Monat, Ausgaben und Einnahmen nach Kategorie, feste Buchungen, Sparziel. Der erste Monat zählt anteilig ab dem Starttag.
 - **Aufgaben:** einmalig oder wiederkehrend, mit Datum. Fällige stehen im Daily Update mit einem Knopf zum Abhaken.
 - **Echtes Geld für den Bot:** gesperrt. Voraussetzung sind 90 Tage Laufzeit, 10 abgeschlossene Trades, ein Plus nach Gebühren und ein kleiner größter Rückgang (`botReady`). Sind alle vier Punkte erfüllt, kommt eine Telegram-Nachricht. Code für echte Aufträge gibt es nicht.
-- **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram.
+- **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram. Zuerst, was zu tun ist, dann die Märkte: Krypto (Kaufzone von Bitcoin), Gold (200-Tage-Linie) und die drei stärksten von neun großen Aktien (Gewinn in 3 Monaten, nur über der 200-Tage-Linie, Kurse der Token bei Kraken). Einzelheiten sind eingeklappt.
 - **Abend-Update:** jeden Tag (Standard 21 Uhr Wien) per Telegram: Check der offenen Trades, Ausblick bis zum nächsten Abend, Termine, Regeln, Nachrichten und die Kontrolle der letzten Prognose. Mit `/ausblick` kommt es sofort.
 - **Ausblick:** Bereich, in dem der Kurs mit rund 80 % Wahrscheinlichkeit bleibt (nächste 24 Stunden und 7 Tage), aus den Tagesspannen der letzten 1, 5, 22 und 90 Tage und dem Wochentag. Kein Kursziel, weil sich die Richtung des nächsten Tages nicht vorhersagen ließ.
 - **Trade-Check:** Stop oder Ziel erreicht, Stop fehlt, Stop nachziehen (ab +1 R knapp hinter Hoch oder Tief der letzten 3 Tage, nie lockerer), Trend gebrochen, Risikomeldung, Gegenwind bei den Indikatoren. Sonst: laufen lassen. Erreicht der Kurs zwischendurch Stop oder Ziel, kommt innerhalb von 15 Minuten eine Telegram-Nachricht.
