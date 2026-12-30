@@ -1,12 +1,13 @@
 # Market Radar
 
-Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun ist, und ein kleiner Server schickt es per Telegram. Bedient wird sie über vier Bereiche unten am Bildschirm. Jeder Bereich außer „Heute“ beginnt mit einer Liste seiner Seiten und einem Satz zum Stand:
+Persönliches Cockpit für Geld und Märkte: Die App sagt jeden Tag, was zu tun ist, und ein kleiner Server schickt es per Telegram. Bedient wird sie über fünf Bereiche unten am Bildschirm. Jeder Bereich außer „Heute“ beginnt mit einer Liste seiner Seiten und einem Satz zum Stand:
 
 | Bereich | Seiten |
 |---|---|
-| **Heute** | Eine Ampel mit Worten (Achtung, Warten, Kaufen) und darunter nur, was zu tun ist, ein Schritt nach dem anderen |
+| **Heute** | Eine Ampel mit Worten (Achtung, Warten, Kaufen) und darunter nur, was zu tun ist, ein Schritt nach dem anderen. Darunter die Märkte in drei Zeilen |
+| **Märkte** | Krypto, Gold und die stärksten Aktien mit Verlauf und 200-Tage-Linie, dazu Signale, Ausblick und Nachrichten, Kurs-Alarme |
 | **Geld** | Portfolio, Nachkaufen, Aufteilung, Rotation, Crash-Plan, Zinsen, Haushalt |
-| **Trades** | Offene Trades, Tagebuch, Bot, Kurs-Alarme, Signale, Ausblick bis morgen |
+| **Trades** | Offene Trades, Tagebuch, Bot |
 | **Mehr** | „Einmal einrichten“, Aufgaben, OKX und Ledger, Sicherung, Einstellungen; in der Ansicht „Profi“ auch Trading-Score, Umfeld, Protokoll, Backtest, Strategie-Labor |
 
 Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge gibt nichts in diesem Projekt auf. Die Entscheidung triffst du selbst.
@@ -30,8 +31,11 @@ Keine Anlageberatung. Der Trading-Bot handelt nur mit Spielgeld, echte Aufträge
 - **Haushalt:** Haushaltsgeld pro Monat, Ausgaben und Einnahmen nach Kategorie, feste Buchungen, Sparziel. Der erste Monat zählt anteilig ab dem Starttag.
 - **Aufgaben:** einmalig oder wiederkehrend, mit Datum. Fällige stehen im Daily Update mit einem Knopf zum Abhaken.
 - **Echtes Geld für den Bot:** gesperrt. Voraussetzung sind 90 Tage Laufzeit, 10 abgeschlossene Trades, ein Plus nach Gebühren und ein kleiner größter Rückgang (`botReady`). Sind alle vier Punkte erfüllt, kommt eine Telegram-Nachricht. Code für echte Aufträge gibt es nicht.
-- **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram. Zuerst, was zu tun ist, dann die Märkte: Krypto (Kaufzone von Bitcoin), Gold (200-Tage-Linie) und die drei stärksten von neun großen Aktien (Gewinn in 3 Monaten, nur über der 200-Tage-Linie, Kurse der Token bei Kraken). Einzelheiten sind eingeklappt.
-- **Abend-Update:** jeden Tag (Standard 21 Uhr Wien) per Telegram: Check der offenen Trades, Ausblick bis zum nächsten Abend, Termine, Regeln, Nachrichten und die Kontrolle der letzten Prognose. Mit `/ausblick` kommt es sofort.
+- **Märkte** (`MR.maerkte`): App und Telegram füllen dieselbe Übersicht. Krypto zählt nach der Kaufzone von Bitcoin, Gold nach seiner 200-Tage-Linie (unter 1 % Abstand: „auf der Kippe“), bei den Aktien die drei mit dem größten Gewinn in 3 Monaten, die über ihrer 200-Tage-Linie liegen (`AKTIEN`, `aktieStat`, einmal am Tag).
+- **Wörter:** „Kaufen“ und „Warten“ sagt nur die Kaufzone. Die Indikatoren sagen, wohin der Trend zeigt (aufwärts, seitwärts, abwärts), damit sich zwei Anzeigen nicht widersprechen.
+- **Ausblenden** (`TEILE`, Einstellung `aus`): Rotation, Bot, Crash-Plan, Aufteilung, Zinsen, Haushalt, Aufgaben und Tagebuch lassen sich abschalten. Sie fehlen dann in App, Tagesliste und Telegram, die Eingaben bleiben gespeichert, Befehle antworten weiter.
+- **Daily Update:** jeden Tag (Standard 7 Uhr Wien) per Telegram. Zuerst, was zu tun ist, dann die Märkte: Krypto (Kaufzone von Bitcoin), Gold (200-Tage-Linie) und die drei stärksten von neun großen Aktien (Gewinn in 3 Monaten, nur über der 200-Tage-Linie, Kurse der Token bei Kraken). 🆕 heißt: seit gestern geändert. Einzelheiten sind eingeklappt.
+- **Abend-Update:** jeden Tag (Standard 21 Uhr Wien) per Telegram: oben offene Trades und was ansteht, der Rest zum Aufklappen: Check der offenen Trades, Ausblick bis zum nächsten Abend, Termine, Regeln, Nachrichten und die Kontrolle der letzten Prognose. Mit `/ausblick` kommt es sofort.
 - **Ausblick:** Bereich, in dem der Kurs mit rund 80 % Wahrscheinlichkeit bleibt (nächste 24 Stunden und 7 Tage), aus den Tagesspannen der letzten 1, 5, 22 und 90 Tage und dem Wochentag. Kein Kursziel, weil sich die Richtung des nächsten Tages nicht vorhersagen ließ.
 - **Trade-Check:** Stop oder Ziel erreicht, Stop fehlt, Stop nachziehen (ab +1 R knapp hinter Hoch oder Tief der letzten 3 Tage, nie lockerer), Trend gebrochen, Risikomeldung, Gegenwind bei den Indikatoren. Sonst: laufen lassen. Erreicht der Kurs zwischendurch Stop oder Ziel, kommt innerhalb von 15 Minuten eine Telegram-Nachricht.
 - **Flash-Crash-Wache:** Der Server prüft jede Minute. Bezug ist der Kurs vom Abend (21 Uhr Wien), neu gesetzt nur bei mehr als 5 % Abstand. Vorwarnung bei −10 %, Kaufkurse bei −15, −20 und −25 % für je ein Drittel der Crash-Kasse, bei Ethereum, Solana und XRP entsprechend tiefer (Faktor 1,3 / 1,6 / 1,4). Eine zweite Börse muss den Absturz bestätigen. Fällt nur ein Altcoin, kommt eine Warnung statt eines Kaufs. In der Kaufzone behalten, sonst nach 3 Tagen verkaufen. Mit `/crash` kommen die Kaufkurse sofort.
@@ -82,6 +86,7 @@ Unter den Meldungen sind Knöpfe zum Bestätigen. Jede Änderung lässt sich mit
 - `index.html` – Oberfläche der App
 - `logic.js` – Rechenlogik: Indikatoren, Score, Strategie-Regeln, Entscheidungen, Signal-Protokoll, Backtest, Strategie-Labor sowie Spot & Langfristig (Trendregel mit 10-Monats-Linie, Monatsplan, Langfrist-Test)
 - `wallet.js` – leitet aus einem öffentlichen Schlüssel die Adressen eines Ledger-Kontos ab
+- `manifest.webmanifest`, `icon-*.png` – damit die App am Startbildschirm ein eigenes Symbol hat und ohne Browserleiste läuft
 - `metals.js` – Monatswerte von Gold und Silber seit 1960 (Weltbank, Commodity Price Data „Pink Sheet“, CC BY 4.0)
 - `worker/` – Server bei Cloudflare: prüft alle 15 Minuten den Markt und jede Minute auf einen Flash Crash und Kurs-Alarme, führt Signal-Protokoll und Bot, sendet und versteht Telegram-Nachrichten, sichert die Daten und gleicht Einstellungen zwischen Geräten ab. `/health` sagt, ob alles läuft, `/widget` liefert öffentliche Marktdaten für das Handy-Widget
 - `.github/workflows/wache.yml` – Ausfall-Wache von außen

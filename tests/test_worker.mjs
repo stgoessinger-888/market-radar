@@ -143,12 +143,12 @@ ok(!sent.slice(nL2).some(m => /Daily Update/.test(m.text)), 'Daily Update nur ei
 await req('/api/settings', 'PUT', { settings: { spot: { v: 2, on: false, method: 'amp', w: { BTC: 50, ETH: 50 }, pf: [{ sym: 'BTC', qty: 0.1 }] }, updated: NOW + 3 } });
 clock = Date.UTC(2027, 1, 2, 6, 5); let nA = sent.length; await W.run(env, clock, ctx);
 let cacheKV = JSON.parse(store.get('cache'));
-ok(cacheKV.ampState && cacheKV.ampState.BTC != null && cacheKV.ampState.ETH != null && !sent.slice(nA).some(m => /Ampel-Wechsel/.test(m.text)), 'Ampel: ohne Vortag keine Wechsel-Meldung');
+ok(cacheKV.ampState && cacheKV.ampState.BTC != null && cacheKV.ampState.ETH != null && !sent.slice(nA).some(m => /Trend hat gedreht/.test(m.text)), 'Ampel: ohne Vortag keine Wechsel-Meldung');
 cacheKV.ampState.BTC = -cacheKV.ampState.BTC; store.set('cache', JSON.stringify(cacheKV));
 clock = Date.UTC(2027, 1, 3, 6, 5); nA = sent.length; await W.run(env, clock, ctx);
-const ampMsg = sent.slice(nA).map(m => m.text).find(t => /Ampel-Wechsel/.test(t));
+const ampMsg = sent.slice(nA).map(m => m.text).find(t => /Trend hat gedreht/.test(t));
 console.log('  ' + (ampMsg || 'keine Ampel-Meldung').split('\n').join('\n  '));
-ok(ampMsg && /Bitcoin: jetzt/.test(ampMsg) && !/Ethereum: jetzt/.test(ampMsg) && /Daily Update/.test(ampMsg), 'Ampel-Wechsel steht im Daily Update, nur für den Wert, der gewechselt hat');
+ok(ampMsg && /Bitcoin: jetzt/.test(ampMsg) && !/Ethereum: jetzt/.test(ampMsg) && /Daily Update/.test(ampMsg), 'Dreht der Trend, steht es im Daily Update, nur für den Wert, der gedreht hat');
 // Kaufzone: Bärenmarkt mit On-Chain-Daten, Beträge in Euro
 await req('/api/settings', 'PUT', { settings: { cur: 'EUR', spot: { v: 3, method: 'zone', amt: 250, res: 3750, accM: '2027-02', w: { BTC: 100 }, pf: [{ sym: 'BTC', qty: 0.1, avg: 60000 }] }, updated: NOW + 4 } });
 cacheKV = JSON.parse(store.get('cache')); cacheKV.src = 'binance'; store.set('cache', JSON.stringify(cacheKV));
@@ -221,7 +221,7 @@ ok(/Bitcoin Short[^\n]*Stop (wurde berührt\. Noch offen\?|erreicht)/.test(eMsg2
 { const tx = eMsg => (eMsg.split('⚡ Falls es crasht</b>')[1] || '').split('\n\n')[0]; ok(/Kaufkurse für deine Limit-Kauforders/.test(tx(eMsg)) && (/unverändert, nichts zu tun/.test(tx(eMsg2)) || /Kaufkurse für deine/.test(tx(eMsg2))), 'Abend-Update nennt die Crash-Kaufkurse');
   const C1 = JSON.parse(store.get('crash')); ok(C1.R.BTC > 0 && C1.told.BTC === C1.R.BTC && C1.day === '2027-02-12', 'Abend-Update setzt den Bezugskurs');
   const L0 = MR.crashLevels('BTC', C1.R.BTC).lv; store.set('crashHit', JSON.stringify({ log: [{ s: 'BTC', n: 2, lv: L0[1], t: clock - 864e5, z: false }, { s: 'BTC', n: 1, lv: L0[0], t: clock - 3.2 * 864e5, z: false }] })); const cz = JSON.parse(store.get('cache')), z0 = cz.zone; cz.zone = { ...z0, zone: 'normal', t: clock }; store.set('cache', JSON.stringify(cz));
-  tgQueue = ['/ausblick']; nA = sent.length; await W.run(env, clock + 9e5, ctx); const e3 = tx(sent.slice(nA).map(m => m.text).find(t => /Abend-Update ·/.test(t))); console.log('  ' + e3.trim().split('\n').join('\n  ')); ok(/Teil 1 bei .*Drei Tage sind um, laut Plan verkaufen/.test(e3) && /Teil 2 bei .*Tag 2 von 3, laufen lassen/.test(e3) && /unverändert/.test(e3), 'Crash-Käufe werden bis zum Verkauf begleitet'); store.delete('crashHit'); }
+  tgQueue = ['/ausblick']; nA = sent.length; await W.run(env, clock + 9e5, ctx); const e3 = tx(sent.slice(nA).map(m => m.text).find(t => /Abend-Update ·/.test(t))); console.log('  ' + e3.trim().split('\n').join('\n  ')); ok(/Teil 1 bei .*Drei Tage sind um, laut Plan verkaufen/.test(e3) && /Teil 2 bei .*Tag 2 von 3, laufen lassen/.test(e3) && /unverändert/.test(e3) && !/blockquote/.test(e3), 'Crash-Käufe werden bis zum Verkauf begleitet, ein fälliger Verkauf ist gleich zu sehen'); store.delete('crashHit'); }
 const day1 = hours('BTC').filter(b => b[0] >= e1 && b[0] < e1 + 864e5), hitB = Math.min(...day1.map(b => b[3])) >= fcKV.days[0].x.BTC[1] && Math.max(...day1.map(b => b[2])) <= fcKV.days[0].x.BTC[2];
 fcKV = JSON.parse(store.get('fc')); console.log('  ' + eMsg2.split('\n').find(x => /Prognose von gestern/.test(x)), fcKV.n, fcKV.k);
 ok(/Prognose von gestern: \d von 5 im Bereich/.test(eMsg2) && fcKV.n === 5 && fcKV.days.length === 2 && fcKV.days[1].r.BTC === (hitB ? 1 : 0), 'Am nächsten Abend wird die Prognose mit den echten Kursen verglichen');
@@ -234,7 +234,7 @@ await req('/api/settings', 'PUT', { settings: { wl: ['BTC'], notify: { eve: fals
 ok(!sent.slice(nA).some(m => /Abend-Update/.test(m.text)), 'Abend-Update lässt sich ausschalten');
 await req('/api/settings', 'PUT', { settings: { wl: ['BTC'], notify: { eveHour: 22 }, trades: [], updated: NOW + 11 } }); clock = Date.UTC(2027, 1, 14, 20, 0); nA = sent.length; await W.run(env, clock, ctx); const n21 = sent.slice(nA).filter(m => /Abend-Update/.test(m.text)).length;
 dayDown = true; clock = Date.UTC(2027, 1, 14, 21, 0); await W.run(env, clock, ctx); const n22 = sent.slice(nA).filter(m => /Abend-Update/.test(m.text)).length; dayDown = false; tgBad = 2; await W.run(env, clock + 9e5, ctx); tgBad = 0; await W.run(env, clock + 18e5, ctx);
-const e22 = sent.slice(nA).filter(m => /Abend-Update/.test(m.text)); ok(n21 === 0 && n22 === 0 && e22.length === 1 && /Keine eingetragen/.test(e22[0].text), 'Uhrzeit einstellbar; bei fehlenden Kursen oder gescheiterter Zustellung kommt es 15 Minuten später');
+const e22 = sent.slice(nA).filter(m => /Abend-Update/.test(m.text)); ok(n21 === 0 && n22 === 0 && e22.length === 1 && !/Deine offenen Trades/.test(e22[0].text), 'Uhrzeit einstellbar; bei fehlenden Kursen oder gescheiterter Zustellung kommt es 15 Minuten später');
 // Eigene Trades: sofort melden, wenn Stop oder Ziel erreicht ist, je Eintrag nur einmal
 { clock = Date.UTC(2027, 1, 15, 10, 0); const pb = priceAt('BTC', clock), pg = priceAt('PAXG', clock), T = [
     { id: 'a', sym: 'BTC', dir: 1, e: pb * 1.05, stop: pb * 1.01, s0: pb * 1.01, t: 5, ts: 5 }, { id: 'b', sym: 'Gold', dir: 1, e: pg * 0.9, stop: pg * 0.88, target: pg * 0.99, t: 5, ts: 5 },
@@ -494,6 +494,17 @@ ok(!sent.some(m => /<script/.test(m.text)), 'Keine ungeschützten Inhalte in Nac
   // S&P 500: Antwortet FRED nicht, kommt er jeden Tag neu von Kraken und nicht nur am Montag
   let tag = 0; globalThis.fetch = async url => { const q = new URL(url).searchParams.get('pair'), l = Math.floor(tag / D); return ['SPYxUSD', 'QQQxUSD'].includes(q) ? new Response(JSON.stringify({ error: [], result: { x: Array.from({ length: 470 }, (_, i) => l - 469 + i).map(d => [d * 86400, '1', '1', '1', String(600 + (d - 20500) * 0.4), '1', '1', 1]), last: 1 } })) : new Response('error code: 520', { status: 520 }); };
   let m = null; const S = []; for (const d of [28, 29, 30]) { tag = Date.UTC(2026, 11, d, 5, 50); m = await new W.Task({}, env).macro(tag, m); S.push(m.items.find(x => x.id === 'SP500').d); } globalThis.fetch = F; ok(S.join() === '2026-12-25,2026-12-28,2026-12-29', 'S&P 500 ist auch unter der Woche frisch'); }
+
+// Ausblenden, „neu“ und das kurze Abend-Update
+{ const K = k => JSON.parse(store.get(k)), S0 = store.get('settings'), C0 = store.get('cache'), B0 = store.get('bot'); mkt = true; tkr = null; clock = Date.UTC(2027, 9, 6, 5, 5);
+  const set = o => store.set('settings', JSON.stringify({ ...K('settings'), ...o, updated: clock })), lauf = async (k, t) => { const c = K('cache'); delete c[k]; store.set('cache', JSON.stringify(c)); clock = t; const n = sent.length; await W.run(env, clock, ctx); return sent.slice(n).map(m => m.text).find(x => /Update ·/.test(x)) || ''; };
+  set({ aus: [], hh: { lim: 600, t0: clock - 9e8 }, rot: { lv: 'mid', amt: 500 }, todo: [{ id: 'z1', n: 'Reifen wechseln', d: '2027-10-06', t: clock }], trades: [], bot: { on: true, amt: 1000 } }); let m = await lauf('reportDay', clock); const M1 = K('cache').mk;
+  ok(/Reifen wechseln/.test(m) && /Rotation/.test(m) && /Haushalt/.test(m) && /🤖/.test(m) && /Deine Märkte/.test(m) && M1 && M1.day === '2027-10-06' && M1.G, 'Alles eingeblendet: Aufgabe, Rotation, Haushalt und Bot stehen drin');
+  set({ aus: ['rotation', 'haus', 'bot', 'todo', 'quatsch'] }); m = await lauf('reportDay', clock + 6e4); ok(m && !/Reifen wechseln|Rotation|Haushalt|🤖/.test(m) && /Deine Märkte/.test(m), 'Ausgeblendet: Nichts davon steht in der Nachricht');
+  const st = (await (await req('/api/state', 'GET')).json()); ok(st.settings.aus.join() === 'rotation,bot,haus,todo', 'Einstellung kommt bereinigt in die App'); { const { aus, ...alt } = K('settings'); await req('/api/settings', 'PUT', { settings: { ...alt, updated: clock + 5 } }); ok(K('settings').aus.length === 4, 'Ältere App-Version blendet nichts wieder ein'); }
+  { const c = K('cache'); c.mk = { ...c.mk, day: '2027-10-06', G: 'etwas anderes' }; store.set('cache', JSON.stringify(c)); } m = await lauf('reportDay', clock + 864e5); ok(/<b>Gold: [^<]+<\/b> 🆕/.test(m) && !/<b>Krypto: [^<]+<\/b> 🆕/.test(m), 'Was sich seit gestern geändert hat, ist als neu markiert');
+  m = await lauf('eveDay', Date.UTC(2027, 9, 7, 19, 5)); const oben = m.replace(/<blockquote expandable>[\s\S]*?<\/blockquote>/g, '').replace(/<[^>]+>/g, '').trim(), alle = m.replace(/<[^>]+>/g, ''); console.log('  ' + oben.split('\n').join('\n  ')); ok(oben.split(/\s+/).length < 110 && /Prognose bis morgen/.test(alle) && /Was ansteht/.test(oben) && !/Prognose bis morgen/.test(oben) && (m.match(/<blockquote/g) || []).length === (m.match(/<\/blockquote>/g) || []).length, 'Abend-Update: oben das Wichtige, der Rest zum Aufklappen'); ok(!/Bot, |Bot \(Spielgeld\)/.test(m), 'Ausgeblendeter Bot fehlt auch am Abend');
+  store.set('settings', S0); store.set('cache', C0); store.set('bot', B0); mkt = false; }
 
 // SHOW=1 zeigt die Nachrichten so, wie sie in Telegram ankommen
 if (process.env.SHOW) { const plain = m => m.text.replace(/<[^>]+>/g, ''), E = sent.filter(m => /Abend-Update ·/.test(m.text || '')), D = sent.filter(m => /Daily Update/.test(m.text || '')); console.log('\n===== ABEND 1\n' + plain(E[0]) + '\n===== ABEND 2\n' + plain(E[1]) + '\n===== MORGEN\n' + (D.length ? plain(D[D.length - 1]) : '–')); }

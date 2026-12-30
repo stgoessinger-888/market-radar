@@ -772,7 +772,8 @@ const MR = (() => {
     return { state, since: P.k[start].t, total: first };
   }
   function verdictOf(x) {
-    return x > 0.5 ? { code: 'sbuy', label: 'Stark kaufen', c: 'green' } : x > 0.1 ? { code: 'buy', label: 'Kaufen', c: 'green' } : x >= -0.1 ? { code: 'neutral', label: 'Neutral', c: 'yellow' } : x >= -0.5 ? { code: 'sell', label: 'Verkaufen', c: 'red' } : { code: 'ssell', label: 'Stark verkaufen', c: 'red' };
+    // w = der Trend in einem Wort. „Kaufen“ sagt in der App nur die Kaufzone, sonst widersprechen sich zwei Anzeigen
+    return x > 0.5 ? { code: 'sbuy', label: 'Stark kaufen', w: 'stark aufwärts', c: 'green' } : x > 0.1 ? { code: 'buy', label: 'Kaufen', w: 'aufwärts', c: 'green' } : x >= -0.1 ? { code: 'neutral', label: 'Neutral', w: 'seitwärts', c: 'yellow' } : x >= -0.5 ? { code: 'sell', label: 'Verkaufen', w: 'abwärts', c: 'red' } : { code: 'ssell', label: 'Stark verkaufen', w: 'stark abwärts', c: 'red' };
   }
   // Ampel-Regel im Test: investiert bei Kaufen/Stark kaufen, Bargeld bei Verkaufen/Stark verkaufen, bei Neutral bleibt es, wie es ist.
   // 100 pro Monat (am ersten Tag des Monats), 0,1 % Gebühren je Kauf und Verkauf. Vergleich mit Sparplan und Trendregel auf denselben Tagen.
@@ -944,7 +945,7 @@ const MR = (() => {
     const p = O.price, A = O.atr, e = t.e, risk = t.s0 && d * (e - t.s0) > 0 ? Math.abs(e - t.s0) : null, r = e && risk ? d * (p - e) / risk : null, why = B.why, m$ = ctx.m || (x => de(x, 0) + ' $');
     Object.assign(B, { price: p, r, pl: e ? d * (p / e - 1) : null, plAbs: t.qty && e ? t.qty * d * (p - e) : null, pStop: t.stop && d * (p - t.stop) > 0 ? hitChance(O, t.stop) : null, pTarget: t.target && d * (t.target - p) > 0 ? hitChance(O, t.target) : null });
     const v = ctx.amp ? d * ctx.amp.total : null, warn = ctx.news && ctx.news.warn, trend = t.src === 'trend' && d === 1 && ctx.rule;
-    if (v != null) why.push({ c: v > 0.1 ? 'green' : v < -0.1 ? 'red' : 'yellow', text: `Ampel „${ctx.amp.verdict.label}“ ${v > 0.1 ? 'stützt deinen Trade' : v < -0.1 ? 'spricht gegen deinen Trade' : 'gibt keine Richtung vor'}` });
+    if (v != null) why.push({ c: v > 0.1 ? 'green' : v < -0.1 ? 'red' : 'yellow', text: `Trend ${ctx.amp.verdict.w || ctx.amp.verdict.label} ${v > 0.1 ? 'stützt deinen Trade' : v < -0.1 ? 'spricht gegen deinen Trade' : 'gibt keine Richtung vor'}` });
     if (ctx.t4 != null) why.push({ c: ctx.t4 === d ? 'green' : ctx.t4 === -d ? 'red' : 'yellow', text: `4-Std.-Trend ${ctx.t4 === 1 ? 'aufwärts' : ctx.t4 === -1 ? 'abwärts' : 'seitwärts'}${ctx.t4 ? (ctx.t4 === d ? ': passt' : ': gegen dich') : ''}` });
     if (ctx.news && !warn && ctx.news.rel >= 2 && Math.abs(ctx.news.sent) > 0.15) { const g = Math.sign(ctx.news.sent) === d; why.push({ c: g ? 'green' : 'red', text: `Nachrichten zu ${B.name} eher ${ctx.news.sent > 0 ? 'positiv' : 'negativ'}` }); }
     for (const x of ctx.ev || []) if (x.impact === 'hoch') why.push({ c: 'yellow', text: `${x.when || ''} ${x.name}: Rund um den Termin springt der Kurs oft${{ cpi: ', bei Bitcoin im Schnitt 1,8-mal so stark wie sonst', fomc: ', bei Bitcoin im Schnitt 2,1-mal so stark wie sonst', nfp: ', bei Bitcoin im Schnitt 1,4-mal so stark wie sonst' }[x.type] || ''}`.trim() });
@@ -1469,6 +1470,28 @@ const MR = (() => {
     if (x.next) return { c: 'yellow', w: 'Warten', s: x.monat ? `Für heute ist alles erledigt. Nachkaufen geht wieder ab ${x.next}.` : `Wochenziel erreicht. Weiter geht es am ${x.next}.`, fertig: true };
     return { c: 'yellow', w: 'Warten', s: z ? `Heute musst du nichts tun. Für Bitcoin ${z.buyN === 1 ? 'spricht' : 'sprechen'} ${z.buyN} von ${z.buyMax} Signalen, gekauft wird ab ${z.need}.` : 'Heute musst du nichts tun.', sig: z ? [z.buyN, z.buyMax, z.need] : null };
   }
+  // ---------- Die drei Märkte: Krypto, Gold, Aktien ----------
+  // App und Telegram füllen dieselbe Übersicht. Krypto zählt nach der Kaufzone von Bitcoin, Gold nach seiner 200-Tage-Linie von heute (dieselbe Regel wie in der
+  // Geld-Rotation). Unter 1 % Abstand heißt es „auf der Kippe“. Bei den Aktien zählen nur die stärksten der großen, die über ihrer 200-Tage-Linie liegen
+  const KIPPE = 0.01, AKTIEN = { NVDA: 'Nvidia', AAPL: 'Apple', GOOGL: 'Alphabet', MSFT: 'Microsoft', AMZN: 'Amazon', TSM: 'TSMC', AVGO: 'Broadcom', META: 'Meta', TSLA: 'Tesla' };
+  // Stand einer Aktie aus Tagesschlüssen [{ t, c }]: Kurs, 200-Tage-Linie, Gewinn in 63 Handelstagen (3 Monate) und am letzten Tag. Sprünge über 35 % an einem Tag sind meist ein Aktiensplit, dann lieber weglassen
+  function aktieStat(k, now) {
+    const x = (k || []).filter(r => r.c > 0 && r.t + 864e5 <= now && ![0, 6].includes(new Date(r.t).getUTCDay())).slice(-200), n = x.length, a = x[n - 1];
+    if (n < 200 || now - a.t > 6 * 864e5 || x.some((r, i) => i && Math.abs(r.c / x[i - 1].c - 1) > 0.35)) return null;
+    return { p: a.c, d: new Date(a.t).toISOString().slice(0, 10), sma: +(x.reduce((q, r) => q + r.c, 0) / n).toPrecision(7), r: +(a.c / x[n - 64].c - 1).toFixed(4), ch: +(a.c / x[n - 2].c - 1).toFixed(4) };
+  }
+  const linie = d => `${de(Math.abs(d) * 100, Math.abs(d) < 0.1 ? 1 : 0)} % ${d < 0 ? 'unter' : 'über'} der 200-Tage-Linie`;
+  // x: { zone: Kaufzone von Bitcoin, gold: Goldkurs, linie: 200-Tage-Linie von Gold, stk: { t, res } }. Antwort je Markt: c = Farbe, w = Wort, s = Grund
+  function maerkte(x, now) {
+    const z = x.zone && !x.zone.error ? x.zone : null, K = !z ? { c: 'grey', w: 'keine Einschätzung', s: 'Heute fehlen die Tageskurse.' } : z.zone === 'hot' ? { c: 'red', w: 'überhitzt', s: `${z.hotN} von ${z.hotMax} Hoch-Signalen` }
+      : z.zone === 'normal' ? { c: 'yellow', w: 'abwarten', s: `${z.buyN} von ${z.buyMax} Boden-Signalen, günstig ab ${z.need}` } : { c: 'green', w: z.zone === 'strong' ? 'sehr günstig' : 'günstig', s: `${z.buyN} von ${z.buyMax} Boden-Signalen` };
+    const d = x.gold > 0 && x.linie > 0 ? x.gold / x.linie - 1 : null, G = !(x.gold > 0) ? { c: 'grey', w: 'Kurs fehlt', s: '' } : d == null ? { c: 'grey', w: 'Trend fehlt', s: '' } : { c: Math.abs(d) < KIPPE ? 'yellow' : d > 0 ? 'green' : 'red', w: Math.abs(d) < KIPPE ? 'auf der Kippe' : d > 0 ? 'Trend nach oben' : 'Trend nach unten', s: linie(d), d };
+    const S = x.stk && now - x.stk.t < 4 * 864e5 ? x.stk.res || {} : {}, A = Object.entries(S).map(([k, v]) => ({ k, n: AKTIEN[k] || k, ...v, up: v.p > v.sma })).sort((a, b) => b.r - a.r);
+    return { K, G, A: { n: A.length, L: A, top: A.filter(a => a.up && a.r > 0).slice(0, 3) } };
+  }
+  // ---------- Ausblenden: Teile, die man nicht braucht, verschwinden aus App, Tagesliste und Telegram ----------
+  const TEILE = [['rotation', 'Rotation', 'Geld wechselt zwischen Bitcoin, Gold und Aktien'], ['bot', 'Bot', 'handelt mit Spielgeld'], ['crash', 'Crash-Plan', 'Kaufkurse für einen plötzlichen Absturz'], ['plan', 'Aufteilung', 'wie viel Geld in welchen Topf gehört'], ['zins', 'Zinsen', 'Angebote für wartendes Geld'], ['haus', 'Haushalt', 'Einnahmen und Ausgaben'], ['todo', 'Aufgaben', 'Aufgabenliste in App und Telegram'], ['journal', 'Tagebuch', 'beendete Trades mit Ergebnis']];
+  const cleanAus = x => TEILE.map(t => t[0]).filter(k => Array.isArray(x) && x.includes(k));
   // Überschrift dazu
   function todayHead(L) {
     const n = L.filter(a => !a.info), r = n.filter(a => a.c === 'red').length;
@@ -1622,11 +1645,11 @@ const MR = (() => {
       let a = Z.zone === 'hot' ? it.hotDone ? { c: 'yellow', label: 'Teilgewinn diese Woche erledigt', text: `Überhitzt: ${cnt} Nächste 10 % frühestens in einer Woche, falls es dann noch überhitzt ist.` }
         : { c: 'red', label: 'Teilgewinn mitnehmen (10 %)', sell: 0.1, text: `Überhitzt: ${cnt} Höchstens einmal pro Woche 10 % verkaufen und das Geld für die nächste Kaufzone zurücklegen.` }
         : Z.zone === 'normal' ? { c: 'green', label: 'Halten', text: `Normaler Bereich: ${cnt}` } : { c: 'green', label: 'Halten, Nachkauf möglich', text: `${Z.label}: ${cnt}` };
-      if (it.amp && it.amp.state && it.amp.state.state === -1 && a.c === 'green') a = { ...a, text: `${a.text} Die Indikator-Ampel steht auf Bargeld: Der Trend ist schwach, Nachkäufe besser gestaffelt.` };
+      if (it.amp && it.amp.state && it.amp.state.state === -1 && a.c === 'green') a = { ...a, text: `${a.text} Der Trend zeigt aber noch nach unten, also nur in kleinen Teilen nachkaufen.` };
       // Nur Bitcoin, Ethereum, Solana und XRP gehören zum Plan. Bei anderen Coins trug die Kaufzone in den Tests nicht (Cardano, Chainlink)
       if (!LT.some(x => x.sym === it.sym) && Z.zone !== 'hot') {
         const down = it.amp && it.amp.state && it.amp.state.state === -1, why = it.meme ? 'Meme-Coin: sehr hohes Risiko und nicht Teil deines Plans.' : 'Nicht Teil deines Plans. Bei solchen Coins hat die Kaufzone in den Tests nicht verlässlich funktioniert.';
-        a = down ? { c: 'red', label: 'Verkauf prüfen', sell: 1, text: `${why} Die Indikator-Ampel steht auf Verkaufen, der Trend ist schwach.` } : { c: 'yellow', label: 'Halten, nicht nachkaufen', text: `${why} Solange die Indikator-Ampel auf Kaufen steht, kannst du halten.` };
+        a = down ? { c: 'red', label: 'Verkauf prüfen', sell: 1, text: `${why} Dazu zeigt der Trend nach unten.` } : { c: 'yellow', label: 'Halten, nicht nachkaufen', text: `${why} Solange der Trend nach oben zeigt, kannst du halten.` };
       }
       return a;
     }
@@ -2075,6 +2098,6 @@ const MR = (() => {
     return { sym, name: k ? k[0] : sym, keys: k ? k[1] : [sym.toLowerCase()], crypto: sym !== 'PAXG', gold: sym === 'PAXG' };
   }
 
-  return { WIEN, tagN, tagD, okD, plusM, monName, euro, HKAT, katOf, cleanHf, cleanHv, cleanHm, cleanHh, hhView, hhRoll, liesGeld, T_WH, cleanTodo, todoDone, todoWann, todoView, todoHeute, liesDatum, liesAufgabe, umfeld, bkInfo, bkText, BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, wochenziel, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, botEcht, jfOf, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, ampelHeute, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
+  return { AKTIEN, aktieStat, linie, maerkte, TEILE, cleanAus, WIEN, tagN, tagD, okD, plusM, monName, euro, HKAT, katOf, cleanHf, cleanHv, cleanHm, cleanHh, hhView, hhRoll, liesGeld, T_WH, cleanTodo, todoDone, todoWann, todoView, todoHeute, liesDatum, liesAufgabe, umfeld, bkInfo, bkText, BARC, cleanAuto, cleanLed, rotQty, autoPf, KRAKEN, hash, numDe, lies, wort, tradeTry, cleanAl, alText, pfAdd, jrOf, act, backOf, undo, ZINS, zinsView, ema, sma, rsi, macd, atr, adx, levels, plan, size, ARROW, series, evalAt, resample, backtest, btStats, signalCheck, severe, feat, DEF_STRAT, cleanStrat, stratText, entryCheck, btPrepare, btSim, labVariants, labRun, labRank, holds, quick, LT, MEME, isMeme, ltMonths, ltFromDaily, ltMerge, ltState, ltAdvice, ltSim, ltCompare, LT_METHODS, spotPlan, LABEL_SPOT, DEF_SPOT, cleanSpot, cleanPf, normSym, ltAsset, spotLight, spotToday, pfAdvice, pfView, EXTRA, zoneCalc, zoneHist, zoneParts, cmMetrics, zoneLight, spotPot, monthKey, migrateSpot, wochenziel, TREND, TRADE, btcRegime, trendTrade, trendSize, trendPlan, dayN, BOT, BOT_WHY, botName, cleanBot, botNew, botData, botStep, botView, botWait, botReady, botEcht, jfOf, JR_WHY, jrCalc, cleanJr, jrStats, jrTips, canon, mergeSettings, PLAN, cleanPlan, planView, joinDe, todayList, todayHead, ampelHeute, agenda, US_CLOSED, dayPlan, CRASH, crashRef, crashLevels, crashStage, crashPlan, crashBuys, crashFollow, crashNow, ROT, ALT, ALT_WHY, altOf, altStat, altPlan, altMoves, rotWeek, rotStat, cleanRot, rotPlan, rotWhy, rotSplit, ROTN, rotValue, rotMoves, rotDone, outlook, hitChance, chanceTxt, UP_NEXT, TSYM, tName, cleanTrades, tradeCheck, tradeSort, closeAt, pxT, tick, px, kurz, newsTop, stoch, cci, willr, aoOsc, ichimoku, supertrend, toWeeks, ratePrep, rateAt, rateSim, rateState, rankPct, verdictOf, analyze, sentiment, newsFor, events, macro, fmtIn, fgScore, decide, market, meta, usDst, et, LABEL, EV_INFO, FG_DE, de, sg };
 })();
 if (typeof globalThis !== 'undefined') globalThis.MR = MR;
